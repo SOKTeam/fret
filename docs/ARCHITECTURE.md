@@ -1,0 +1,199 @@
+# Architecture - Fret
+
+> v1 du 2026-11-07.
+
+## Vue d'ensemble
+
+Fret est **un seul binaire Go** qui contient tout : le moteur de téléchargement, l'API, l'interface
+SvelteKit (compilée en statique et embarquée avec `embed`) et la CLI.
+
+```text
+                ┌──────────────────────────── fret (binaire) ────────────────────────────┐
+ Navigateur ───▶│ HTTP :8080  ── API REST /api/v1 ── SSE /api/v1/events ── UI statique   │
+ CLI fret add ─▶│                     │                                                  │
+ Extension CnL ▶│ HTTP :9666 (Collecte)│                                                  │
+                │                     ▼                                                  │
+                │   Service (envois, colis, comptes, réglages)                           │
+                │        │                    ▲ événements (bus interne)                  │
+                │        ▼                    │                                          │
+                │   Le quai (ordonnanceur) ──▶ Portes de quai (workers)                   │
+                │        │                        │                                      │
+                │        ▼                        ▼                                      │
+                │   Plugins : transporteurs, transitaires, crawlers     Téléchargeur HTTP │
+                │                                                  (segments, reprise)   │
+                │   Pipeline après livraison : contrôle à réception → déballage            │
+                │                                                                        │
+                │   Stockage : SQLite (données/état)   ·   Entrepôt : disque (fichiers)   │
+                └────────────────────────────────────────────────────────────────────────┘
+```
+
+## Choix techniques
+
+| Sujet | Choix | Pourquoi |
+| --- | --- | --- |
+| Langage | Go ≥ 1.23 | Binaire unique, concurrence native, image Docker minuscule |
+| Routeur HTTP | `net/http` (routage par motifs de Go 1.22) | Pas de dépendance, suffisant pour une API REST |
+| Temps réel | **SSE** (Server-Sent Events) | Flux serveur → client uniquement, natif navigateur, reconnexion automatique, plus simple que WebSocket |
+| Base | **SQLite** via `modernc.org/sqlite` (pur Go, sans CGO) | Fichier unique, sauvegarde facile, compilation croisée sans souci |
+| Accès SQL | `sqlc` (SQL écrit à la main → code Go typé) + migrations embarquées | Pas d'ORM, requêtes lisibles |
+| Frontend | SvelteKit 2 + Svelte 5, `adapter-static`, TypeScript | Embarqué dans le binaire, fallback SPA |
+| Logs | `log/slog` (texte ou JSON) | Bibliothèque standard |
+| CLI | `fret serve`, `fret add <url>…`, `fret status` | Même binaire ; la CLI appelle l'API locale |
+
+## Organisation du dépôt
+
+```text
+cmd/fret/              point d'entrée (serve, add, status, version)
+internal/
+  app/                 assemblage des composants, cycle de vie
+  config/              configuration de démarrage (flags + variables FRET_*)
+  store/               SQLite : migrations, requêtes sqlc
+  core/                modèle de domaine : Envoi, Colis, Statut, événements
+  quai/                ordonnanceur : file, priorités, portes de quai, horaires, gabarit
+  transfer/            téléchargeur HTTP : segments, reprise, limitation de débit
+  plugin/              interfaces + registre
+    hosters/           transporteurs (1fichier, …)
+    debrid/            transitaires (AllDebrid, Real-Debrid)
+    crawlers/          dossiers et pages de liens
+  collecte/            serveur Click'n'Load (:9666)
+  postprocess/         contrôle à réception, déballage
+  api/                 handlers REST + SSE + auth
+  events/              bus d'événements interne (pub/sub)
+web/                   SvelteKit (build → web/build, embarqué)
+docs/
+```
+
+## Modèle de données
+
+```text
+Envoi (package)          1 ─── n   Colis (file)          1 ─── n   Segment
+  id, nom, entrepôt                  id (FR-0042), url,               index, début, fin, reçu
+  priorité, mot de passe             nom, taille, transporteur,
+  créé_le                            statut, erreur, checksum,
+                                     url_résolue, tentatives
+                                           │
+                                           1 ─── n   Suivi (event) : horodatage, statut, message
+
+Compte (account) : type (transporteur/transitaire), plugin, identifiants chiffrés, état, quota, expiration
+Réglage (setting) : clé/valeur JSON
+```
+
+- Le numéro `FR-0042` est un identifiant séquentiel affichable ; la clé interne reste un entier.
+- L'historique de suivi (« Pris en charge 14:02 → En transit 14:03… ») est stocké, pas reconstruit.
+- Les identifiants des comptes sont chiffrés au repos avec une clé générée au premier démarrage
+  (`data/secret.key`).
+
+## Cycle de vie d'un colis
+
+```text
+queued ──▶ resolving ──▶ downloading ──▶ verifying ──▶ extracting ──▶ finished
+  ▲  (À quai)  │ (Transitaire)   │ (En transit)  (Contrôle)   (Déballage)    (Livré)
+  │            ├──▶ waiting (En douane : attente imposée par le transporteur)
+  │            └──▶ offline (Retour expéditeur)
+  └── retrying (Avis de passage, backoff exponentiel) ◀── erreur réseau / 5xx
+      paused (Bloqué) · corrupted (Endommagé) · duplicate (Déjà reçu)
+```
+
+Les statuts techniques sont ceux de `docs/brand/DIRECTION.md`. Une machine à états dans `core`
+refuse toute transition non prévue.
+
+## Le quai (ordonnanceur)
+
+- Une boucle unique prend les colis `queued` par priorité (Express > Standard > De nuit), puis par ordre d'arrivée.
+- **Portes de quai** : nombre global de téléchargements simultanés + limite par transporteur
+  (ex. 1fichier gratuit = 1).
+- **Horaires du quai** : plages où le quai est ouvert et gabarit (débit) par plage ; « De nuit » ne part que la nuit.
+- **Gabarit** : limiteur à jetons (`golang.org/x/time/rate`) partagé entre tous les transferts.
+- Au redémarrage, les colis `downloading` repassent `queued` et reprennent là où ils étaient.
+
+## Téléchargeur HTTP
+
+- Requête `HEAD`/`GET Range: bytes=0-0` pour connaître taille et support des plages.
+- Si plages supportées et fichier > 32 Mo : découpage en N segments (réglable, défaut 4), sinon flux unique.
+- Écriture dans `nom.ext.fret` (fichier préalloué) ; progression des segments sauvegardée en base
+  toutes les quelques secondes → reprise exacte après crash.
+- Renommage atomique à la fin, puis contrôle à réception (taille + hash si le transporteur le fournit).
+
+## Plugins
+
+Compilés dans le binaire, enregistrés au démarrage dans un registre.
+
+```go
+type Hoster interface {             // transporteur
+    Name() string
+    Match(u *url.URL) bool
+    Check(ctx, links []string) ([]FileInfo, error)       // nom, taille, disponibilité (bordereau)
+    Resolve(ctx, link string, acc *Account) (Delivery, error) // URL directe, en-têtes, attente imposée
+}
+
+type Debrid interface {             // transitaire
+    Name() string
+    Supports(host string) bool
+    Unrestrict(ctx, link string, acc *Account) (Delivery, error)
+    AccountInfo(ctx, acc *Account) (AccountStatus, error)       // Agréé, quota, expiration
+}
+
+type Crawler interface {            // dossiers, pages de liens
+    Match(u *url.URL) bool
+    Expand(ctx, link string) ([]string, error)
+}
+```
+
+Résolution d'un lien : crawler éventuel → transitaire agréé qui supporte l'hôte (si activé) →
+plugin transporteur → à défaut, HTTP direct.
+
+v1 : HTTP direct, 1fichier, AllDebrid, Real-Debrid.
+
+## Collecte (Click'n'Load)
+
+- Écoute sur `:9666` (configurable) : `/jdcheck.js`, `/flash/add`, `/flash/addcrypted2`.
+- `addcrypted2` : la clé est extraite de la fonction `jk` par expression régulière (pas de moteur JS),
+  déchiffrement AES-128-CBC.
+- Les liens reçus créent un envoi en attente de confirmation (option : départ direct).
+- En Docker, le port est exposé ; l'extension du navigateur doit atteindre `localhost:9666`.
+
+## Déballage
+
+- Formats : ZIP, RAR (dont RAR5 et multi-volumes), 7z.
+- Bibliothèques pur Go : `archive/zip`, `github.com/nwaples/rardecode/v2`, `github.com/bodgit/sevenzip`.
+- Mot de passe : celui de l'envoi, puis liste de mots de passe enregistrés.
+- Lancé quand tous les volumes d'une archive sont livrés ; option « Jeter les cartons ».
+
+## API
+
+- REST JSON sous `/api/v1` : `envois`, `colis`, `comptes`, `reglages`, `quai` (pause/reprise).
+  Les routes gardent des noms techniques anglais (`/packages`, `/files`, `/accounts`, `/settings`, `/queue`)
+  pour rester lisibles par des contributeurs.
+- `GET /api/v1/events` (SSE) : progression, changements de statut, état du quai ; envoi groupé ~4 fois/s.
+- Spécification OpenAPI écrite à la main dans `docs/api/openapi.yaml`, types TypeScript générés pour le front.
+
+## Authentification
+
+- Un seul utilisateur, mot de passe défini au premier lancement (assistant d'accueil), stocké en argon2id.
+- Session par cookie `HttpOnly` + jetons d'API pour la CLI et les scripts.
+- Option `FRET_AUTH=none` pour qui protège déjà Fret derrière un reverse proxy.
+- Multi-utilisateurs : hors v1.
+
+## Configuration
+
+- **Démarrage** (flags ou variables `FRET_*`) : adresse d'écoute, port de collecte, dossier de données,
+  entrepôt par défaut, niveau de logs.
+- **Tout le reste** (portes de quai, gabarit, horaires, comptes) : en base, modifiable depuis l'interface.
+
+## Docker
+
+- Build multi-étapes (node → go) → image finale `distroless/static` (~20 Mo).
+- Volumes : `/data` (base, clé, logs) et `/downloads` (entrepôt).
+- Ports : `8080` (interface) et `9666` (collecte). Variables `PUID`/`PGID` gérées.
+- Image : `ghcr.io/laidwin/fret`, multi-arch amd64/arm64.
+
+## Interface et langues
+
+- Le **code** utilise les termes techniques anglais (`Package`, `File`, `Hoster`, `Debrid`, `Queue`) ;
+  le **lexique Fret** n'apparaît que dans l'interface, via les fichiers de traduction.
+- i18n : FR par défaut, EN (lexique transposé : parcel, shipment, carrier, forwarder, dock…).
+- Les tokens de `docs/brand/tokens.css` deviennent la base de `web/src/app.css`.
+
+## Hors v1
+
+Torrent, captchas, multi-utilisateurs, plugins chargés à chaud, notifications externes, application mobile.
