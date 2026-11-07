@@ -14,7 +14,8 @@ coverage.*
 # Frontend
 web/node_modules/
 web/.svelte-kit/
-web/build/
+web/build/*
+!web/build/.gitkeep
 
 # Runtime data
 /data/

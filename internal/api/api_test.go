@@ -1,0 +1,273 @@
+package api
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/laidwin/fret/internal/auth"
+	"github.com/laidwin/fret/internal/config"
+	"github.com/laidwin/fret/internal/events"
+	"github.com/laidwin/fret/internal/store"
+)
+
+type env struct {
+	t   *testing.T
+	srv *httptest.Server
+	c   *http.Client
+	bus *events.Bus
+}
+
+func newEnv(t *testing.T, mode config.AuthMode) *env {
+	t.Helper()
+	st, err := store.OpenMemory(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := events.New()
+	web := fstest.MapFS{
+		"200.html":              {Data: []byte("<!doctype html><title>Fret</title>")},
+		"_app/immutable/app.js": {Data: []byte("console.log('fret')")},
+		"favicon.svg":           {Data: []byte("<svg/>")},
+	}
+	s := New(Deps{
+		Auth: auth.New(st), AuthMode: mode, Bus: bus, Version: "test",
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Web: web,
+	})
+	srv := httptest.NewServer(s)
+	t.Cleanup(func() {
+		bus.Close()
+		srv.Close()
+		_ = st.Close()
+	})
+	jar, _ := cookiejar.New(nil)
+	return &env{t: t, srv: srv, c: &http.Client{Jar: jar}, bus: bus}
+}
+
+// do envoie une requête et décode la réponse JSON dans out (si non nil).
+func (e *env) do(method, path, body string, out any, headers ...string) int {
+	e.t.Helper()
+	req, err := http.NewRequest(method, e.srv.URL+path, strings.NewReader(body))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	resp, err := e.c.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if out != nil {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			e.t.Fatalf("%s %s : réponse illisible : %v", method, path, err)
+		}
+	}
+	return resp.StatusCode
+}
+
+func TestHealthIsPublic(t *testing.T) {
+	e := newEnv(t, config.AuthPassword)
+	var out map[string]string
+	if code := e.do("GET", "/api/v1/health", "", &out); code != 200 || out["status"] != "ok" {
+		t.Fatalf("health = %d %v", code, out)
+	}
+}
+
+func TestFirstRunFlow(t *testing.T) {
+	e := newEnv(t, config.AuthPassword)
+
+	var st authStateResponse
+	e.do("GET", "/api/v1/auth/state", "", &st)
+	if !st.SetupRequired || st.Authenticated {
+		t.Fatalf("état initial = %+v", st)
+	}
+	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 401 {
+		t.Errorf("route privée sans session = %d", code)
+	}
+	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"court"}`, nil); code != 400 {
+		t.Errorf("mot de passe trop court = %d", code)
+	}
+	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil); code != 201 {
+		t.Fatalf("setup = %d", code)
+	}
+	e.do("GET", "/api/v1/auth/state", "", &st)
+	if st.SetupRequired || !st.Authenticated {
+		t.Fatalf("état après setup = %+v", st)
+	}
+	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"autre-mot-de-passe"}`, nil); code != 409 {
+		t.Errorf("second setup = %d", code)
+	}
+	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 200 {
+		t.Errorf("route privée avec session = %d", code)
+	}
+
+	// Déconnexion puis reconnexion.
+	if code := e.do("POST", "/api/v1/auth/logout", "", nil); code != 204 {
+		t.Errorf("logout = %d", code)
+	}
+	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 401 {
+		t.Errorf("route privée après logout = %d", code)
+	}
+	if code := e.do("POST", "/api/v1/auth/login", `{"password":"faux-mot-de-passe"}`, nil); code != 401 {
+		t.Errorf("login avec un faux mot de passe = %d", code)
+	}
+	if code := e.do("POST", "/api/v1/auth/login", `{"password":"mot-de-passe"}`, nil); code != 200 {
+		t.Errorf("login = %d", code)
+	}
+}
+
+func TestAPITokenAuth(t *testing.T) {
+	e := newEnv(t, config.AuthPassword)
+	e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil)
+
+	var created struct {
+		Token  auth.APIToken `json:"token"`
+		Secret string        `json:"secret"`
+	}
+	if code := e.do("POST", "/api/v1/tokens", `{"name":"CLI"}`, &created); code != 201 {
+		t.Fatalf("création du jeton = %d", code)
+	}
+
+	// Un client sans cookie (la CLI) s'authentifie avec le jeton.
+	cli := &env{t: t, srv: e.srv, c: &http.Client{}}
+	if code := cli.do("GET", "/api/v1/tokens", "", nil, "Authorization", "Bearer "+created.Secret); code != 200 {
+		t.Errorf("jeton valide = %d", code)
+	}
+	if code := cli.do("GET", "/api/v1/tokens", "", nil, "Authorization", "Bearer fret_faux"); code != 401 {
+		t.Errorf("jeton invalide = %d", code)
+	}
+	if code := e.do("DELETE", "/api/v1/tokens/"+itoa(created.Token.ID), "", nil); code != 204 {
+		t.Errorf("révocation = %d", code)
+	}
+	if code := cli.do("GET", "/api/v1/tokens", "", nil, "Authorization", "Bearer "+created.Secret); code != 401 {
+		t.Errorf("jeton révoqué = %d", code)
+	}
+}
+
+func TestCrossSiteRequestRejected(t *testing.T) {
+	e := newEnv(t, config.AuthPassword)
+	e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil)
+	code := e.do("POST", "/api/v1/tokens", `{"name":"pirate"}`, nil, "Sec-Fetch-Site", "cross-site")
+	if code != http.StatusForbidden {
+		t.Errorf("requête d'un autre site = %d, attendu 403", code)
+	}
+}
+
+func TestLoginRateLimited(t *testing.T) {
+	e := newEnv(t, config.AuthPassword)
+	e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil)
+	last := 0
+	for range 6 {
+		last = e.do("POST", "/api/v1/auth/login", `{"password":"faux-mot-de-passe"}`, nil)
+	}
+	if last != http.StatusTooManyRequests {
+		t.Errorf("6e tentative = %d, attendu 429", last)
+	}
+}
+
+func TestAuthNone(t *testing.T) {
+	e := newEnv(t, config.AuthNone)
+	var st authStateResponse
+	e.do("GET", "/api/v1/auth/state", "", &st)
+	if st.Mode != config.AuthNone || !st.Authenticated || st.SetupRequired {
+		t.Errorf("état sans auth = %+v", st)
+	}
+	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 200 {
+		t.Errorf("route privée sans auth = %d", code)
+	}
+}
+
+func TestErrorsAreJSON(t *testing.T) {
+	e := newEnv(t, config.AuthPassword)
+	var out struct {
+		Error apiError `json:"error"`
+	}
+	if code := e.do("GET", "/api/v1/inconnue", "", &out); code != 404 || out.Error.Code != "not_found" {
+		t.Errorf("route inconnue = %d %+v", code, out)
+	}
+	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"x","admin":true}`, &out); code != 400 || out.Error.Code != "bad_json" {
+		t.Errorf("champ inconnu = %d %+v", code, out)
+	}
+}
+
+func TestSPAFallbackAndCache(t *testing.T) {
+	e := newEnv(t, config.AuthPassword)
+	get := func(path string) *http.Response {
+		resp, err := e.c.Get(e.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	if r := get("/settings"); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") {
+		t.Errorf("route client = %d %s", r.StatusCode, r.Header.Get("Content-Type"))
+	}
+	if r := get("/_app/immutable/app.js"); !strings.Contains(r.Header.Get("Cache-Control"), "immutable") {
+		t.Errorf("cache des fichiers immuables = %q", r.Header.Get("Cache-Control"))
+	}
+	if r := get("/"); r.Header.Get("Cache-Control") != "no-cache" || r.Header.Get("X-Frame-Options") != "DENY" {
+		t.Errorf("en-têtes de la page = %v", r.Header)
+	}
+}
+
+func TestEventsStream(t *testing.T) {
+	e := newEnv(t, config.AuthNone)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", e.srv.URL+"/api/v1/events", nil)
+	resp, err := e.c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("Content-Type = %s", ct)
+	}
+
+	r := bufio.NewReader(resp.Body)
+	readEvent := func() (name, data string) {
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			line = strings.TrimRight(line, "\n")
+			switch {
+			case strings.HasPrefix(line, "event: "):
+				name = strings.TrimPrefix(line, "event: ")
+			case strings.HasPrefix(line, "data: "):
+				data = strings.TrimPrefix(line, "data: ")
+			case line == "" && name != "":
+				return name, data
+			}
+		}
+	}
+	if name, _ := readEvent(); name != "hello" {
+		t.Fatalf("premier événement = %s", name)
+	}
+	e.bus.Publish("queue.state", map[string]bool{"open": true})
+	name, data := readEvent()
+	if name != "queue.state" || !strings.Contains(data, `"open":true`) {
+		t.Errorf("événement reçu = %s %s", name, data)
+	}
+}
+
+func itoa(n int64) string {
+	b, _ := json.Marshal(n)
+	return string(b)
+}

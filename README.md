@@ -3,8 +3,48 @@
 Gestionnaire de téléchargements auto-hébergé, moderne et léger - alternative à pyLoad.
 Chaque fichier voyage en colis : tu suis l'envoi du transporteur jusqu'au déballage.
 
-- Backend : Go (binaire unique)
+- Backend : Go (binaire unique, SQLite embarqué)
 - Frontend : SvelteKit (embarqué dans le binaire)
 - Déploiement : Docker / binaire, interface web
 
-> Projet en phase de cadrage. Direction de marque : [`docs/brand/DIRECTION.md`](docs/brand/DIRECTION.md).
+> **Version 0.1 (socle)** : interface, accès protégé et API sont en place ; les téléchargements
+> arrivent avec la 0.2. Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Démarrer avec Docker
+
+```sh
+docker compose up -d
+```
+
+Ouvre <http://localhost:8080> : au premier lancement, Fret te demande de choisir son mot de passe.
+
+## Configuration
+
+Réglages de démarrage, par variable d'environnement ou option de `fret serve` :
+
+| Variable | Option | Défaut | Rôle |
+| --- | --- | --- | --- |
+| `FRET_ADDR` | `-addr` | `:8080` | Adresse de l'interface et de l'API |
+| `FRET_DATA_DIR` | `-data-dir` | `./data` | Base SQLite et clé de chiffrement |
+| `FRET_DOWNLOAD_DIR` | `-download-dir` | `./downloads` | Entrepôt par défaut |
+| `FRET_AUTH` | `-auth` | `password` | `none` si un reverse proxy protège déjà Fret |
+| `FRET_LOG_LEVEL` | `-log-level` | `info` | `debug`, `info`, `warn`, `error` |
+| `FRET_LOG_FORMAT` | `-log-format` | `text` | `text` ou `json` |
+
+Le reste (portes de quai, gabarit, comptes…) se règle dans l'interface.
+
+## Développer
+
+Prérequis : Go 1.27, Node 24, [sqlc](https://sqlc.dev), [golangci-lint](https://golangci-lint.run) 2.
+
+```sh
+make dev-api   # API sur :8080
+make dev-web   # interface sur :5173, avec rechargement à chaud (dans un 2e terminal)
+make test      # tests Go
+make lint      # golangci-lint, svelte-check, ESLint, Prettier
+make build     # binaire complet dans bin/fret
+make help      # toutes les cibles
+```
+
+Documentation : [architecture](docs/ARCHITECTURE.md) · [feuille de route](docs/ROADMAP.md) ·
+[direction de marque](docs/brand/DIRECTION.md).

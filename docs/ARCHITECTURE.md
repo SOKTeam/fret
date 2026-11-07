@@ -31,12 +31,12 @@ SvelteKit (compilée en statique et embarquée avec `embed`) et la CLI.
 
 | Sujet | Choix | Pourquoi |
 | --- | --- | --- |
-| Langage | Go ≥ 1.23 | Binaire unique, concurrence native, image Docker minuscule |
+| Langage | Go ≥ 1.27 | Binaire unique, concurrence native, image Docker minuscule |
 | Routeur HTTP | `net/http` (routage par motifs de Go 1.22) | Pas de dépendance, suffisant pour une API REST |
 | Temps réel | **SSE** (Server-Sent Events) | Flux serveur → client uniquement, natif navigateur, reconnexion automatique, plus simple que WebSocket |
 | Base | **SQLite** via `modernc.org/sqlite` (pur Go, sans CGO) | Fichier unique, sauvegarde facile, compilation croisée sans souci |
 | Accès SQL | `sqlc` (SQL écrit à la main → code Go typé) + migrations embarquées | Pas d'ORM, requêtes lisibles |
-| Frontend | SvelteKit 2 + Svelte 5, `adapter-static`, TypeScript | Embarqué dans le binaire, fallback SPA |
+| Frontend | SvelteKit 3 + Svelte 5, `adapter-static`, TypeScript | Embarqué dans le binaire, coque SPA `200.html` |
 | Logs | `log/slog` (texte ou JSON) | Bibliothèque standard |
 | CLI | `fret serve`, `fret add <url>…`, `fret status` | Même binaire ; la CLI appelle l'API locale |
 
@@ -57,7 +57,9 @@ internal/
     crawlers/          dossiers et pages de liens
   collecte/            serveur Click'n'Load (:9666)
   postprocess/         contrôle à réception, déballage
-  api/                 handlers REST + SSE + auth
+  api/                 handlers REST + SSE, middlewares, service de l'interface
+  auth/                mot de passe (argon2id), sessions, jetons d'API
+  secret/              clé locale data/secret.key, chiffrement AES-256-GCM
   events/              bus d'événements interne (pub/sub)
 web/                   SvelteKit (build → web/build, embarqué)
 docs/
@@ -161,9 +163,9 @@ v1 : HTTP direct, 1fichier, AllDebrid, Real-Debrid.
 
 ## API
 
-- REST JSON sous `/api/v1` : `envois`, `colis`, `comptes`, `reglages`, `quai` (pause/reprise).
-  Les routes gardent des noms techniques anglais (`/packages`, `/files`, `/accounts`, `/settings`, `/queue`)
-  pour rester lisibles par des contributeurs.
+- REST JSON sous `/api/v1` : `/packages`, `/files`, `/accounts`, `/settings`, `/queue` (pause/reprise).
+- **Toutes les URL sont en anglais**, API comme interface (`/login`, `/setup`, `/settings`…) ;
+  le lexique Fret ne vit que dans les textes affichés.
 - `GET /api/v1/events` (SSE) : progression, changements de statut, état du quai ; envoi groupé ~4 fois/s.
 - Spécification OpenAPI écrite à la main dans `docs/api/openapi.yaml`, types TypeScript générés pour le front.
 
@@ -182,9 +184,12 @@ v1 : HTTP direct, 1fichier, AllDebrid, Real-Debrid.
 
 ## Docker
 
-- Build multi-étapes (node → go) → image finale `distroless/static` (~20 Mo).
+- Build multi-étapes (node → go) → image finale `distroless/static` non root (~15 Mo).
 - Volumes : `/data` (base, clé, logs) et `/downloads` (entrepôt).
-- Ports : `8080` (interface) et `9666` (collecte). Variables `PUID`/`PGID` gérées.
+- Ports : `8080` (interface) et `9666` (collecte).
+- Utilisateur : `nonroot` (uid 65532) par défaut ; pour écrire dans un dossier de l'hôte,
+  lancer le conteneur avec `user: "1000:1000"` (l'image sans shell ne gère pas `PUID`/`PGID`).
+- Healthcheck : `fret healthcheck` (pas de `curl` dans l'image).
 - Image : `ghcr.io/laidwin/fret`, multi-arch amd64/arm64.
 
 ## Interface et langues

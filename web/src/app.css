@@ -1,0 +1,271 @@
+/* ==========================================================================
+   Fret - styles de base de l'interface.
+   Jetons repris de docs/brand/tokens.css (référence : docs/brand/identite.html).
+   Le jaune signalisation ne sert QUE de fond (avec texte asphalte) ;
+   pour un texte d'accent, utiliser --accent-text.
+   ========================================================================== */
+
+/* ---------- Jetons : quai de nuit (défaut) ---------- */
+:root {
+	--bg: #111213; /* asphalte */
+	--surface: #18191b; /* bitume */
+	--surface-2: #202124;
+	--surface-3: #2a2b2e;
+	--line: rgb(239 238 232 / 0.1);
+	--line-2: rgb(239 238 232 / 0.2);
+
+	--text: #efeee8; /* craie */
+	--text-2: #a3a199; /* béton */
+	--text-3: #73726b;
+
+	--accent: #ffc400; /* signalisation */
+	--accent-ink: #111213;
+	--accent-text: #ffc400;
+	--accent-soft: rgb(255 196 0 / 0.12);
+
+	--label: #f4f3ec; /* papier d'étiquette */
+	--label-ink: #111213;
+	--label-2: #5d5c57;
+	--label-line: rgb(17 18 19 / 0.18);
+
+	--ok: #3dbe74;
+	--err: #ff5a43;
+	--warn: #ff9a2e;
+	--info: #7db4ff;
+
+	--r-sm: 2px;
+	--r: 3px;
+	--r-lg: 6px;
+	--shadow: 0 24px 50px -28px rgb(0 0 0 / 0.8);
+	--hazard: repeating-linear-gradient(-45deg, var(--accent) 0 14px, #111213 14px 28px);
+
+	--font-stencil: 'Big Shoulders Stencil Display', Impact, 'Arial Narrow', sans-serif;
+	--font-body: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+	--fs-display: 68px;
+	--fs-h2: 30px;
+	--fs-h3: 17px;
+	--fs-body: 15px;
+	--fs-data: 12px;
+
+	color-scheme: dark;
+}
+
+/* ---------- Jetons : quai de jour ---------- */
+:root[data-theme='light'] {
+	--bg: #ebebe6; /* dalle */
+	--surface: #ffffff;
+	--surface-2: #f4f4f0;
+	--surface-3: #e4e4de;
+	--line: rgb(17 18 19 / 0.1);
+	--line-2: rgb(17 18 19 / 0.22);
+	--text: #111213;
+	--text-2: #55544f;
+	--text-3: #8a8982;
+	--accent-text: #8a6a00; /* ocre */
+	--accent-soft: rgb(255 196 0 / 0.22);
+	--label: #ffffff;
+	--ok: #1f8a4e;
+	--err: #d3341f;
+	--warn: #c46a00;
+	--info: #2b6fd6;
+	--shadow: 0 20px 40px -26px rgb(17 18 19 / 0.35);
+	color-scheme: light;
+}
+
+/* ---------- Base ---------- */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	min-height: 100%;
+}
+
+body {
+	background: var(--bg);
+	color: var(--text);
+	font: 400 var(--fs-body) / 1.45 var(--font-body);
+	-webkit-font-smoothing: antialiased;
+}
+
+a {
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+::selection {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+
+/* ---------- Typographie ---------- */
+.stencil {
+	font-family: var(--font-stencil);
+	font-weight: 900;
+	text-transform: uppercase;
+	letter-spacing: 0.01em;
+}
+
+.mono {
+	font-family: var(--font-mono);
+	font-size: var(--fs-data);
+}
+
+.caps {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--text-2);
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* ---------- Boutons ---------- */
+.btn {
+	font: 700 14px var(--font-body);
+	border-radius: var(--r);
+	padding: 9px 16px;
+	border: 1px solid transparent;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	white-space: nowrap;
+	text-decoration: none;
+	background: transparent;
+	color: var(--text);
+}
+.btn:disabled {
+	cursor: not-allowed;
+	opacity: 0.45;
+}
+.btn-primary {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+.btn-primary:not(:disabled):hover {
+	background: #ffd23f;
+}
+.btn-secondary {
+	border-color: var(--line-2);
+}
+.btn-secondary:not(:disabled):hover {
+	border-color: var(--text-2);
+}
+.btn-ghost {
+	color: var(--text-2);
+}
+.btn-ghost:not(:disabled):hover {
+	color: var(--text);
+}
+.btn-danger {
+	color: var(--err);
+	border-color: currentColor;
+}
+.btn-big {
+	font-size: 16px;
+	padding: 12px 20px;
+}
+
+/* ---------- Champs ---------- */
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.field > label {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--text-2);
+}
+.field .hint {
+	font-size: 13px;
+	color: var(--text-2);
+}
+.input {
+	font: 500 15px var(--font-body);
+	color: var(--text);
+	background: var(--surface-2);
+	border: 1px solid var(--line-2);
+	border-radius: var(--r);
+	padding: 10px 12px;
+	width: 100%;
+}
+.input:focus {
+	outline: none;
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.input[aria-invalid='true'] {
+	border-color: var(--err);
+}
+
+/* ---------- Tampons ---------- */
+.stamp {
+	display: inline-block;
+	border: 2.5px solid currentColor;
+	padding: 1px 8px 0;
+	font-family: var(--font-stencil);
+	font-weight: 800;
+	font-size: 17px;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	line-height: 1.15;
+	transform: rotate(-4deg);
+	white-space: nowrap;
+}
+
+/* ---------- Messages ---------- */
+.alert {
+	border-left: 4px solid var(--err);
+	background: var(--surface-2);
+	padding: 10px 12px;
+	font-size: 14px;
+}
+.alert.ok {
+	border-left-color: var(--ok);
+}
+
+/* ---------- Cartes ---------- */
+.panel {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--r-lg);
+	padding: 20px;
+}
+
+.hazard {
+	height: 10px;
+	background: var(--hazard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation: none !important;
+	}
+}

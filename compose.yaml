@@ -1,0 +1,26 @@
+# Exemple de déploiement de Fret avec Docker Compose.
+#   docker compose up -d   puis   http://localhost:8080
+services:
+  fret:
+    image: ghcr.io/laidwin/fret:latest
+    build: .
+    container_name: fret
+    restart: unless-stopped
+    ports:
+      - "8080:8080" # interface et API
+      - "9666:9666" # collecte Click'n'Load (à partir de la 0.4)
+    volumes:
+      - fret-data:/data
+      - fret-downloads:/downloads
+      # Pour livrer dans un dossier de l'hôte, remplace la ligne précédente par :
+      #   - /chemin/vers/telechargements:/downloads
+      # et lance le conteneur avec ton utilisateur (le dossier doit lui appartenir) :
+      #   user: "1000:1000"
+    environment:
+      FRET_LOG_LEVEL: info
+      # Fret derrière un reverse proxy qui gère déjà l'authentification :
+      # FRET_AUTH: none
+
+volumes:
+  fret-data:
+  fret-downloads:

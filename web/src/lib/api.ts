@@ -1,0 +1,69 @@
+// Client de l'API Fret (/api/v1). Toutes les erreurs arrivent sous la forme {"error": {code, message}}.
+
+export class ApiError extends Error {
+	constructor(
+		readonly status: number,
+		readonly code: string,
+		message: string
+	) {
+		super(message);
+		this.name = 'ApiError';
+	}
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+	let res: Response;
+	try {
+		res = await fetch(`/api/v1${path}`, {
+			method,
+			credentials: 'same-origin',
+			headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+			body: body === undefined ? undefined : JSON.stringify(body)
+		});
+	} catch {
+		throw new ApiError(0, 'network', 'Fret ne répond pas. Le serveur est-il démarré ?');
+	}
+
+	if (res.status === 204) return undefined as T;
+
+	const data = await res.json().catch(() => null);
+	if (!res.ok) {
+		const err = data?.error;
+		throw new ApiError(res.status, err?.code ?? 'unknown', err?.message ?? `Erreur ${res.status}`);
+	}
+	return data as T;
+}
+
+export const api = {
+	get: <T>(path: string) => request<T>('GET', path),
+	post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+	delete: <T = void>(path: string) => request<T>('DELETE', path)
+};
+
+// ---------- Types de l'API ----------
+
+export type AuthMode = 'password' | 'none';
+
+export interface AuthState {
+	mode: AuthMode;
+	setupRequired: boolean;
+	authenticated: boolean;
+}
+
+export interface Health {
+	status: string;
+	version: string;
+}
+
+export interface ApiToken {
+	id: number;
+	name: string;
+	prefix: string;
+	createdAt: string;
+	lastUsedAt: string | null;
+}
+
+export interface CreatedToken {
+	token: ApiToken;
+	secret: string;
+}
