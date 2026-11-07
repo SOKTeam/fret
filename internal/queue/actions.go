@@ -28,7 +28,9 @@ type NewPackage struct {
 	Links    []string      `json:"links"` // une entrée peut contenir plusieurs liens séparés par des espaces ou des retours à la ligne
 	Dir      string        `json:"dir"`
 	Priority core.Priority `json:"priority"`
-	Password string        `json:"password"` // mot de passe des liens protégés (et des archives, au jalon 4)
+	Password string        `json:"password"` // mot de passe des liens protégés et des archives
+	Hold     bool          `json:"-"`        // collecte : colis bloqués jusqu'à confirmation
+	Source   string        `json:"-"`        // origine de l'envoi ("collecte"…)
 }
 
 // ParseLinks extrait les liens http(s) d'un texte collé, sans doublons, dans l'ordre.
@@ -88,7 +90,8 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	var pkgID int64
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
 		p, err := q.CreatePackage(ctx, db.CreatePackageParams{
-			Name: name, DestDir: dir, Priority: string(in.Priority), Password: in.Password, CreatedAt: now,
+			Name: name, DestDir: dir, Priority: string(in.Priority), Password: in.Password,
+			Held: boolInt(in.Hold), Source: in.Source, CreatedAt: now,
 		})
 		if err != nil {
 			return err
@@ -96,6 +99,9 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 		pkgID = p.ID
 		for i, link := range links {
 			status, msg, errMsg := core.StatusQueued, "Enregistré au quai", ""
+			if in.Hold {
+				status, msg = core.StatusPaused, "Collecté : en attente de confirmation"
+			}
 			if other, err := q.FindActiveFileByURL(ctx, link); err == nil {
 				status, msg = core.StatusDuplicate, "Déjà au quai sous "+core.ParcelNumber(other)
 				errMsg = msg
@@ -313,6 +319,38 @@ func (m *Manager) DeleteFile(ctx context.Context, id int64) error {
 		return m.deletePackageRow(ctx, f.PackageID)
 	}
 	return nil
+}
+
+// ConfirmPackage fait partir un envoi collecté : ses colis passent à quai.
+func (m *Manager) ConfirmPackage(ctx context.Context, id int64) error {
+	p, err := m.st.GetPackage(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if p.Held == 0 {
+		return nil
+	}
+	if err := m.st.SetPackageHeld(ctx, db.SetPackageHeldParams{Held: 0, ID: id}); err != nil {
+		return err
+	}
+	if err := m.ResumePackage(ctx, id); err != nil {
+		return err
+	}
+	v, err := m.packageWithFiles(ctx, id)
+	if err == nil {
+		m.bus.Publish(EventPackageUpdated, v)
+	}
+	return nil
+}
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // PausePackage met de côté tous les colis d'un envoi qui peuvent l'être.

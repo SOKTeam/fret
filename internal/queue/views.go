@@ -9,22 +9,24 @@ import (
 
 // FileView est un colis tel que l'API le présente.
 type FileView struct {
-	ID        int64       `json:"id"`
-	Number    string      `json:"number"` // « FR-0042 »
-	PackageID int64       `json:"packageId"`
-	URL       string      `json:"url"`
-	Name      string      `json:"name"`
-	Size      int64       `json:"size"` // -1 : inconnue
-	Received  int64       `json:"received"`
-	Speed     int64       `json:"speed"` // octets/s, en transit seulement
-	Hoster    string      `json:"hoster"`
-	Debrid    string      `json:"debrid"` // transitaire utilisé, "" sinon
-	Status    core.Status `json:"status"`
-	Error     string      `json:"error"`
-	Attempts  int64       `json:"attempts"`
-	WaitUntil *time.Time  `json:"waitUntil"`
-	CreatedAt time.Time   `json:"createdAt"`
-	UpdatedAt time.Time   `json:"updatedAt"`
+	ID          int64       `json:"id"`
+	Number      string      `json:"number"` // « FR-0042 »
+	PackageID   int64       `json:"packageId"`
+	URL         string      `json:"url"`
+	Name        string      `json:"name"`
+	Size        int64       `json:"size"` // -1 : inconnue
+	Received    int64       `json:"received"`
+	Speed       int64       `json:"speed"` // octets/s, en transit seulement
+	Hoster      string      `json:"hoster"`
+	Debrid      string      `json:"debrid"` // transitaire utilisé, "" sinon
+	Status      core.Status `json:"status"`
+	Error       string      `json:"error"`
+	Attempts    int64       `json:"attempts"`
+	WaitUntil   *time.Time  `json:"waitUntil"`
+	Unpacked    bool        `json:"unpacked"`    // archive déballée
+	UnpackError string      `json:"unpackError"` // motif d'échec du déballage
+	CreatedAt   time.Time   `json:"createdAt"`
+	UpdatedAt   time.Time   `json:"updatedAt"`
 }
 
 // PackageView est un envoi et ses colis.
@@ -34,6 +36,8 @@ type PackageView struct {
 	Dir       string        `json:"dir"` // sous-dossier de l'entrepôt, "" = racine
 	Priority  core.Priority `json:"priority"`
 	Position  int64         `json:"position"`
+	Held      bool          `json:"held"`   // collecté, en attente de confirmation
+	Source    string        `json:"source"` // origine : "" (saisie), "collecte"
 	CreatedAt time.Time     `json:"createdAt"`
 	Files     []FileView    `json:"files"`
 }
@@ -95,6 +99,7 @@ func fileView(f db.File) FileView {
 		ID: f.ID, Number: core.ParcelNumber(f.ID), PackageID: f.PackageID, URL: f.Url, Name: f.Name,
 		Size: f.Size, Received: f.Received, Hoster: f.Hoster, Debrid: f.Debrid, Status: core.Status(f.Status), Error: f.Error,
 		Attempts: f.Attempts, CreatedAt: unix(f.CreatedAt), UpdatedAt: unix(f.UpdatedAt),
+		Unpacked: f.Unpacked == 1, UnpackError: f.UnpackError,
 	}
 	if f.WaitUntil > 0 && (v.Status == core.StatusRetrying || v.Status == core.StatusWaiting) {
 		w := unix(f.WaitUntil)
@@ -106,6 +111,6 @@ func fileView(f db.File) FileView {
 func packageView(p db.Package) PackageView {
 	return PackageView{
 		ID: p.ID, Name: p.Name, Dir: p.DestDir, Priority: core.Priority(p.Priority),
-		Position: p.Position, CreatedAt: unix(p.CreatedAt), Files: []FileView{},
+		Position: p.Position, Held: p.Held == 1, Source: p.Source, CreatedAt: unix(p.CreatedAt), Files: []FileView{},
 	}
 }

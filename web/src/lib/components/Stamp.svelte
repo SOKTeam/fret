@@ -1,8 +1,16 @@
 <script lang="ts">
 	import { statuses, type Status } from '#lib/statuses.ts';
 
-	let { status, size = 15 }: { status: Status; size?: number } = $props();
-	const info = $derived(statuses[status]);
+	let {
+		status,
+		size = 15,
+		unpacked = false
+	}: { status: Status; size?: number; unpacked?: boolean } = $props();
+	const info = $derived(
+		status === 'finished' && unpacked
+			? { label: 'Livré et déballé', stamp: 'Déballé', tone: 'ok' as const }
+			: statuses[status]
+	);
 </script>
 
 <span class="stamp tone-{info.tone}" style:font-size="{size}px" title={info.label}

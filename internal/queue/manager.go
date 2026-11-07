@@ -86,12 +86,15 @@ type Manager struct {
 
 	statusMu sync.Mutex // sérialise lecture-vérification-écriture des statuts
 
-	mu       sync.Mutex
-	settings Settings
-	jobs     map[int64]*job
-	reserved map[string]int64 // chemins finaux réservés par un transfert en cours
-	stopping bool
-	speed    int64
+	unpackQueue chan unpackRequest
+
+	mu             sync.Mutex
+	settings       Settings
+	unpackSettings UnpackSettings
+	jobs           map[int64]*job
+	reserved       map[string]int64 // chemins finaux réservés par un transfert en cours
+	stopping       bool
+	speed          int64
 }
 
 // job est un colis qui occupe une porte de quai.
@@ -141,8 +144,16 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
+	us := DefaultUnpackSettings
+	if _, err := o.Store.LoadJSON(ctx, unpackSettingsKey, &us); err != nil {
+		return nil, err
+	}
+	if us.Passwords == nil {
+		us.Passwords = []string{}
+	}
 	m := &Manager{
 		opts: o, st: o.Store, bus: o.Bus, log: o.Log, root: root, resolver: o.Resolver,
+		unpackQueue: make(chan unpackRequest, 256), unpackSettings: us,
 		limiter:  rate.NewLimiter(rate.Inf, transfer.LimiterBurst),
 		wake:     make(chan struct{}, 1),
 		settings: s,
@@ -183,6 +194,19 @@ func (m *Manager) Run(ctx context.Context) error {
 		}
 		return fmt.Errorf("reprise de l'état du quai : %w", err)
 	}
+
+	// Déballeur : une archive à la fois, à côté des transferts. Il s'arrête avec le quai.
+	unpackCtx, stopUnpack := context.WithCancel(ctx)
+	unpackDone := make(chan struct{})
+	go func() {
+		m.runUnpacker(unpackCtx)
+		close(unpackDone)
+	}()
+	defer func() {
+		stopUnpack()
+		<-unpackDone
+	}()
+	m.scanUnpack(ctx)
 
 	tick := time.NewTicker(time.Second)
 	progress := time.NewTicker(m.opts.ProgressInterval)

@@ -33,11 +33,20 @@ func (q *Queries) AddFileEvent(ctx context.Context, arg AddFileEventParams) erro
 	return err
 }
 
+const clearPackageUnpackErrors = `-- name: ClearPackageUnpackErrors :exec
+UPDATE files SET unpack_error = '' WHERE package_id = ? AND unpacked = 0
+`
+
+func (q *Queries) ClearPackageUnpackErrors(ctx context.Context, packageID int64) error {
+	_, err := q.db.ExecContext(ctx, clearPackageUnpackErrors, packageID)
+	return err
+}
+
 const createFile = `-- name: CreateFile :one
 
 INSERT INTO files (package_id, url, name, status, error, position, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at
+RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error
 `
 
 type CreateFileParams struct {
@@ -82,15 +91,17 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Unpacked,
+		&i.UnpackError,
 	)
 	return i, err
 }
 
 const createPackage = `-- name: CreatePackage :one
 
-INSERT INTO packages (name, dest_dir, priority, password, position, created_at)
-VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
-RETURNING id, name, dest_dir, priority, password, position, created_at
+INSERT INTO packages (name, dest_dir, priority, password, held, source, position, created_at)
+VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
+RETURNING id, name, dest_dir, priority, password, position, created_at, held, source
 `
 
 type CreatePackageParams struct {
@@ -98,6 +109,8 @@ type CreatePackageParams struct {
 	DestDir   string
 	Priority  string
 	Password  string
+	Held      int64
+	Source    string
 	CreatedAt int64
 }
 
@@ -109,6 +122,8 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		arg.DestDir,
 		arg.Priority,
 		arg.Password,
+		arg.Held,
+		arg.Source,
 		arg.CreatedAt,
 	)
 	var i Package
@@ -120,6 +135,8 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		&i.Password,
 		&i.Position,
 		&i.CreatedAt,
+		&i.Held,
+		&i.Source,
 	)
 	return i, err
 }
@@ -166,7 +183,7 @@ func (q *Queries) FindActiveFileByURL(ctx context.Context, url string) (int64, e
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at FROM files WHERE id = ?
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files WHERE id = ?
 `
 
 func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
@@ -190,12 +207,14 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Unpacked,
+		&i.UnpackError,
 	)
 	return i, err
 }
 
 const getPackage = `-- name: GetPackage :one
-SELECT id, name, dest_dir, priority, password, position, created_at FROM packages WHERE id = ?
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source FROM packages WHERE id = ?
 `
 
 func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
@@ -209,6 +228,8 @@ func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
 		&i.Password,
 		&i.Position,
 		&i.CreatedAt,
+		&i.Held,
+		&i.Source,
 	)
 	return i, err
 }
@@ -270,7 +291,7 @@ func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent
 }
 
 const listFiles = `-- name: ListFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at FROM files ORDER BY package_id, position, id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files ORDER BY package_id, position, id
 `
 
 func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
@@ -300,6 +321,8 @@ func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
 			&i.Position,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Unpacked,
+			&i.UnpackError,
 		); err != nil {
 			return nil, err
 		}
@@ -315,7 +338,7 @@ func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
 }
 
 const listFilesByStatus = `-- name: ListFilesByStatus :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
 `
 
 func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]File, error) {
@@ -355,6 +378,8 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 			&i.Position,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Unpacked,
+			&i.UnpackError,
 		); err != nil {
 			return nil, err
 		}
@@ -370,7 +395,7 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 }
 
 const listPackageFiles = `-- name: ListPackageFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at FROM files WHERE package_id = ? ORDER BY position, id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files WHERE package_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File, error) {
@@ -400,6 +425,8 @@ func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File
 			&i.Position,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Unpacked,
+			&i.UnpackError,
 		); err != nil {
 			return nil, err
 		}
@@ -415,7 +442,7 @@ func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File
 }
 
 const listPackages = `-- name: ListPackages :many
-SELECT id, name, dest_dir, priority, password, position, created_at FROM packages ORDER BY position, id
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source FROM packages ORDER BY position, id
 `
 
 func (q *Queries) ListPackages(ctx context.Context) ([]Package, error) {
@@ -435,6 +462,8 @@ func (q *Queries) ListPackages(ctx context.Context) ([]Package, error) {
 			&i.Password,
 			&i.Position,
 			&i.CreatedAt,
+			&i.Held,
+			&i.Source,
 		); err != nil {
 			return nil, err
 		}
@@ -484,8 +513,37 @@ func (q *Queries) ListSegments(ctx context.Context, fileID int64) ([]Segment, er
 	return items, nil
 }
 
+const listUnpackCandidates = `-- name: ListUnpackCandidates :many
+SELECT DISTINCT package_id FROM files
+WHERE status = 'finished' AND unpacked = 0 AND unpack_error = ''
+`
+
+// Packages with delivered files not yet unpacked and without unpack error.
+func (q *Queries) ListUnpackCandidates(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listUnpackCandidates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var package_id int64
+		if err := rows.Scan(&package_id); err != nil {
+			return nil, err
+		}
+		items = append(items, package_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nextQueuedFiles = `-- name: NextQueuedFiles :many
-SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at FROM files f
+SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at, f.unpacked, f.unpack_error FROM files f
 JOIN packages p ON p.id = f.package_id
 WHERE f.status = 'queued'
 ORDER BY CASE p.priority WHEN 'express' THEN 0 WHEN 'standard' THEN 1 ELSE 2 END,
@@ -521,6 +579,8 @@ func (q *Queries) NextQueuedFiles(ctx context.Context, limit int64) ([]File, err
 			&i.Position,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Unpacked,
+			&i.UnpackError,
 		); err != nil {
 			return nil, err
 		}
@@ -634,6 +694,57 @@ func (q *Queries) SetFileStatus(ctx context.Context, arg SetFileStatusParams) er
 		arg.UpdatedAt,
 		arg.ID,
 	)
+	return err
+}
+
+const setFileUnpack = `-- name: SetFileUnpack :exec
+
+UPDATE files SET unpacked = ?, unpack_error = ?, updated_at = ? WHERE id = ?
+`
+
+type SetFileUnpackParams struct {
+	Unpacked    int64
+	UnpackError string
+	UpdatedAt   int64
+	ID          int64
+}
+
+// ---------- Unpacking (deballage) ----------
+func (q *Queries) SetFileUnpack(ctx context.Context, arg SetFileUnpackParams) error {
+	_, err := q.db.ExecContext(ctx, setFileUnpack,
+		arg.Unpacked,
+		arg.UnpackError,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
+}
+
+const setPackageHeld = `-- name: SetPackageHeld :exec
+UPDATE packages SET held = ? WHERE id = ?
+`
+
+type SetPackageHeldParams struct {
+	Held int64
+	ID   int64
+}
+
+func (q *Queries) SetPackageHeld(ctx context.Context, arg SetPackageHeldParams) error {
+	_, err := q.db.ExecContext(ctx, setPackageHeld, arg.Held, arg.ID)
+	return err
+}
+
+const setPackagePassword = `-- name: SetPackagePassword :exec
+UPDATE packages SET password = ? WHERE id = ?
+`
+
+type SetPackagePasswordParams struct {
+	Password string
+	ID       int64
+}
+
+func (q *Queries) SetPackagePassword(ctx context.Context, arg SetPackagePasswordParams) error {
+	_, err := q.db.ExecContext(ctx, setPackagePassword, arg.Password, arg.ID)
 	return err
 }
 

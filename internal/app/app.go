@@ -17,6 +17,7 @@ import (
 	"github.com/laidwin/fret/internal/api"
 	"github.com/laidwin/fret/internal/auth"
 	"github.com/laidwin/fret/internal/carriers"
+	"github.com/laidwin/fret/internal/clicknload"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/internal/events"
 	"github.com/laidwin/fret/internal/plugin"
@@ -72,17 +73,23 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	if err != nil {
 		return err
 	}
+	collecte, err := clicknload.New(ctx, st, q, log.With("component", "collecte"))
+	if err != nil {
+		return err
+	}
 	srv := api.New(api.Deps{
-		Queue:    q,
-		Accounts: accs,
-		Carriers: resolver,
-		Auth:     auth.New(st),
-		AuthMode: cfg.Auth,
-		Bus:      bus,
-		Log:      log,
-		Version:  version,
-		Web:      web,
-		DevCORS:  cfg.DevCORS,
+		Collecte:     collecte,
+		CollecteAddr: cfg.CollecteAddr,
+		Queue:        q,
+		Accounts:     accs,
+		Carriers:     resolver,
+		Auth:         auth.New(st),
+		AuthMode:     cfg.Auth,
+		Bus:          bus,
+		Log:          log,
+		Version:      version,
+		Web:          web,
+		DevCORS:      cfg.DevCORS,
 	})
 
 	httpSrv := &http.Server{
@@ -104,6 +111,12 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	defer stopPurge()
 	go srv.RunPurge(purgeCtx)
 	go accs.Run(purgeCtx)
+	go func() {
+		if err := collecte.Run(purgeCtx, cfg.CollecteAddr); err != nil {
+			// Port pris (JDownloader, pyLoad…) : Fret fonctionne sans la collecte.
+			log.Warn("collecte indisponible", "err", err)
+		}
+	}()
 
 	// Le quai a son propre contexte : il s'arrête après le serveur HTTP, pour finir proprement
 	// les transferts et sauvegarder leur progression.

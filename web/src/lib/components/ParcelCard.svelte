@@ -19,6 +19,7 @@
 			return `Nouvel essai à ${clock(file.waitUntil)}`;
 		if (file.status === 'waiting' && file.waitUntil)
 			return `En douane jusqu'à ${clock(file.waitUntil)}`;
+		if (file.status === 'finished' && file.unpackError) return file.unpackError;
 		if (file.error) return file.error;
 		return [file.hoster, file.size >= 0 ? bytes(file.size) : ''].filter(Boolean).join(' · ');
 	});
@@ -38,7 +39,7 @@
 			aria-valuemax={100}
 		></span>
 	{/if}
-	<Stamp status={file.status} size={14} />
+	<Stamp status={file.status} unpacked={file.unpacked} size={14} />
 </a>
 
 <style>

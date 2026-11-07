@@ -8,7 +8,9 @@
 		type ApiToken,
 		type CreatedToken,
 		type Health,
-		type QueueSettings
+		type CollecteSettings,
+		type QueueSettings,
+		type UnpackSettings
 	} from '#lib/api.ts';
 	import { setAuthState } from '#lib/auth.ts';
 	import { theme, type ThemeChoice } from '#lib/theme.svelte.ts';
@@ -52,6 +54,45 @@
 			qError = message(err);
 		}
 	});
+
+	// ---------- Collecte et déballage ----------
+	let collecte = $state<CollecteSettings | null>(null);
+	let unpackSet = $state<UnpackSettings | null>(null);
+	let passwordsText = $state('');
+	let pError = $state('');
+	let pSaved = $state(false);
+
+	onMount(async () => {
+		try {
+			collecte = await api.get<CollecteSettings>('/settings/collecte');
+			unpackSet = await api.get<UnpackSettings>('/settings/unpack');
+			passwordsText = unpackSet.passwords.join('\n');
+		} catch (err) {
+			pError = message(err);
+		}
+	});
+
+	async function savePost(e: SubmitEvent) {
+		e.preventDefault();
+		if (!collecte || !unpackSet) return;
+		pError = '';
+		pSaved = false;
+		try {
+			collecte = await api.put<CollecteSettings>('/settings/collecte', {
+				enabled: collecte.enabled,
+				confirm: collecte.confirm
+			});
+			unpackSet = await api.put<UnpackSettings>('/settings/unpack', {
+				auto: unpackSet.auto,
+				deleteArchives: unpackSet.deleteArchives,
+				passwords: passwordsText.split('\n')
+			});
+			passwordsText = unpackSet.passwords.join('\n');
+			pSaved = true;
+		} catch (err) {
+			pError = message(err);
+		}
+	}
 
 	async function saveQueue(e: SubmitEvent) {
 		e.preventDefault();
@@ -226,6 +267,61 @@
 		{#if qError}<p class="alert" role="alert">{qError}</p>{/if}
 	</section>
 
+	{#if collecte && unpackSet}
+		<section class="panel wide" aria-labelledby="s-post">
+			<h2 class="stencil" id="s-post">Collecte et déballage</h2>
+			<form class="post" onsubmit={savePost}>
+				<fieldset>
+					<legend class="caps">Collecte (Click'n'Load)</legend>
+					<label class="check">
+						<input type="checkbox" bind:checked={collecte.enabled} />
+						<span>Recevoir les liens envoyés par les sites et extensions</span>
+					</label>
+					<label class="check">
+						<input type="checkbox" bind:checked={collecte.confirm} disabled={!collecte.enabled} />
+						<span>Confirmer chaque envoi collecté avant son départ</span>
+					</label>
+					<p class="hint">
+						{#if collecte.addr}
+							À l'écoute sur <code class="mono">{collecte.addr}</code>. Le navigateur doit pouvoir
+							joindre ce port sur la machine de Fret.
+						{:else}
+							Collecte coupée au démarrage (<code class="mono">FRET_COLLECTE_ADDR=off</code>).
+						{/if}
+						Sans confirmation, n'importe quelle page web visitée peut remplir le quai.
+					</p>
+				</fieldset>
+				<fieldset>
+					<legend class="caps">Déballage</legend>
+					<label class="check">
+						<input type="checkbox" bind:checked={unpackSet.auto} />
+						<span>Déballer automatiquement les archives livrées (ZIP, RAR, 7z)</span>
+					</label>
+					<label class="check">
+						<input type="checkbox" bind:checked={unpackSet.deleteArchives} />
+						<span>Jeter les cartons : supprimer les archives après un déballage réussi</span>
+					</label>
+					<div class="field">
+						<label for="pw-list">Mots de passe enregistrés</label>
+						<textarea
+							id="pw-list"
+							class="input"
+							rows="3"
+							spellcheck="false"
+							bind:value={passwordsText}
+							placeholder="un par ligne"></textarea>
+						<span class="hint">Essayés après celui de l'envoi, dans l'ordre.</span>
+					</div>
+				</fieldset>
+				<div class="save">
+					<button class="btn btn-secondary" type="submit">Enregistrer</button>
+					{#if pSaved}<span class="mono ok-msg" role="status">Réglages appliqués</span>{/if}
+				</div>
+			</form>
+			{#if pError}<p class="alert" role="alert">{pError}</p>{/if}
+		</section>
+	{/if}
+
 	<section class="panel" aria-labelledby="s-access">
 		<h2 class="stencil" id="s-access">Accès au quai</h2>
 		{#if protectedByPassword}
@@ -378,6 +474,48 @@
 		flex-direction: column;
 		gap: 14px;
 	}
+	.post {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px 24px;
+	}
+	.post fieldset {
+		border: 0;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-width: 0;
+	}
+	.post legend {
+		padding: 0;
+		margin-bottom: 4px;
+	}
+	.post .save {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.check {
+		display: flex;
+		gap: 10px;
+		align-items: flex-start;
+		font-size: 14px;
+	}
+	.check input {
+		accent-color: var(--accent);
+		width: 16px;
+		height: 16px;
+		margin-top: 2px;
+		flex: none;
+	}
+	.hint {
+		margin: 0;
+		font-size: 13px;
+		color: var(--text-2);
+	}
 	.queue {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -503,7 +641,8 @@
 		.grid {
 			grid-template-columns: minmax(0, 1fr);
 		}
-		.queue {
+		.queue,
+		.post {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.inline {

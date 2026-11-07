@@ -562,3 +562,99 @@ func TestPluginOfflineAndPassword(t *testing.T) {
 	h.waitStatus(p.Files[0].ID, core.StatusOffline)
 	h.waitStatus(p.Files[1].ID, core.StatusPaused)
 }
+
+// fixtures sert les archives d'essai du déballage.
+func fixtures(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.FileServer(http.Dir("../unpack/testdata")))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func (h *harness) waitUnpacked(id int64) FileView {
+	h.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		d, err := h.m.Detail(context.Background(), id)
+		if err == nil && d.File.Status == core.StatusFinished && (d.File.Unpacked || d.File.UnpackError != "") {
+			return d.File
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	d, _ := h.m.Detail(context.Background(), id)
+	h.t.Fatalf("colis %d jamais déballé : %+v", id, d.File)
+	return FileView{}
+}
+
+func TestUnpackVolumes(t *testing.T) {
+	srv := fixtures(t)
+	h := newHarness(t, nil, "")
+	p := h.add("archives", srv.URL+"/volumes.7z.001", srv.URL+"/volumes.7z.002", srv.URL+"/README.md")
+	for _, f := range p.Files[:2] {
+		if fv := h.waitUnpacked(f.ID); !fv.Unpacked {
+			t.Fatalf("volume non déballé : %+v", fv)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(h.root, "archives", "b.txt"))
+	if err != nil || string(b) != "contenu B\n" {
+		t.Errorf("contenu déballé = %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(h.root, "archives", "volumes.7z.001")); err != nil {
+		t.Error("les cartons ne doivent pas être jetés par défaut")
+	}
+	if hist := strings.Join(h.history(p.Files[0].ID), " "); !strings.Contains(hist, "extracting finished") {
+		t.Errorf("historique = %s", hist)
+	}
+}
+
+func TestUnpackPasswordThenRetry(t *testing.T) {
+	srv := fixtures(t)
+	h := newHarness(t, nil, "")
+	if _, err := h.m.UpdateUnpackSettings(context.Background(), UnpackSettings{Auto: true, DeleteArchives: true, Passwords: []string{"autre"}}); err != nil {
+		t.Fatal(err)
+	}
+	p := h.add("", srv.URL+"/protege.7z")
+	id := p.Files[0].ID
+	fv := h.waitUnpacked(id)
+	if fv.Unpacked || !strings.Contains(fv.UnpackError, "mot de passe") {
+		t.Fatalf("sans le bon mot de passe : %+v", fv)
+	}
+
+	pw := "secret"
+	if err := h.m.UnpackPackage(context.Background(), p.ID, &pw); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if d, _ := h.m.Detail(context.Background(), id); d.File.Unpacked {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if b, err := os.ReadFile(filepath.Join(h.root, "dossier", "a.txt")); err != nil || string(b) != "contenu A\n" {
+		t.Fatalf("relance avec mot de passe : %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(h.root, "protege.7z")); !os.IsNotExist(err) {
+		t.Error("« Jeter les cartons » : l'archive aurait dû être supprimée")
+	}
+}
+
+func TestHeldPackage(t *testing.T) {
+	o := newOrigin(t, 5000)
+	h := newHarness(t, nil, "")
+	p, err := h.m.AddPackage(context.Background(), NewPackage{Links: []string{o.url("c.bin")}, Hold: true, Source: "collecte"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Held || p.Files[0].Status != core.StatusPaused {
+		t.Fatalf("envoi collecté : %+v", p)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if h.status(p.Files[0].ID) != core.StatusPaused {
+		t.Fatal("un envoi collecté ne doit pas partir sans confirmation")
+	}
+	if err := h.m.ConfirmPackage(context.Background(), p.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.waitStatus(p.Files[0].ID, core.StatusFinished)
+}

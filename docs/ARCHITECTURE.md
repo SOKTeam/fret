@@ -178,18 +178,31 @@ v1 :
 
 ## Collecte (Click'n'Load)
 
-- Écoute sur `:9666` (configurable) : `/jdcheck.js`, `/flash/add`, `/flash/addcrypted2`.
-- `addcrypted2` : la clé est extraite de la fonction `jk` par expression régulière (pas de moteur JS),
-  déchiffrement AES-128-CBC.
-- Les liens reçus créent un envoi en attente de confirmation (option : départ direct).
-- En Docker, le port est exposé ; l'extension du navigateur doit atteindre `localhost:9666`.
+- Serveur à part (`internal/clicknload`) : `GET /jdcheck.js`, `POST /flash/add`, `POST /flash/addcrypted2`.
+- `addcrypted2` : la clé AES-128 est extraite de la fonction `jk` par expression régulière (aucun moteur JS),
+  vecteur d'initialisation = clé (imposé par le protocole), liens séparés par des retours à la ligne.
+- Nom de l'envoi : paramètre `package`, sinon « Collecte depuis <site> » ; premier mot de passe de `passwords`.
+- **Confirmation** (par défaut) : n'importe quelle page web visitée peut envoyer des liens, donc l'envoi
+  arrive « bloqué » avec un bandeau Expédier / Refuser sur le quai.
+- Adresse : `127.0.0.1:9666` par défaut (binaire), `:9666` dans l'image Docker, `FRET_COLLECTE_ADDR=off`
+  pour couper. Port déjà pris (JDownloader, pyLoad) : Fret démarre sans la collecte.
+
+## Contrôle à réception
+
+- Poids : la taille reçue doit égaler celle annoncée, sinon `corrupted` (Colis endommagé).
+- Empreinte (hash) : aucun des services de la v1 n'en fournit pour un lien débridé ou gratuit ; la colonne
+  `files.checksum` est prête pour un transporteur qui en donnerait.
 
 ## Déballage
 
-- Formats : ZIP, RAR (dont RAR5 et multi-volumes), 7z.
-- Bibliothèques pur Go : `archive/zip`, `github.com/nwaples/rardecode/v2`, `github.com/bodgit/sevenzip`.
-- Mot de passe : celui de l'envoi, puis liste de mots de passe enregistrés.
-- Lancé quand tous les volumes d'une archive sont livrés ; option « Jeter les cartons ».
+- Formats : ZIP (non chiffré), RAR (dont RAR5, multi-volumes `.partN.rar` et `.rar/.r00`), 7z (dont `.7z.001`).
+  Bibliothèques pur Go : `archive/zip`, `github.com/nwaples/rardecode/v2`, `github.com/bodgit/sevenzip`.
+- Déclenché quand tous les volumes d'une archive sont livrés ; une archive à la fois, à côté des transferts.
+- Mots de passe essayés : celui de l'envoi, puis la liste enregistrée dans les réglages, puis aucun.
+- Sécurité : extraction dans un dossier temporaire puis déplacement ; chemins absolus et `..` refusés
+  (« zip slip »), liens symboliques ignorés, aucun fichier existant écrasé (suffixe « (2) »).
+- Échec : mot de passe ou volume manquant → le colis reste « Livré » avec le motif et un formulaire pour
+  relancer ; archive endommagée → `corrupted`. Option « Jeter les cartons » après un déballage réussi.
 
 ## API
 

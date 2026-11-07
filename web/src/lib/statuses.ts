@@ -50,8 +50,9 @@ export const stages: { id: Stage; label: string }[] = [
 	{ id: 'returns', label: 'Retours' }
 ];
 
-export function stageOf(s: Status): Stage {
-	switch (s) {
+export function stageOf(f: { status: Status; unpacked?: boolean }): Stage {
+	if (f.status === 'finished' && f.unpacked) return 'unpacked';
+	switch (f.status) {
 		case 'resolving':
 		case 'waiting':
 		case 'downloading':

@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -141,4 +143,28 @@ func applyMigration(ctx context.Context, conn *sql.DB, version int, body string)
 		return err
 	}
 	return tx.Commit()
+}
+
+// LoadJSON lit un réglage JSON dans v ; renvoie false s'il n'existe pas encore.
+func (s *Store) LoadJSON(ctx context.Context, key string, v any) (bool, error) {
+	raw, err := s.GetSetting(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal([]byte(raw), v); err != nil {
+		return false, fmt.Errorf("réglage %s illisible : %w", key, err)
+	}
+	return true, nil
+}
+
+// SaveJSON enregistre un réglage JSON.
+func (s *Store) SaveJSON(ctx context.Context, key string, v any) error {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return s.SetSetting(ctx, db.SetSettingParams{Key: key, Value: string(raw), UpdatedAt: time.Now().Unix()})
 }

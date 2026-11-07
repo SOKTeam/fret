@@ -96,6 +96,14 @@
 		act(() => api.patch(`/packages/${detail!.package.id}`, { priority: p }));
 	const toFront = () => act(() => api.patch(`/packages/${detail!.package.id}`, { position: 0 }));
 	const pausePackage = () => act(() => api.post(`/packages/${detail!.package.id}/pause`));
+	let unpackPassword = $state('');
+	const retryUnpack = () =>
+		act(() =>
+			api.post(
+				`/packages/${detail!.package.id}/unpack`,
+				unpackPassword ? { password: unpackPassword } : {}
+			)
+		);
 	const resumePackage = () => act(() => api.post(`/packages/${detail!.package.id}/resume`));
 	async function removePackage() {
 		if (!detail) return;
@@ -111,13 +119,14 @@
 
 	// Suivi : Pris en charge → En transit → Livré → Déballé.
 	const steps = ['Pris en charge', 'En transit', 'Livré', 'Déballé'];
-	function stepOf(s: Status): number {
-		if (s === 'finished') return 3;
-		if (s === 'downloading' || s === 'verifying' || s === 'extracting') return 1;
+	function stepOf(s: Status, unpacked: boolean): number {
+		if (s === 'finished') return unpacked ? 4 : 2;
+		if (s === 'extracting') return 3;
+		if (s === 'downloading' || s === 'verifying') return 1;
 		if (s === 'resolving' || s === 'waiting') return 0;
 		return -1;
 	}
-	const current = $derived(file ? stepOf(file.status) : -1);
+	const current = $derived(file ? stepOf(file.status, file.unpacked) : -1);
 	const p = $derived(file ? percent(file.received, file.size) : 0);
 
 	function tone(s: Status): string {
@@ -151,7 +160,7 @@
 			<article class="lbl" class:ko={statuses[file.status].tone === 'ko'}>
 				<div class="r1"><b>COLIS N° {file.number}</b><span>{file.hoster}</span></div>
 				<div class="fn">{file.name || file.url}</div>
-				<Stamp status={file.status} size={19} />
+				<Stamp status={file.status} unpacked={file.unpacked} size={19} />
 				<div class="grid">
 					<div>
 						<small>Transporteur</small>{file.hoster || '-'}{file.debrid
@@ -190,8 +199,33 @@
 				</div>
 			</article>
 
-			{#if file.error}
+			{#if file.error && file.error !== file.unpackError}
 				<p class="alert"><b>Motif :</b> {file.error}</p>
+			{/if}
+
+			{#if file.unpackError}
+				<form
+					class="panel unpack"
+					onsubmit={(e) => {
+						e.preventDefault();
+						retryUnpack();
+					}}
+				>
+					<b>Déballage en attente</b>
+					<span>{file.unpackError}</span>
+					<div class="unpack-row">
+						<label class="sr-only" for="unpack-pw">Mot de passe de l'archive</label>
+						<input
+							id="unpack-pw"
+							class="input"
+							type="password"
+							autocomplete="off"
+							placeholder="Mot de passe de l'archive"
+							bind:value={unpackPassword}
+						/>
+						<button class="btn btn-primary" type="submit" disabled={busy}>Déballer</button>
+					</div>
+				</form>
 			{/if}
 
 			<div class="actions">
@@ -437,6 +471,25 @@
 	}
 	.track span.cur i::after {
 		background: #ffc400;
+	}
+	.unpack {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 14px;
+		border-left: 4px solid var(--warn);
+	}
+	.unpack span {
+		font-size: 13px;
+		color: var(--text-2);
+	}
+	.unpack-row {
+		display: flex;
+		gap: 8px;
+	}
+	.unpack-row .input {
+		flex: 1;
+		min-width: 0;
 	}
 	.actions {
 		display: flex;

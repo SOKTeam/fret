@@ -14,7 +14,7 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Addr != ":8080" || cfg.CollecteAddr != ":9666" || cfg.Auth != AuthPassword || cfg.LogLevel != slog.LevelInfo {
+	if cfg.Addr != ":8080" || cfg.CollecteAddr != "127.0.0.1:9666" || cfg.Auth != AuthPassword || cfg.LogLevel != slog.LevelInfo {
 		t.Fatalf("valeurs par défaut inattendues : %+v", cfg)
 	}
 }

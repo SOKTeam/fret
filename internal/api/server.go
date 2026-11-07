@@ -12,6 +12,7 @@ import (
 	"github.com/laidwin/fret/internal/accounts"
 	"github.com/laidwin/fret/internal/auth"
 	"github.com/laidwin/fret/internal/carriers"
+	"github.com/laidwin/fret/internal/clicknload"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/internal/events"
 	"github.com/laidwin/fret/internal/queue"
@@ -19,16 +20,18 @@ import (
 
 // Deps regroupe ce dont l'API a besoin.
 type Deps struct {
-	Auth     *auth.Service
-	AuthMode config.AuthMode
-	Bus      *events.Bus
-	Queue    *queue.Manager
-	Accounts *accounts.Service
-	Carriers *carriers.Resolver
-	Log      *slog.Logger
-	Version  string
-	Web      fs.FS  // interface compilée (contenu de web/build), peut être vide
-	DevCORS  string // origine du serveur Vite en développement, vide sinon
+	Auth         *auth.Service
+	AuthMode     config.AuthMode
+	Bus          *events.Bus
+	Queue        *queue.Manager
+	Accounts     *accounts.Service
+	Carriers     *carriers.Resolver
+	Collecte     *clicknload.Server
+	CollecteAddr string // adresse d'écoute de la collecte, pour l'afficher
+	Log          *slog.Logger
+	Version      string
+	Web          fs.FS  // interface compilée (contenu de web/build), peut être vide
+	DevCORS      string // origine du serveur Vite en développement, vide sinon
 }
 
 // Server est le handler HTTP principal.
@@ -76,6 +79,7 @@ func (s *Server) routes() {
 	private("GET /api/v1/events", s.handler(s.events))
 	if s.Queue != nil {
 		s.queueRoutes(private)
+		s.postprocessRoutes(private)
 	}
 	if s.Queue != nil && s.Accounts != nil && s.Carriers != nil {
 		s.carrierRoutes(private)

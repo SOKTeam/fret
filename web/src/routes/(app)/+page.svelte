@@ -27,9 +27,9 @@
 			unpacked: [],
 			returns: []
 		};
-		for (const f of queue.files) out[stageOf(f.status)].push(f);
-		// Derniers livrés et derniers retours en premier.
-		for (const s of ['delivered', 'returns'] as const)
+		for (const f of queue.files) out[stageOf(f)].push(f);
+		// Derniers livrés, déballés et retours en premier.
+		for (const s of ['delivered', 'unpacked', 'returns'] as const)
 			out[s].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 		return out;
 	});
@@ -49,6 +49,30 @@
 		if (eta !== '-') parts.push(`dernière arrivée vers ${eta}`);
 		return parts.join(' · ');
 	});
+
+	// Envois reçus par la collecte, en attente de confirmation.
+	const held = $derived(queue.packages.filter((p) => p.held));
+	let confirming = $state(0);
+	async function confirmPackage(id: number) {
+		confirming = id;
+		error = '';
+		try {
+			await api.post(`/packages/${id}/confirm`);
+		} catch (err) {
+			error = err instanceof ApiError ? err.message : 'Confirmation impossible.';
+		} finally {
+			confirming = 0;
+		}
+	}
+	async function refusePackage(id: number, name: string) {
+		if (!confirm(`Refuser l'envoi collecté « ${name} » ? Ses colis seront retirés du quai.`))
+			return;
+		try {
+			await api.delete(`/packages/${id}`);
+		} catch (err) {
+			error = err instanceof ApiError ? err.message : 'Refus impossible.';
+		}
+	}
 
 	let toggling = $state(false);
 	let error = $state('');
@@ -85,6 +109,35 @@
 	</div>
 {/if}
 
+{#if held.length}
+	<section class="held" aria-labelledby="held-title">
+		<h2 class="stencil" id="held-title">
+			Collecte <span>{held.length} envoi{held.length > 1 ? 's' : ''} à confirmer</span>
+		</h2>
+		{#each held as p (p.id)}
+			<div class="held-row">
+				<div>
+					<b>{p.name}</b>
+					<span class="mono"
+						>{p.files.length} colis · {[...new Set(p.files.map((f) => f.hoster))].join(', ')}</span
+					>
+				</div>
+				<div class="held-actions">
+					<button
+						class="btn btn-primary"
+						type="button"
+						disabled={confirming === p.id}
+						onclick={() => confirmPackage(p.id)}>Expédier</button
+					>
+					<button class="btn btn-ghost" type="button" onclick={() => refusePackage(p.id, p.name)}
+						>Refuser</button
+					>
+				</div>
+			</div>
+		{/each}
+	</section>
+{/if}
+
 {#if queue.loaded && queue.files.length === 0}
 	<section class="empty" aria-labelledby="empty-title">
 		<span class="stencil" id="empty-title">Quai vide</span>
@@ -115,7 +168,7 @@
 					{#each list.slice(0, MAX_PER_STAGE) as file (file.id)}
 						<ParcelCard {file} />
 					{:else}
-						<div class="none">{stage.id === 'unpacked' ? 'Déballage en 0.4' : '-'}</div>
+						<div class="none">-</div>
 					{/each}
 					{#if list.length > MAX_PER_STAGE}
 						<div class="none">… et {list.length - MAX_PER_STAGE} autres</div>
@@ -157,6 +210,48 @@
 		border-radius: var(--r);
 		padding: 6px 12px;
 		cursor: pointer;
+	}
+	.held {
+		border: 2px solid var(--info);
+		background: var(--surface);
+		padding: 14px 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.held h2 {
+		margin: 0;
+		font-size: 24px;
+		display: flex;
+		gap: 12px;
+		align-items: baseline;
+		flex-wrap: wrap;
+	}
+	.held h2 span {
+		font-family: var(--font-mono);
+		font-size: 12px;
+		font-weight: 400;
+		text-transform: none;
+		color: var(--info);
+	}
+	.held-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		flex-wrap: wrap;
+		border-top: 1px solid var(--line);
+		padding-top: 10px;
+	}
+	.held-row b {
+		display: block;
+	}
+	.held-row .mono {
+		color: var(--text-2);
+	}
+	.held-actions {
+		display: flex;
+		gap: 6px;
 	}
 	.empty {
 		border: 2px dashed var(--line-2);

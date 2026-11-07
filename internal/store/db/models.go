@@ -49,6 +49,8 @@ type File struct {
 	Position    int64
 	CreatedAt   int64
 	UpdatedAt   int64
+	Unpacked    int64
+	UnpackError string
 }
 
 type FileEvent struct {
@@ -67,6 +69,8 @@ type Package struct {
 	Password  string
 	Position  int64
 	CreatedAt int64
+	Held      int64
+	Source    string
 }
 
 type Segment struct {

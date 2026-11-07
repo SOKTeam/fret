@@ -22,7 +22,7 @@ const (
 // Config regroupe les réglages de démarrage.
 type Config struct {
 	Addr         string   // adresse HTTP de l'interface et de l'API
-	CollecteAddr string   // adresse du serveur Click'n'Load (utilisée à partir du jalon 4)
+	CollecteAddr string   // adresse du serveur Click'n'Load, "" pour le couper
 	DataDir      string   // base SQLite, clé secrète
 	DownloadDir  string   // entrepôt par défaut
 	Auth         AuthMode // mode d'authentification
@@ -50,7 +50,8 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 		logFormat string
 	)
 	fs.StringVar(&cfg.Addr, "addr", env("FRET_ADDR", ":8080"), "adresse HTTP de l'interface (FRET_ADDR)")
-	fs.StringVar(&cfg.CollecteAddr, "collecte-addr", env("FRET_COLLECTE_ADDR", ":9666"), "adresse de la collecte Click'n'Load (FRET_COLLECTE_ADDR)")
+	// Collecte limitée à la machine par défaut ; l'image Docker l'ouvre (FRET_COLLECTE_ADDR=:9666).
+	fs.StringVar(&cfg.CollecteAddr, "collecte-addr", env("FRET_COLLECTE_ADDR", "127.0.0.1:9666"), "adresse de la collecte Click'n'Load, « off » pour la couper (FRET_COLLECTE_ADDR)")
 	fs.StringVar(&cfg.DataDir, "data-dir", env("FRET_DATA_DIR", "./data"), "dossier des données (FRET_DATA_DIR)")
 	fs.StringVar(&cfg.DownloadDir, "download-dir", env("FRET_DOWNLOAD_DIR", "./downloads"), "entrepôt par défaut (FRET_DOWNLOAD_DIR)")
 	fs.StringVar(&auth, "auth", env("FRET_AUTH", string(AuthPassword)), "authentification : password | none (FRET_AUTH)")
@@ -60,6 +61,10 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
+	}
+
+	if strings.EqualFold(cfg.CollecteAddr, "off") {
+		cfg.CollecteAddr = ""
 	}
 
 	switch AuthMode(auth) {

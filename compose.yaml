@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080" # interface et API
-      - "9666:9666" # collecte Click'n'Load (à partir de la 0.4)
+      - "9666:9666" # collecte Click'n'Load (sites et extensions du navigateur)
     volumes:
       - fret-data:/data
       - fret-downloads:/downloads

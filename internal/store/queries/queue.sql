@@ -2,9 +2,20 @@
 -- ---------- Packages (envois) ----------
 
 -- name: CreatePackage :one
-INSERT INTO packages (name, dest_dir, priority, password, position, created_at)
-VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
+INSERT INTO packages (name, dest_dir, priority, password, held, source, position, created_at)
+VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
 RETURNING *;
+
+-- name: SetPackageHeld :exec
+UPDATE packages SET held = ? WHERE id = ?;
+
+-- name: SetPackagePassword :exec
+UPDATE packages SET password = ? WHERE id = ?;
+
+-- name: ListUnpackCandidates :many
+-- Packages with delivered files not yet unpacked and without unpack error.
+SELECT DISTINCT package_id FROM files
+WHERE status = 'finished' AND unpacked = 0 AND unpack_error = '';
 
 -- name: GetPackage :one
 SELECT * FROM packages WHERE id = ?;
@@ -94,3 +105,11 @@ INSERT INTO file_events (file_id, status, message, created_at) VALUES (?, ?, ?, 
 
 -- name: ListFileEvents :many
 SELECT * FROM file_events WHERE file_id = ? ORDER BY id;
+
+-- ---------- Unpacking (deballage) ----------
+
+-- name: SetFileUnpack :exec
+UPDATE files SET unpacked = ?, unpack_error = ?, updated_at = ? WHERE id = ?;
+
+-- name: ClearPackageUnpackErrors :exec
+UPDATE files SET unpack_error = '' WHERE package_id = ? AND unpacked = 0;

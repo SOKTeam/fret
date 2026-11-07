@@ -171,6 +171,7 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	}
 	m.finish(ctx, j, status, core.StatusFinished, "Livré dans l'entrepôt", "")
 	m.log.Info("colis livré", "file", core.ParcelNumber(f.ID), "name", name, "size", stat.Size())
+	m.signalUnpack(f.PackageID)
 }
 
 // reserve réserve un chemin de livraison ; renvoie le colis qui l'occupe déjà, ou 0.

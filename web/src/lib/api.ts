@@ -102,6 +102,8 @@ export interface FileView {
 	error: string;
 	attempts: number;
 	waitUntil: string | null;
+	unpacked: boolean;
+	unpackError: string;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -112,6 +114,8 @@ export interface PackageView {
 	dir: string;
 	priority: Priority;
 	position: number;
+	held: boolean;
+	source: string;
 	createdAt: string;
 	files: FileView[];
 }
@@ -187,4 +191,18 @@ export interface CheckResult {
 	size: number;
 	online: 'online' | 'offline' | 'unknown';
 	note: string;
+}
+
+// ---------- Collecte et déballage ----------
+
+export interface UnpackSettings {
+	auto: boolean;
+	deleteArchives: boolean;
+	passwords: string[];
+}
+
+export interface CollecteSettings {
+	enabled: boolean;
+	confirm: boolean;
+	addr: string;
 }

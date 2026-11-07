@@ -42,8 +42,9 @@ var transitions = map[Status][]Status{
 	StatusPaused:      {StatusQueued},
 	StatusVerifying:   {StatusExtracting, StatusFinished, StatusCorrupted, StatusDuplicate},
 	StatusExtracting:  {StatusFinished, StatusCorrupted},
-	// États finaux : seul un renvoi manuel (retour au quai) est possible.
-	StatusFinished:  {StatusQueued},
+	// États finaux : seul un renvoi manuel (retour au quai) est possible, sauf le déballage d'un livré.
+	// Livré : renvoi manuel, ou déballage dès que tous les volumes de l'archive sont arrivés.
+	StatusFinished:  {StatusQueued, StatusExtracting},
 	StatusOffline:   {StatusQueued},
 	StatusCorrupted: {StatusQueued},
 	StatusDuplicate: {StatusQueued},
