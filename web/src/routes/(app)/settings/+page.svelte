@@ -2,7 +2,14 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { api, ApiError, type ApiToken, type CreatedToken, type Health } from '#lib/api.ts';
+	import {
+		api,
+		ApiError,
+		type ApiToken,
+		type CreatedToken,
+		type Health,
+		type QueueSettings
+	} from '#lib/api.ts';
 	import { setAuthState } from '#lib/auth.ts';
 	import { theme, type ThemeChoice } from '#lib/theme.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
@@ -24,6 +31,47 @@
 	});
 
 	const message = (err: unknown) => (err instanceof ApiError ? err.message : 'Erreur inattendue.');
+
+	// ---------- Le quai ----------
+	let slots = $state(3);
+	let speedMB = $state(0); // gabarit en Mo/s, 0 = illimité
+	let segments = $state(4);
+	let open = $state(true);
+	let qError = $state('');
+	let qSaved = $state(false);
+	let qBusy = $state(false);
+
+	onMount(async () => {
+		try {
+			const q = await api.get<QueueSettings>('/settings/queue');
+			slots = q.slots;
+			speedMB = Math.round((q.speedLimit / 1_000_000) * 10) / 10;
+			segments = q.segments;
+			open = q.open;
+		} catch (err) {
+			qError = message(err);
+		}
+	});
+
+	async function saveQueue(e: SubmitEvent) {
+		e.preventDefault();
+		qBusy = true;
+		qError = '';
+		qSaved = false;
+		try {
+			await api.put<QueueSettings>('/settings/queue', {
+				open,
+				slots,
+				segments,
+				speedLimit: Math.round((speedMB || 0) * 1_000_000)
+			});
+			qSaved = true;
+		} catch (err) {
+			qError = message(err);
+		} finally {
+			qBusy = false;
+		}
+	}
 
 	// ---------- Mot de passe ----------
 	let current = $state('');
@@ -109,10 +157,7 @@
 
 <svelte:head><title>Réglages · Fret</title></svelte:head>
 
-<ScreenTitle
-	title="Réglages"
-	subtitle="Portes de quai, gabarit et horaires arrivent avec le moteur (0.2)."
-/>
+<ScreenTitle title="Réglages" />
 
 <div class="grid">
 	<section class="panel" aria-labelledby="s-theme">
@@ -129,6 +174,56 @@
 				</button>
 			{/each}
 		</div>
+	</section>
+
+	<section class="panel wide" aria-labelledby="s-queue">
+		<h2 class="stencil" id="s-queue">Le quai</h2>
+		<form class="queue" onsubmit={saveQueue}>
+			<div class="field">
+				<label for="q-slots">Portes de quai</label>
+				<input
+					id="q-slots"
+					class="input"
+					type="number"
+					min="1"
+					max="20"
+					required
+					bind:value={slots}
+				/>
+				<span class="hint">Colis transportés en même temps (1 à 20).</span>
+			</div>
+			<div class="field">
+				<label for="q-speed">Gabarit (Mo/s)</label>
+				<input id="q-speed" class="input" type="number" min="0" step="0.1" bind:value={speedMB} />
+				<span class="hint">Débit maximal pour tout le quai. 0 : illimité.</span>
+			</div>
+			<div class="field">
+				<label for="q-segments">Segments par colis</label>
+				<input
+					id="q-segments"
+					class="input"
+					type="number"
+					min="1"
+					max="16"
+					required
+					bind:value={segments}
+				/>
+				<span class="hint">Connexions parallèles pour un gros colis (1 à 16).</span>
+			</div>
+			<div class="field">
+				<label for="q-open">Quai</label>
+				<select id="q-open" class="input" bind:value={open}>
+					<option value={true}>Ouvert : les colis partent</option>
+					<option value={false}>Fermé : tout reste à quai</option>
+				</select>
+				<span class="hint">Horaires du quai : version 1.0.</span>
+			</div>
+			<div class="save">
+				<button class="btn btn-secondary" type="submit" disabled={qBusy}>Enregistrer</button>
+				{#if qSaved}<span class="mono ok-msg" role="status">Réglages appliqués</span>{/if}
+			</div>
+		</form>
+		{#if qError}<p class="alert" role="alert">{qError}</p>{/if}
 	</section>
 
 	<section class="panel" aria-labelledby="s-access">
@@ -283,6 +378,21 @@
 		flex-direction: column;
 		gap: 14px;
 	}
+	.queue {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 14px;
+		align-items: start;
+	}
+	.queue .save {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.ok-msg {
+		color: var(--ok);
+	}
 	.inline {
 		display: flex;
 		gap: 10px;
@@ -384,8 +494,16 @@
 	dd {
 		margin: 0;
 	}
+	@media (max-width: 980px) {
+		.queue {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
 	@media (max-width: 760px) {
 		.grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.queue {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.inline {

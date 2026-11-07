@@ -1,33 +1,163 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { api, ApiError, type QueueSettings } from '#lib/api.ts';
+	import { arrival, bytes, speed } from '#lib/format.ts';
+	import { queue } from '#lib/queue.svelte.ts';
+	import { isActive, stageOf, stages, type Stage } from '#lib/statuses.ts';
+	import Door from '#lib/components/Door.svelte';
+	import ParcelCard from '#lib/components/ParcelCard.svelte';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
+	import type { FileView } from '#lib/api.ts';
 
-	const stages = ['À quai', 'En transit', 'Livré', 'Déballé', 'Retours'];
+	const MAX_PER_STAGE = 30;
+
+	const settings = $derived(queue.state?.settings);
+	const active = $derived(
+		queue.files.filter((f) => isActive(f.status)).sort((a, b) => a.id - b.id)
+	);
+	const doors = $derived(
+		Array.from({ length: Math.max(settings?.slots ?? 0, active.length) }, (_, i) => active[i])
+	);
+
+	const byStage = $derived.by(() => {
+		const out: Record<Stage, FileView[]> = {
+			dock: [],
+			transit: [],
+			delivered: [],
+			unpacked: [],
+			returns: []
+		};
+		for (const f of queue.files) out[stageOf(f.status)].push(f);
+		// Derniers livrés et derniers retours en premier.
+		for (const s of ['delivered', 'returns'] as const)
+			out[s].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+		return out;
+	});
+
+	const remaining = $derived(
+		active.reduce((n, f) => n + (f.size > 0 ? Math.max(0, f.size - f.received) : 0), 0)
+	);
+	const subtitle = $derived.by(() => {
+		const n = queue.files.length;
+		if (!n) return 'Aucun colis à quai';
+		const parts = [`${n} colis`, `${byStage.transit.length} en transit`];
+		if (settings)
+			parts.push(
+				`${Math.max(0, settings.slots - active.length)} portes libres sur ${settings.slots}`
+			);
+		const eta = arrival(remaining, queue.state?.speed ?? 0);
+		if (eta !== '-') parts.push(`dernière arrivée vers ${eta}`);
+		return parts.join(' · ');
+	});
+
+	let toggling = $state(false);
+	let error = $state('');
+	async function toggleOpen() {
+		if (!settings) return;
+		toggling = true;
+		error = '';
+		try {
+			await api.put<QueueSettings>('/settings/queue', { ...settings, open: !settings.open });
+		} catch (err) {
+			error = err instanceof ApiError ? err.message : 'Réglage impossible.';
+		} finally {
+			toggling = false;
+		}
+	}
 </script>
 
 <svelte:head><title>Le quai · Fret</title></svelte:head>
 
-<ScreenTitle title="Le quai" subtitle="Aucun colis à quai" />
+<ScreenTitle title="Le quai" {subtitle} />
 
-<section class="empty" aria-labelledby="empty-title">
-	<span class="stencil" id="empty-title">Quai vide</span>
-	<p>
-		Aucun colis en attente. Colle des liens dans un nouvel envoi, ou active la collecte depuis ton
-		navigateur.
-	</p>
-	<button class="btn btn-primary" type="button" disabled>+ Nouvel envoi</button>
-	<span class="mono soon">Les envois arrivent avec la version 0.2</span>
-</section>
+{#if queue.error}<p class="alert" role="alert">{queue.error}</p>{/if}
+{#if error}<p class="alert" role="alert">{error}</p>{/if}
 
-<div class="stages" aria-hidden="true">
-	{#each stages as stage, i (stage)}
-		<div class="stage" class:bad={i === stages.length - 1}>
-			<h2><span>{stage}</span><span>0</span></h2>
-			<div class="none">-</div>
+{#if settings}
+	<div class="band" class:closed={!settings.open}>
+		<b>{settings.open ? 'QUAI OUVERT' : 'QUAI FERMÉ'}</b>
+		<span>{speed(queue.state?.speed ?? 0)}</span>
+		<span>Gabarit {settings.speedLimit > 0 ? `${bytes(settings.speedLimit)}/s` : 'illimité'}</span>
+		<span>{settings.segments} segments par colis</span>
+		<button class="toggle" type="button" onclick={toggleOpen} disabled={toggling}>
+			{settings.open ? 'Fermer le quai' : 'Ouvrir le quai'}
+		</button>
+	</div>
+{/if}
+
+{#if queue.loaded && queue.files.length === 0}
+	<section class="empty" aria-labelledby="empty-title">
+		<span class="stencil" id="empty-title">Quai vide</span>
+		<p>
+			Aucun colis en attente. Colle des liens dans un nouvel envoi, ou active la collecte depuis ton
+			navigateur.
+		</p>
+		<a class="btn btn-primary" href={resolve('/(app)/shipments/new')}>+ Nouvel envoi</a>
+	</section>
+{:else if queue.loaded}
+	<section aria-label="Portes de quai" class="doors">
+		{#each doors as file, i (file?.id ?? `libre-${i}`)}
+			<Door index={i + 1} {file} />
+		{/each}
+	</section>
+
+	<div class="stages-wrap">
+		<div class="stages">
+			{#each stages as stage (stage.id)}
+				{@const list = byStage[stage.id]}
+				<section
+					class="stage"
+					class:hot={stage.id === 'transit' && list.length > 0}
+					class:bad={stage.id === 'returns'}
+					aria-label={stage.label}
+				>
+					<h2><span>{stage.label}</span><span>{list.length}</span></h2>
+					{#each list.slice(0, MAX_PER_STAGE) as file (file.id)}
+						<ParcelCard {file} />
+					{:else}
+						<div class="none">{stage.id === 'unpacked' ? 'Déballage en 0.4' : '-'}</div>
+					{/each}
+					{#if list.length > MAX_PER_STAGE}
+						<div class="none">… et {list.length - MAX_PER_STAGE} autres</div>
+					{/if}
+				</section>
+			{/each}
 		</div>
-	{/each}
-</div>
+	</div>
+{/if}
 
 <style>
+	.band {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 22px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		padding: 9px 16px;
+		font-weight: 600;
+		font-size: 14px;
+	}
+	.band b {
+		font-weight: 800;
+	}
+	.band.closed {
+		background: var(--hazard);
+	}
+	.band.closed > :not(.toggle) {
+		background: var(--accent);
+		padding: 0 6px;
+	}
+	.toggle {
+		margin-left: auto;
+		font: 700 13px var(--font-body);
+		background: var(--accent-ink);
+		color: var(--accent);
+		border: 0;
+		border-radius: var(--r);
+		padding: 6px 12px;
+		cursor: pointer;
+	}
 	.empty {
 		border: 2px dashed var(--line-2);
 		padding: 32px 22px;
@@ -46,17 +176,29 @@
 		font-size: 14px;
 		max-width: 40ch;
 	}
-	.soon {
-		color: var(--text-3);
+	.doors {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 12px;
+	}
+	.stages-wrap {
+		overflow-x: auto;
 	}
 	.stages {
 		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(5, minmax(190px, 1fr));
 		gap: 10px;
-		opacity: 0.6;
+		min-width: 980px;
+		align-items: start;
+	}
+	.stage {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
 	}
 	.stage h2 {
-		margin: 0 0 8px;
+		margin: 0;
 		display: flex;
 		justify-content: space-between;
 		font-family: var(--font-mono);
@@ -67,6 +209,10 @@
 		padding-bottom: 6px;
 		border-bottom: 2px solid var(--text-3);
 		color: var(--text-2);
+	}
+	.stage.hot h2 {
+		border-color: var(--accent);
+		color: var(--accent-text);
 	}
 	.stage.bad h2 {
 		border-color: var(--err);
@@ -80,7 +226,7 @@
 		text-align: center;
 	}
 	@media (max-width: 760px) {
-		.stages {
+		.doors {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}

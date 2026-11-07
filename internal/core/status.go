@@ -35,12 +35,12 @@ var Statuses = []Status{
 // transitions décrit les passages autorisés. Tout passage absent est refusé.
 var transitions = map[Status][]Status{
 	StatusQueued:      {StatusResolving, StatusPaused, StatusDuplicate},
-	StatusResolving:   {StatusDownloading, StatusWaiting, StatusRetrying, StatusOffline, StatusPaused, StatusQueued},
+	StatusResolving:   {StatusDownloading, StatusWaiting, StatusRetrying, StatusOffline, StatusPaused, StatusQueued, StatusDuplicate},
 	StatusWaiting:     {StatusResolving, StatusPaused, StatusQueued},
 	StatusDownloading: {StatusVerifying, StatusRetrying, StatusOffline, StatusPaused, StatusQueued},
 	StatusRetrying:    {StatusQueued, StatusResolving, StatusOffline, StatusPaused},
 	StatusPaused:      {StatusQueued},
-	StatusVerifying:   {StatusExtracting, StatusFinished, StatusCorrupted},
+	StatusVerifying:   {StatusExtracting, StatusFinished, StatusCorrupted, StatusDuplicate},
 	StatusExtracting:  {StatusFinished, StatusCorrupted},
 	// États finaux : seul un renvoi manuel (retour au quai) est possible.
 	StatusFinished:  {StatusQueued},

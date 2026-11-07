@@ -49,13 +49,13 @@ internal/
   config/              configuration de démarrage (flags + variables FRET_*)
   store/               SQLite : migrations, requêtes sqlc
   core/                modèle de domaine : Envoi, Colis, Statut, événements
-  quai/                ordonnanceur : file, priorités, portes de quai, horaires, gabarit
+  queue/               le quai : ordonnanceur, priorités, portes de quai, gabarit, reprise
   transfer/            téléchargeur HTTP : segments, reprise, limitation de débit
   plugin/              interfaces + registre
     hosters/           transporteurs (1fichier, …)
     debrid/            transitaires (AllDebrid, Real-Debrid)
     crawlers/          dossiers et pages de liens
-  collecte/            serveur Click'n'Load (:9666)
+  clicknload/          collecte : serveur Click'n'Load (:9666)
   postprocess/         contrôle à réception, déballage
   api/                 handlers REST + SSE, middlewares, service de l'interface
   auth/                mot de passe (argon2id), sessions, jetons d'API
@@ -101,17 +101,30 @@ refuse toute transition non prévue.
 
 ## Le quai (ordonnanceur)
 
-- Une boucle unique prend les colis `queued` par priorité (Express > Standard > De nuit), puis par ordre d'arrivée.
-- **Portes de quai** : nombre global de téléchargements simultanés + limite par transporteur
-  (ex. 1fichier gratuit = 1).
-- **Horaires du quai** : plages où le quai est ouvert et gabarit (débit) par plage ; « De nuit » ne part que la nuit.
-- **Gabarit** : limiteur à jetons (`golang.org/x/time/rate`) partagé entre tous les transferts.
-- Au redémarrage, les colis `downloading` repassent `queued` et reprennent là où ils étaient.
+- Une boucle unique prend les colis `queued` par priorité de l'envoi (Express > Standard > De nuit),
+  puis par position de l'envoi au quai, puis par ordre dans l'envoi.
+- **Portes de quai** : nombre global de transferts simultanés (1 à 20, défaut 3) ; limite par transporteur
+  au jalon 3 (ex. 1fichier gratuit = 1).
+- **Horaires du quai** (1.0) : plages où le quai est ouvert et gabarit par plage ; d'ici là, « De nuit »
+  part simplement après tous les autres envois.
+- **Gabarit** : limiteur à jetons (`golang.org/x/time/rate`) partagé entre tous les transferts, modifiable à chaud.
+- **Quai fermé** : plus aucun départ ; les colis en transit repassent `queued` en gardant leur progression.
+- **Échecs** : réseau, 5xx ou 429 → `retrying` (avis de passage) avec délai doublé à chaque essai
+  (10 s, 20 s, 40 s… plafonné à 10 min), puis `paused` après 5 tentatives ; 404, 410, 403… → `offline`.
+- **Doublons** : un lien déjà au quai ou livré, ou un nom déjà présent (ou en transit) dans le dossier
+  de destination → `duplicate`. Un fichier existant de l'entrepôt n'est jamais écrasé.
+- **Entrepôt** : chaque envoi a un sous-dossier relatif ; noms de fichiers nettoyés (séparateurs,
+  caractères de contrôle, noms réservés), `..` et chemins absolus refusés.
+- Au redémarrage, les colis `resolving`, `waiting` et `downloading` repassent `queued` et reprennent là où ils étaient.
+- **Événements SSE** : `package.updated`, `package.removed`, `file.updated`, `file.removed`, `queue.state`,
+  `queue.reordered` et `progress` (progression groupée de tous les transferts, 4 fois par seconde).
 
 ## Téléchargeur HTTP
 
-- Requête `HEAD`/`GET Range: bytes=0-0` pour connaître taille et support des plages.
-- Si plages supportées et fichier > 32 Mo : découpage en N segments (réglable, défaut 4), sinon flux unique.
+- Requête `GET Range: bytes=0-0` pour connaître taille, nom proposé et support des plages.
+- Si plages supportées : découpage en N segments (réglable, défaut 4) d'au moins 8 Mio chacun, sinon flux unique.
+- Un segment muet pendant 60 s est interrompu et relancé ; un serveur qui ignore une plage en reprise
+  fait repartir le colis de zéro plutôt que de corrompre le fichier.
 - Écriture dans `nom.ext.fret` (fichier préalloué) ; progression des segments sauvegardée en base
   toutes les quelques secondes → reprise exacte après crash.
 - Renommage atomique à la fin, puis contrôle à réception (taille + hash si le transporteur le fournit).

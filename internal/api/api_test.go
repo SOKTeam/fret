@@ -17,7 +17,9 @@ import (
 	"github.com/laidwin/fret/internal/auth"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/internal/events"
+	"github.com/laidwin/fret/internal/queue"
 	"github.com/laidwin/fret/internal/store"
+	"github.com/laidwin/fret/internal/transfer"
 )
 
 type env struct {
@@ -39,8 +41,15 @@ func newEnv(t *testing.T, mode config.AuthMode) *env {
 		"_app/immutable/app.js": {Data: []byte("console.log('fret')")},
 		"favicon.svg":           {Data: []byte("<svg/>")},
 	}
+	q, err := queue.New(context.Background(), queue.Options{
+		Store: st, Bus: bus, Client: transfer.NewClient("test"), DownloadDir: t.TempDir(),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := New(Deps{
-		Auth: auth.New(st), AuthMode: mode, Bus: bus, Version: "test",
+		Auth: auth.New(st), AuthMode: mode, Bus: bus, Version: "test", Queue: q,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Web: web,
 	})
 	srv := httptest.NewServer(s)
@@ -270,4 +279,56 @@ func TestEventsStream(t *testing.T) {
 func itoa(n int64) string {
 	b, _ := json.Marshal(n)
 	return string(b)
+}
+
+func TestPackagesAPI(t *testing.T) {
+	e := newEnv(t, config.AuthNone)
+
+	// Le quai n'est pas lancé (pas de Run) : les colis restent à quai, ce qui suffit pour tester l'API.
+	var pkg queue.PackageView
+	code := e.do("POST", "/api/v1/packages", `{"links":["https://exemple.fr/a.zip\nhttps://exemple.fr/b.zip"],"dir":"jeux","priority":"express"}`, &pkg)
+	if code != 201 || len(pkg.Files) != 2 || pkg.Dir != "jeux" || pkg.Priority != "express" {
+		t.Fatalf("création = %d %+v", code, pkg)
+	}
+	if code := e.do("POST", "/api/v1/packages", `{"links":["rien"]}`, nil); code != 400 {
+		t.Errorf("envoi sans lien = %d", code)
+	}
+
+	var snap queue.Snapshot
+	e.do("GET", "/api/v1/queue", "", &snap)
+	if len(snap.Packages) != 1 || !snap.State.Settings.Open {
+		t.Errorf("quai = %+v", snap)
+	}
+
+	id := pkg.Files[0].ID
+	var detail queue.FileDetail
+	if code := e.do("GET", "/api/v1/files/"+pkg.Files[0].Number, "", &detail); code != 200 || detail.File.ID != id {
+		t.Errorf("détail par numéro FR- = %d %+v", code, detail.File)
+	}
+	var fv queue.FileView
+	if code := e.do("POST", "/api/v1/files/"+itoa(id)+"/pause", "", &fv); code != 200 || fv.Status != "paused" {
+		t.Errorf("pause = %d %s", code, fv.Status)
+	}
+	if code := e.do("POST", "/api/v1/files/"+itoa(id)+"/resume", "", &fv); code != 200 || fv.Status != "queued" {
+		t.Errorf("reprise = %d %s", code, fv.Status)
+	}
+	if code := e.do("GET", "/api/v1/files/999", "", nil); code != 404 {
+		t.Errorf("colis inconnu = %d", code)
+	}
+
+	var settings queue.Settings
+	if code := e.do("PUT", "/api/v1/settings/queue", `{"slots":5,"speedLimit":1048576}`, &settings); code != 200 || settings.Slots != 5 || settings.Segments != 4 {
+		t.Errorf("réglages = %d %+v", code, settings)
+	}
+	if code := e.do("PUT", "/api/v1/settings/queue", `{"slots":0}`, nil); code != 400 {
+		t.Errorf("réglage invalide = %d", code)
+	}
+
+	if code := e.do("DELETE", "/api/v1/packages/"+itoa(pkg.ID), "", nil); code != 204 {
+		t.Errorf("suppression = %d", code)
+	}
+	e.do("GET", "/api/v1/queue", "", &snap)
+	if len(snap.Packages) != 0 {
+		t.Errorf("envoi encore présent : %+v", snap.Packages)
+	}
 }

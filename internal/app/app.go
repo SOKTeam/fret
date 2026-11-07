@@ -17,8 +17,10 @@ import (
 	"github.com/laidwin/fret/internal/auth"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/internal/events"
+	"github.com/laidwin/fret/internal/queue"
 	"github.com/laidwin/fret/internal/secret"
 	"github.com/laidwin/fret/internal/store"
+	"github.com/laidwin/fret/internal/transfer"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -43,7 +45,18 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	defer func() { _ = st.Close() }()
 
 	bus := events.New()
+	q, err := queue.New(ctx, queue.Options{
+		Store:       st,
+		Bus:         bus,
+		Log:         log.With("component", "quai"),
+		Client:      transfer.NewClient("Fret/" + version),
+		DownloadDir: cfg.DownloadDir,
+	})
+	if err != nil {
+		return err
+	}
 	srv := api.New(api.Deps{
+		Queue:    q,
 		Auth:     auth.New(st),
 		AuthMode: cfg.Auth,
 		Bus:      bus,
@@ -71,6 +84,18 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	purgeCtx, stopPurge := context.WithCancel(ctx)
 	defer stopPurge()
 	go srv.RunPurge(purgeCtx)
+
+	// Le quai a son propre contexte : il s'arrête après le serveur HTTP, pour finir proprement
+	// les transferts et sauvegarder leur progression.
+	queueCtx, stopQueue := context.WithCancel(context.WithoutCancel(ctx))
+	queueDone := make(chan error, 1)
+	go func() { queueDone <- q.Run(queueCtx) }()
+	defer func() {
+		stopQueue()
+		if err := <-queueDone; err != nil {
+			log.Error("arrêt du quai", "err", err)
+		}
+	}()
 
 	if cfg.Auth == config.AuthNone {
 		log.Warn("authentification désactivée (FRET_AUTH=none) : ne pas exposer Fret sans protection devant")

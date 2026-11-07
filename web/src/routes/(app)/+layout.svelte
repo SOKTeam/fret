@@ -5,7 +5,9 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
 	import { setAuthState } from '#lib/auth.ts';
+	import { speed } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { queue } from '#lib/queue.svelte.ts';
 	import Logo from '#lib/components/Logo.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -21,8 +23,12 @@
 	);
 
 	onMount(() => {
+		queue.start();
 		live.connect();
-		return () => live.disconnect();
+		return () => {
+			queue.stop();
+			live.disconnect();
+		};
 	});
 
 	async function logout() {
@@ -47,14 +53,10 @@
 			<span class="link mono" data-state={live.state} title={linkLabel}>
 				<i aria-hidden="true"></i><span>{linkLabel}</span>
 			</span>
-			<button
-				class="btn btn-primary"
-				type="button"
-				disabled
-				title="Les envois arrivent avec la version 0.2"
-			>
-				+ Nouvel envoi
-			</button>
+			{#if queue.state && queue.state.speed > 0}
+				<span class="rate mono">{speed(queue.state.speed)}</span>
+			{/if}
+			<a class="btn btn-primary" href={resolve('/(app)/shipments/new')}>+ Nouvel envoi</a>
 			{#if data.auth.mode === 'password'}
 				<button class="btn btn-ghost" type="button" onclick={logout}>Sortir</button>
 			{/if}
@@ -122,6 +124,9 @@
 		gap: 6px;
 		color: var(--text-2);
 	}
+	.rate {
+		color: var(--text-2);
+	}
 	.link i {
 		width: 8px;
 		height: 8px;
@@ -152,7 +157,8 @@
 			margin-left: 0;
 			width: 100%;
 		}
-		.link span {
+		.link span,
+		.rate {
 			display: none;
 		}
 		.right .btn-primary {

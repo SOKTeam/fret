@@ -27,11 +27,15 @@ const usage = `Fret - gestionnaire de téléchargements auto-hébergé
 
 Usage :
   fret serve [options]   ouvre le quai (interface web et API)
+  fret add <lien>…       crée un envoi sur un Fret en marche (fret add -h)
+  fret status            affiche l'état du quai
   fret healthcheck       vérifie qu'un Fret local répond (pour Docker)
   fret version           affiche la version
   fret help              affiche cette aide
 
 Options de « fret serve » : fret serve -h
+« add » et « status » utilisent FRET_URL (défaut http://localhost:8080)
+et FRET_TOKEN (jeton d'API créé dans Réglages).
 `
 
 func main() {
@@ -47,6 +51,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch cmd {
 	case "serve":
 		return serve(args, stderr)
+	case "add":
+		return cmdAdd(args, os.Stdin, stdout, stderr)
+	case "status":
+		return cmdStatus(stdout, stderr)
 	case "healthcheck":
 		return healthcheck(args, stderr)
 	case "version", "-v", "--version":

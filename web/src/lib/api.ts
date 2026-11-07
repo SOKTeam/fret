@@ -1,3 +1,5 @@
+import type { Priority, Status } from './statuses.ts';
+
 // Client de l'API Fret (/api/v1). Toutes les erreurs arrivent sous la forme {"error": {code, message}}.
 
 export class ApiError extends Error {
@@ -37,6 +39,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
 	get: <T>(path: string) => request<T>('GET', path),
 	post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+	put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+	patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
 	delete: <T = void>(path: string) => request<T>('DELETE', path)
 };
 
@@ -66,4 +70,77 @@ export interface ApiToken {
 export interface CreatedToken {
 	token: ApiToken;
 	secret: string;
+}
+
+// ---------- Quai ----------
+
+export interface QueueSettings {
+	open: boolean;
+	slots: number;
+	speedLimit: number; // octets/s, 0 = illimité
+	segments: number;
+}
+
+export interface QueueState {
+	settings: QueueSettings;
+	active: number;
+	speed: number;
+}
+
+export interface FileView {
+	id: number;
+	number: string;
+	packageId: number;
+	url: string;
+	name: string;
+	size: number;
+	received: number;
+	speed: number;
+	hoster: string;
+	status: Status;
+	error: string;
+	attempts: number;
+	waitUntil: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface PackageView {
+	id: number;
+	name: string;
+	dir: string;
+	priority: Priority;
+	position: number;
+	createdAt: string;
+	files: FileView[];
+}
+
+export interface Snapshot {
+	state: QueueState;
+	packages: PackageView[];
+}
+
+export interface SegmentView {
+	index: number;
+	start: number;
+	end: number;
+	received: number;
+}
+
+export interface EventView {
+	status: Status;
+	message: string;
+	at: string;
+}
+
+export interface FileDetail {
+	file: FileView;
+	package: PackageView;
+	segments: SegmentView[];
+	history: EventView[];
+}
+
+export interface ProgressEvent {
+	files: { id: number; received: number; size: number; speed: number }[];
+	speed: number;
 }

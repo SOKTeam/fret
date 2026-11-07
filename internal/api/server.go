@@ -12,6 +12,7 @@ import (
 	"github.com/laidwin/fret/internal/auth"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/internal/events"
+	"github.com/laidwin/fret/internal/queue"
 )
 
 // Deps regroupe ce dont l'API a besoin.
@@ -19,6 +20,7 @@ type Deps struct {
 	Auth     *auth.Service
 	AuthMode config.AuthMode
 	Bus      *events.Bus
+	Queue    *queue.Manager
 	Log      *slog.Logger
 	Version  string
 	Web      fs.FS  // interface compilée (contenu de web/build), peut être vide
@@ -68,6 +70,9 @@ func (s *Server) routes() {
 	private("POST /api/v1/tokens", s.handler(s.createToken))
 	private("DELETE /api/v1/tokens/{id}", s.handler(s.deleteToken))
 	private("GET /api/v1/events", s.handler(s.events))
+	if s.Queue != nil {
+		s.queueRoutes(private)
+	}
 
 	// Toute autre route d'API : 404 en JSON, jamais la page de l'interface.
 	public("/api/", s.handler(func(http.ResponseWriter, *http.Request) error { return errNotFound }))

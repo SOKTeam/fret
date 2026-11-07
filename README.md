@@ -7,8 +7,8 @@ Chaque fichier voyage en colis : tu suis l'envoi du transporteur jusqu'au débal
 - Frontend : SvelteKit (embarqué dans le binaire)
 - Déploiement : Docker / binaire, interface web
 
-> **Version 0.1 (socle)** : interface, accès protégé et API sont en place ; les téléchargements
-> arrivent avec la 0.2. Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Version 0.2 (le quai)** : téléchargements HTTP directs avec segments, reprise, gabarit et suivi
+> en direct. Hébergeurs et debrid arrivent avec la 0.3. Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Démarrer avec Docker
 
@@ -17,6 +17,18 @@ docker compose up -d
 ```
 
 Ouvre <http://localhost:8080> : au premier lancement, Fret te demande de choisir son mot de passe.
+
+## Ligne de commande
+
+```sh
+fret add https://exemple.fr/fichier.iso                 # nouvel envoi
+fret add -name "Série" -dir séries/doc -priority express <lien>…
+cat liens.txt | fret add -                              # liens lus sur l'entrée standard
+fret status                                             # état du quai
+```
+
+`fret add` et `fret status` parlent à un Fret en marche : `FRET_URL` (défaut `http://localhost:8080`)
+et `FRET_TOKEN`, un jeton créé dans **Réglages › Jetons d'API**.
 
 ## Configuration
 
