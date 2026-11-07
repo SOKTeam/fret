@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Fret - jetons de design
+   Thème par défaut : « Quai de nuit » (sombre). Thème clair : « Quai de jour ».
+   Le jaune signalisation ne sert QUE de fond (avec texte asphalte) ;
+   pour un texte d'accent, utiliser --accent-text.
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800;900&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&family=Libre+Barcode+128&display=swap');
+
+:root {
+	/* Surfaces - quai de nuit */
+	--bg: #111213;          /* asphalte */
+	--surface: #18191b;     /* bitume */
+	--surface-2: #202124;
+	--surface-3: #2a2b2e;
+	--line: rgb(239 238 232 / 0.10);
+	--line-2: rgb(239 238 232 / 0.20);
+
+	/* Texte */
+	--text: #efeee8;        /* craie */
+	--text-2: #a3a199;      /* béton */
+	--text-3: #73726b;
+
+	/* Signalisation (action) */
+	--accent: #ffc400;
+	--accent-ink: #111213;
+	--accent-text: #ffc400;
+	--accent-soft: rgb(255 196 0 / 0.12);
+
+	/* Étiquette de colis (identique dans les deux thèmes, hors fond) */
+	--label: #f4f3ec;
+	--label-ink: #111213;
+	--label-2: #5d5c57;
+	--label-line: rgb(17 18 19 / 0.18);
+
+	/* Tampons d'état */
+	--ok: #3dbe74;          /* livré */
+	--err: #ff5a43;         /* retour expéditeur / endommagé */
+	--warn: #ff9a2e;        /* avis de passage */
+	--info: #7db4ff;        /* transitaire / douane */
+
+	/* Formes */
+	--r-sm: 2px;
+	--r: 3px;
+	--r-lg: 6px;
+	--shadow: 0 24px 50px -28px rgb(0 0 0 / 0.8);
+	--hazard: repeating-linear-gradient(-45deg, var(--accent) 0 14px, #111213 14px 28px);
+
+	/* Typographie */
+	--font-stencil: 'Big Shoulders Stencil Display', Impact, 'Arial Narrow', sans-serif;
+	--font-body: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+	--font-barcode: 'Libre Barcode 128', monospace;
+
+	--fs-display: 68px;   /* titres d'écran, pochoir 900, capitales */
+	--fs-h2: 30px;        /* sections, pochoir 900 */
+	--fs-h3: 17px;        /* nom de fichier, 700 */
+	--fs-body: 15px;
+	--fs-data: 12px;      /* mono */
+
+	color-scheme: dark;
+}
+
+/* Quai de jour */
+:root[data-theme='light'] {
+	--bg: #ebebe6;          /* dalle */
+	--surface: #ffffff;
+	--surface-2: #f4f4f0;
+	--surface-3: #e4e4de;
+	--line: rgb(17 18 19 / 0.10);
+	--line-2: rgb(17 18 19 / 0.22);
+	--text: #111213;
+	--text-2: #55544f;
+	--text-3: #8a8982;
+	--accent-text: #8a6a00; /* ocre */
+	--accent-soft: rgb(255 196 0 / 0.22);
+	--label: #ffffff;
+	--ok: #1f8a4e;
+	--err: #d3341f;
+	--warn: #c46a00;
+	--info: #2b6fd6;
+	--shadow: 0 20px 40px -26px rgb(17 18 19 / 0.35);
+	color-scheme: light;
+}
