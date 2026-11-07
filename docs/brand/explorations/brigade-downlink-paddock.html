@@ -1,0 +1,512 @@
+<title>Brigade, Downlink, Paddock</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=Space+Mono:wght@400;700&family=Permanent+Marker&family=Chakra+Petch:wght@500;600;700&family=Share+Tech+Mono&family=Barlow:wght@400;500;600&family=Saira+Condensed:ital,wght@0,600;0,800;0,900;1,800;1,900&family=Saira:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500;700&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: neutral frame; three worlds, each composed from its own artefacts - Brigade = receipt + ticket rail + burners; Downlink = mission patch + antennas + pass timeline; Paddock = race poster + timing tower + sectors */
+:root{
+  --bg:#f2f2f0; --fg:#18181a; --muted:#64646a; --line:#dcdcd8; --card:#ffffff; --focus:#2f6fdb;
+  --f-ui:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#121213;--fg:#ececea;--muted:#9c9ca2;--line:#2a2a2d;--card:#1a1a1c;--focus:#7aa7f5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121213;--fg:#ececea;--muted:#9c9ca2;--line:#2a2a2d;--card:#1a1a1c;--focus:#7aa7f5;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px;line-height:1.5}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.in{max-width:1200px;margin:0 auto}
+.tw{overflow-x:auto}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.intro{padding-block:44px 28px}
+.intro .in{display:flex;flex-direction:column;gap:14px}
+.intro h1{margin:0;font-size:clamp(26px,3.6vw,38px);line-height:1.1;text-wrap:balance}
+.intro p{margin:0;color:var(--muted);max-width:74ch}
+.jump{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:8px}
+.jump a{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);background:var(--card);border-radius:10px;color:var(--fg);text-decoration:none}
+.jump a svg{width:40px;height:40px;flex:none}
+.jump b{display:block;font-size:16px}.jump span{font-size:13px;color:var(--muted)}
+@media (max-width:760px){.jump{grid-template-columns:minmax(0,1fr)}}
+.alt{font-size:13px;opacity:.75}
+
+/* ============================== BRIGADE ============================== */
+.brig{--steel1:#e4e7ea;--steel2:#c9ced3;--steel3:#9aa1a8;--tk:#fffef8;--ink:#1f2124;--ink2:#62666c;--fire:#ff5a1f;--gas:#3a7bff;--ok:#1f8f52;--red:#d8261b;
+  background:linear-gradient(180deg,var(--steel1),var(--steel2));color:var(--ink);font-family:"Archivo",system-ui,sans-serif;padding-block:64px;position:relative}
+.brig::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 4px);pointer-events:none}
+.brig .in{position:relative}
+.brig .mono{font-family:"Space Mono",ui-monospace,monospace}
+.brig .mk{font-family:"Permanent Marker","Comic Sans MS",cursive}
+.b-hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:36px;align-items:start;margin-bottom:44px}
+@media (max-width:900px){.b-hero{grid-template-columns:minmax(0,1fr)}}
+.b-id{display:flex;flex-direction:column;gap:16px}
+.b-id .lock{display:flex;align-items:center;gap:16px}
+.b-id .lock svg{width:78px;height:78px;flex:none}
+.b-id .name{font-weight:900;font-stretch:125%;font-size:clamp(64px,10vw,124px);line-height:.85;letter-spacing:-.03em;text-transform:uppercase;margin:0}
+.b-id .tag{font-size:24px;font-weight:700;line-height:1.2;margin:0}
+.b-id .tag em{font-style:normal;color:var(--fire)}
+.b-id p{margin:0;max-width:60ch;color:#3b3e43}
+.receipt{background:var(--tk);font-family:"Space Mono",monospace;font-size:13px;padding:18px 18px 28px;box-shadow:0 20px 40px -24px rgba(0,0,0,.45);transform:rotate(1.5deg);
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x;
+  mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x}
+.receipt h3{margin:0;text-align:center;font-size:15px;letter-spacing:.2em}
+.receipt .c{text-align:center;color:var(--ink2);font-size:11px}
+.receipt hr{border:0;border-top:1px dashed var(--ink2);margin:10px 0}
+.receipt .l{display:flex;gap:6px;align-items:baseline;line-height:1.7}
+.receipt .l span:first-child{white-space:nowrap}
+.receipt .l i{flex:1;border-bottom:1px dotted var(--ink2);transform:translateY(-4px);min-width:10px}
+.receipt .l b{white-space:nowrap}
+.receipt .tot{font-weight:700;font-size:14px}
+.b-app{background:#2a2d31;border-radius:8px;overflow:hidden;box-shadow:0 30px 70px -36px rgba(0,0,0,.6)}
+.b-top{display:flex;align-items:center;gap:18px;padding:12px 20px;background:#1d1f22;color:#f4f4f2;flex-wrap:wrap}
+.b-top .lg{display:flex;align-items:center;gap:8px;font-weight:900;font-stretch:125%;font-size:22px;text-transform:uppercase}
+.b-top .lg svg{width:30px;height:30px}
+.b-top nav{display:flex;gap:4px;font-size:14px;flex-wrap:wrap}
+.b-top nav span{padding:6px 12px;border-radius:4px;color:#a9adb3}
+.b-top nav span.on{background:var(--fire);color:#fff;font-weight:700}
+.b-top .btn{margin-left:auto;background:#fff;color:var(--ink);font-weight:800;padding:8px 14px;border-radius:4px;font-size:14px}
+.b-body{padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:20px;background:linear-gradient(180deg,#d5d9dd,#bfc4c9)}
+@media (max-width:900px){.b-body{grid-template-columns:minmax(0,1fr)}}
+.pass{display:flex;flex-direction:column;gap:0;min-width:0}
+.pass h4{margin:0 0 10px;font-weight:900;font-stretch:125%;font-size:clamp(36px,5vw,52px);line-height:.9;text-transform:uppercase;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.pass h4 span{font-family:"Space Mono",monospace;font-size:13px;font-weight:400;text-transform:none;font-stretch:100%;color:#3b3e43}
+.rail{height:14px;background:linear-gradient(180deg,#f5f6f7,#9aa1a8);border-radius:7px;box-shadow:0 2px 3px rgba(0,0,0,.3);position:relative;z-index:1}
+.tickets{display:flex;gap:14px;margin-top:-6px;padding:0 10px 6px;overflow-x:auto;align-items:flex-start}
+.tkt{flex:0 0 200px;background:var(--tk);font-family:"Space Mono",monospace;font-size:12px;padding:16px 12px 22px;position:relative;box-shadow:0 10px 18px -12px rgba(0,0,0,.5);
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/12px 8px repeat-x;
+  mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/12px 8px repeat-x}
+.tkt:nth-child(2){transform:rotate(1.4deg)}.tkt:nth-child(3){transform:rotate(-1deg)}
+.tkt .h{display:flex;justify-content:space-between;font-weight:700;font-size:14px;border-bottom:1px dashed #999;padding-bottom:6px;margin-bottom:6px}
+.tkt .it{display:flex;flex-direction:column;gap:2px;padding:4px 0;border-bottom:1px dotted #ccc}
+.tkt .it b{font-size:12px;word-break:break-all}
+.tkt .it span{color:var(--ink2);font-size:11px}
+.tkt .st{margin-top:8px;font-weight:700;font-size:12px;text-transform:uppercase}
+.tkt .st.go{color:var(--fire)}
+.tkt .sent{position:absolute;right:8px;bottom:22px;border:2px solid var(--ok);color:var(--ok);font-weight:700;padding:0 6px;transform:rotate(-10deg);font-size:13px}
+.tkt .x86{position:absolute;inset:0;display:grid;place-items:center;font-family:"Permanent Marker",cursive;font-size:64px;color:var(--red);transform:rotate(-12deg);opacity:.9;pointer-events:none}
+.tkt.ko .it b{text-decoration:line-through;opacity:.6}
+.stove{margin-top:20px;background:#1d1f22;border-radius:8px;padding:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:620px){.stove{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.burner{display:flex;flex-direction:column;align-items:center;gap:8px;color:#e9eaec;text-align:center;min-width:0}
+.burner .ring{width:100%;max-width:140px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:radial-gradient(circle,#2a2d31 0 46%,transparent 47%),conic-gradient(var(--fire) calc(var(--p)*1%),#3a3d42 0);}
+.burner .ring::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid #43474d}
+.burner .ring.on::after{content:"";position:absolute;inset:22%;border-radius:50%;box-shadow:0 0 0 3px rgba(58,123,255,.0),0 0 18px 4px var(--gas);opacity:var(--heat)}
+.burner .ring b{font-family:"Space Mono",monospace;font-size:20px;position:relative;z-index:1}
+.burner .lab{font-size:12px;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.burner .lab small{display:block;color:#9aa0a7;font-family:"Space Mono",monospace;font-size:11px}
+.burner .off{font-family:"Space Mono",monospace;font-size:12px;color:#7d828a}
+@media (prefers-reduced-motion:no-preference){.burner .ring.on::after{animation:flick 1.6s ease-in-out infinite}}
+@keyframes flick{50%{opacity:calc(var(--heat) * .6)}}
+.board{background:#fbfbf9;border:6px solid #9aa1a8;border-radius:4px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-family:"Permanent Marker",cursive;color:#23262a;align-self:start}
+.board h5{margin:0;font-size:22px;font-weight:400}
+.board div{font-size:17px;line-height:1.25}
+.board .r{color:var(--red)}.board .g{color:var(--ok)}.board .b{color:#2457c5}
+
+/* ============================== DOWNLINK ============================== */
+.down{--cons:#cdc6b3;--cons2:#b9b19b;--scr:#0b120d;--ph:#7dff9a;--ph2:#3fae5c;--amb:#ffb000;--red:#ff4b3e;--ink:#22231f;--ink2:#58584f;
+  background:#2b2d2c;color:#ecebe4;font-family:"Barlow",system-ui,sans-serif;padding-block:64px}
+.down .disp{font-family:"Chakra Petch",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.down .mono{font-family:"Share Tech Mono",ui-monospace,monospace}
+.d-hero{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,5fr);gap:32px;align-items:center;margin-bottom:44px}
+@media (max-width:980px){.d-hero{grid-template-columns:minmax(0,1fr)}}
+.patch{width:220px;height:220px;max-width:100%}
+.d-id{display:flex;flex-direction:column;gap:12px;min-width:0}
+.d-id .name{margin:0;font-size:clamp(56px,8.5vw,104px);line-height:.85;font-weight:700}
+.d-id .tag{margin:0;font-size:22px;font-weight:600;line-height:1.2}
+.d-id .tag em{font-style:normal;color:var(--ph)}
+.d-id p{margin:0;color:#b9b8ae;max-width:56ch}
+.gloss{background:var(--scr);border:10px solid var(--cons2);border-radius:6px;padding:14px 16px;font-family:"Share Tech Mono",monospace;color:var(--ph);font-size:14px;box-shadow:inset 0 0 40px rgba(125,255,154,.08)}
+.gloss h3{margin:0 0 8px;font-family:"Chakra Petch",sans-serif;font-size:15px;letter-spacing:.14em;color:var(--amb)}
+.gloss table{border-collapse:collapse;width:100%}
+.gloss td{padding:3px 0;vertical-align:top}
+.gloss td:first-child{color:var(--amb);width:44%;padding-right:10px}
+.gloss td:last-child{color:#cfe9d4}
+.d-app{background:var(--cons);color:var(--ink);border-radius:10px;overflow:hidden;box-shadow:0 30px 70px -36px rgba(0,0,0,.8);border:1px solid #8f8873}
+.d-top{display:flex;align-items:center;gap:18px;padding:10px 18px;background:var(--cons2);border-bottom:2px solid #8f8873;flex-wrap:wrap}
+.d-top .lg{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700}
+.d-top .lg svg{width:30px;height:30px}
+.d-top nav{display:flex;gap:4px;font-size:13px;flex-wrap:wrap;font-family:"Chakra Petch",sans-serif;text-transform:uppercase;font-weight:600}
+.d-top nav span{padding:5px 10px;border-radius:3px;color:var(--ink2)}
+.d-top nav span.on{background:var(--ink);color:var(--ph)}
+.d-top .btn{margin-left:auto;background:var(--amb);color:#231800;font-weight:700;padding:7px 14px;border-radius:3px;font-size:13px;font-family:"Chakra Petch",sans-serif;text-transform:uppercase}
+.d-body{padding:18px;display:flex;flex-direction:column;gap:16px}
+.d-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.d-row h4{margin:0;font-size:clamp(30px,4.4vw,44px);line-height:.9;font-weight:700}
+.d-row span{font-family:"Share Tech Mono",monospace;font-size:13px;color:var(--ink2)}
+.antennas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.antennas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ant{background:var(--scr);border-radius:6px;padding:10px;color:var(--ph);font-family:"Share Tech Mono",monospace;font-size:12px;display:flex;flex-direction:column;gap:6px;min-width:0;border:2px solid #8f8873}
+.ant svg{width:100%;height:84px}
+.ant .t{display:flex;justify-content:space-between;color:var(--amb)}
+.ant .f{color:#cfe9d4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ant .sig{display:flex;gap:2px;align-items:flex-end;height:14px}
+.ant .sig i{width:5px;background:#1d3323;display:block}
+.ant .sig i.on{background:var(--ph)}
+.ant.idle{color:#5f6b61}
+.ant.idle .f{color:#5f6b61}
+.gantt{background:var(--scr);border-radius:6px;padding:12px 14px;color:#cfe9d4;font-family:"Share Tech Mono",monospace;font-size:12px;border:2px solid #8f8873}
+.gantt h5{margin:0 0 8px;font-family:"Chakra Petch",sans-serif;font-size:13px;letter-spacing:.12em;color:var(--amb);text-transform:uppercase}
+.gantt svg{width:100%;min-width:720px;height:auto;display:block}
+.tele{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.tele{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tele div{background:var(--cons2);border:1px solid #8f8873;border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.tele small{font-family:"Chakra Petch",sans-serif;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);font-weight:600}
+.tele b{font-family:"Share Tech Mono",monospace;font-size:26px;font-weight:400;line-height:1.1}
+
+/* ============================== PADDOCK ============================== */
+.pad{--asp:#0e0f10;--asp2:#17191b;--asp3:#202326;--wh:#f5f5f2;--tx2:#9b9fa5;--red:#ff2d2d;--pur:#a64dff;--grn:#2fd16c;--yel:#ffd60a;--c-ubu:#ff8a1c;--c-mon:#20c6e8;--c-deb:#ff3d9a;--c-arc:#8a8f96;--ln:rgba(245,245,242,.08);
+  background:var(--asp);color:var(--wh);font-family:"Saira",system-ui,sans-serif;padding-block:0 64px}
+.pad .race{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-style:italic;text-transform:uppercase}
+.pad .mono{font-family:"Red Hat Mono",ui-monospace,monospace}
+.poster{position:relative;overflow:hidden;padding-block:56px 48px;background:linear-gradient(115deg,var(--asp) 0 55%,var(--red) 55% 63%,var(--asp) 63% 66%,var(--wh) 66% 67%,var(--asp) 67%)}
+.poster .chk{position:absolute;right:0;bottom:0;width:38%;height:56px;background:conic-gradient(var(--wh) 25%,var(--asp) 0 50%,var(--wh) 0 75%,var(--asp) 0) 0 0/28px 28px;opacity:.9}
+.poster .in{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center}
+@media (max-width:760px){.poster .in{grid-template-columns:minmax(0,1fr)}.poster{background:var(--asp)}}
+.plate{width:150px;height:150px;border-radius:50%;background:var(--wh);color:var(--asp);display:grid;place-items:center;border:8px solid var(--red)}
+.plate svg{width:96px;height:96px}
+.pad .name{margin:0;font-size:clamp(64px,11vw,140px);line-height:.82;font-weight:900;letter-spacing:-.01em}
+.pad .tag{margin:10px 0 0;font-size:24px;font-weight:600;line-height:1.2}
+.pad .tag em{font-style:normal;color:var(--yel)}
+.p-mid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding-block:36px 34px}
+@media (max-width:900px){.p-mid{grid-template-columns:minmax(0,1fr)}}
+.p-mid p{margin:0;color:#c9ccd0;max-width:56ch}
+.regs{border-left:4px solid var(--red);padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.regs h3{margin:0 0 4px;font-size:24px;font-weight:900}
+.regs div{font-size:14px;line-height:1.45}
+.regs .a{font-family:"Red Hat Mono",monospace;font-size:12px;color:var(--red);margin-right:6px}
+.regs b{font-weight:700}
+.p-app{background:var(--asp2);border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.p-top{display:flex;align-items:center;gap:18px;padding:10px 18px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.p-top .lg{display:flex;align-items:center;gap:8px;font-size:24px;font-weight:900}
+.p-top .lg svg{width:30px;height:30px}
+.p-top nav{display:flex;gap:4px;font-size:14px;flex-wrap:wrap}
+.p-top nav span{padding:5px 12px;border-radius:3px;color:var(--tx2);font-weight:600}
+.p-top nav span.on{background:var(--wh);color:var(--asp)}
+.p-top .btn{margin-left:auto;background:var(--red);color:#fff;font-weight:800;padding:8px 14px;border-radius:3px;font-size:14px;font-family:"Saira Condensed",sans-serif;text-transform:uppercase;font-style:italic;letter-spacing:.03em}
+.flag{display:flex;align-items:center;gap:14px;padding:8px 18px;background:var(--grn);color:#062411;font-weight:700;font-size:14px;flex-wrap:wrap}
+.flag b{font-family:"Saira Condensed",sans-serif;font-style:italic;font-size:20px;text-transform:uppercase;letter-spacing:.03em}
+.p-body{padding:18px;display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px}
+@media (max-width:920px){.p-body{grid-template-columns:minmax(0,1fr)}}
+.tower{background:var(--asp);border-radius:6px;overflow:hidden;align-self:start}
+.tower .hd{display:flex;justify-content:space-between;padding:10px 12px;background:var(--red);font-family:"Saira Condensed",sans-serif;font-style:italic;font-weight:900;font-size:20px;text-transform:uppercase}
+.tower .hd span{font-family:"Red Hat Mono",monospace;font-style:normal;font-weight:500;font-size:12px;align-self:center}
+.pos{display:grid;grid-template-columns:28px 5px 52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--ln);font-size:14px}
+.pos .n{font-family:"Saira Condensed",sans-serif;font-weight:800;font-size:20px;text-align:center}
+.pos .c{height:22px;border-radius:1px}
+.pos .code{font-family:"Saira Condensed",sans-serif;font-weight:800;font-size:18px;letter-spacing:.04em}
+.pos .gap{font-family:"Red Hat Mono",monospace;font-size:12px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pos .s{font-family:"Red Hat Mono",monospace;font-size:11px;font-weight:700;padding:2px 6px;border-radius:2px;white-space:nowrap}
+.s.run{background:var(--grn);color:#062411}.s.pit{background:var(--yel);color:#2a2200}.s.dnf{background:var(--red);color:#fff}.s.grid{background:var(--asp3);color:var(--tx2)}
+.s.fin{background:conic-gradient(#fff 25%,#000 0 50%,#fff 0 75%,#000 0) 0 0/8px 8px;color:transparent;width:34px}
+.right{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sectors{background:var(--asp);border-radius:6px;padding:14px}
+.sectors h5,.radio h5{margin:0 0 10px;font-family:"Saira Condensed",sans-serif;font-style:italic;font-weight:800;font-size:18px;text-transform:uppercase;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sectors h5 span,.radio h5 span{font-family:"Red Hat Mono",monospace;font-style:normal;font-weight:400;font-size:12px;color:var(--tx2);text-transform:none}
+.car{display:grid;grid-template-columns:70px repeat(3,minmax(0,1fr)) 90px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--ln);min-width:520px}
+.car .code{font-family:"Saira Condensed",sans-serif;font-weight:800;font-size:18px;display:flex;align-items:center;gap:6px}
+.car .code i{width:4px;height:18px;display:block}
+.sec{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--tx2)}
+.sec i{height:8px;border-radius:1px;background:var(--asp3);display:block;position:relative;overflow:hidden}
+.sec i::after{content:"";position:absolute;inset:0;width:var(--p);background:var(--sc)}
+.car .spd{font-family:"Red Hat Mono",monospace;font-size:13px;text-align:right}
+.car .spd b{display:block;font-size:16px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--tx2);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:1px;margin-right:5px;vertical-align:-1px}
+.radio{background:var(--asp);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.msg{display:grid;grid-template-columns:52px 60px minmax(0,1fr);gap:8px;font-size:14px;align-items:baseline}
+.msg .t{font-family:"Red Hat Mono",monospace;font-size:12px;color:var(--tx2)}
+.msg .w{font-family:"Saira Condensed",sans-serif;font-weight:800;font-size:16px}
+.msg q{quotes:"« " " »";color:#e6e7e8}
+
+/* compare */
+.compare{padding-block:48px 72px}
+.compare .in{display:flex;flex-direction:column;gap:16px}
+.compare h2{margin:0;font-size:24px}
+.cmp{border-collapse:collapse;width:100%;min-width:780px;font-size:14px;background:var(--card)}
+.cmp th,.cmp td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cmp td:first-child{font-weight:700;white-space:nowrap}
+.compare p{margin:0;color:var(--muted);max-width:74ch}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="lg-brig" viewBox="0 0 64 64">
+    <rect x="2" y="2" width="60" height="60" rx="10" fill="#ff5a1f"/>
+    <rect x="8" y="10" width="48" height="6" rx="3" fill="#1f2124"/>
+    <path d="M18 16h28v34l-3.5-3-3.5 3-3.5-3-3.5 3-3.5-3-3.5 3-3.5-3-3.5 3z" fill="#fffef8"/>
+    <path d="M32 24c4 4 6 7 6 11a6 6 0 0 1-12 0c0-2 1-4 2.5-5.5 0 2 1 3 2 3.5-.5-3 .5-6 1.5-9z" fill="#ff5a1f"/>
+  </symbol>
+  <symbol id="lg-down" viewBox="0 0 64 64">
+    <rect x="2" y="2" width="60" height="60" rx="8" fill="#0b120d"/>
+    <path d="M14 38a20 20 0 0 0 28-28z" fill="#cdc6b3"/>
+    <path d="M28 24l-10 30h20z" fill="#cdc6b3" opacity=".0"/>
+    <path d="M28 24L22 54M28 24l8 30M18 54h24" stroke="#cdc6b3" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+    <path d="M30 22L50 6" stroke="#7dff9a" stroke-width="2.4" stroke-dasharray="3 3"/>
+    <circle cx="52" cy="6" r="0"/>
+    <path d="M44 8h10v10" stroke="#7dff9a" stroke-width="2.6" fill="none" transform="rotate(180 49 13)"/>
+  </symbol>
+  <symbol id="lg-pad" viewBox="0 0 64 64">
+    <rect x="2" y="2" width="60" height="60" rx="8" fill="#0e0f10"/>
+    <path d="M2 40 L62 22 V34 L2 52Z" fill="#ff2d2d"/>
+    <g fill="#f5f5f2"><rect x="10" y="10" width="7" height="7"/><rect x="24" y="10" width="7" height="7"/><rect x="17" y="17" width="7" height="7"/><rect x="31" y="17" width="7" height="7"/><rect x="38" y="10" width="7" height="7"/><rect x="45" y="17" width="7" height="7"/></g>
+    <path d="M20 30 L46 30 L36 44 Z" fill="#f5f5f2" transform="rotate(-16 33 37)"/>
+  </symbol>
+</svg>
+
+<header class="intro gut">
+  <div class="in">
+    <h1>Trois nouveaux univers</h1>
+    <p>Même méthode que Fret et Terminus : chaque univers vient de l'usage, renomme toute l'appli et organise l'écran à sa façon. Les données d'exemple sont les mêmes 5 téléchargements : ubuntu (en cours), Projet-Montage en 2 parties via AllDebrid, archive-photos (lien mort) et debian (terminé).</p>
+    <nav class="jump" aria-label="Aller à un univers">
+      <a href="#brigade"><svg aria-hidden="true"><use href="#lg-brig"/></svg><span><b>Brigade</b><span>Cuisine · le passe et les feux</span></span></a>
+      <a href="#downlink"><svg aria-hidden="true"><use href="#lg-down"/></svg><span><b>Downlink</b><span>Station sol · antennes et passages</span></span></a>
+      <a href="#paddock"><svg aria-hidden="true"><use href="#lg-pad"/></svg><span><b>Paddock</b><span>Course · tour de chrono et secteurs</span></span></a>
+    </nav>
+  </div>
+</header>
+
+<!-- ============================== BRIGADE ============================== -->
+<section class="brig gut" id="brigade" aria-label="Univers Brigade">
+  <div class="in">
+    <div class="b-hero">
+      <div class="b-id">
+        <div class="lock"><svg aria-hidden="true"><use href="#lg-brig"/></svg><h2 class="name">Brigade</h2></div>
+        <p class="tag">Tu passes commande, <em>ça marche</em>, c'est envoyé.</p>
+        <p>Une cuisine en plein service. Chaque paquet est une commande, avec son bon accroché au passe, et chaque fichier un plat. Les slots sont des feux : un feu par téléchargement simultané, plus ou moins vif selon le débit. Les hébergeurs sont des fournisseurs, et le debrid le grossiste qui livre plus vite. Un lien mort est « 86 », le code des cuisines pour un plat en rupture, écrit au feutre rouge. Le logo est un bon de commande avec sa flamme.</p>
+        <span class="alt">Autres noms possibles : Passe, Ça marche, Coup de feu.</span>
+      </div>
+      <div class="receipt" aria-label="Lexique sous forme de ticket">
+        <h3>BRIGADE</h3>
+        <div class="c">LEXIQUE · TABLE 1 · 14:02</div>
+        <hr>
+        <div class="l"><span>Commande</span><i></i><b>paquet</b></div>
+        <div class="l"><span>Plat</span><i></i><b>fichier</b></div>
+        <div class="l"><span>Fournisseur</span><i></i><b>hébergeur</b></div>
+        <div class="l"><span>Grossiste</span><i></i><b>debrid</b></div>
+        <div class="l"><span>Le passe</span><i></i><b>file d'attente</b></div>
+        <div class="l"><span>Feux</span><i></i><b>slots</b></div>
+        <div class="l"><span>Coup de feu</span><i></i><b>limite de débit</b></div>
+        <div class="l"><span>Prise de commande</span><i></i><b>Click'n'Load</b></div>
+        <div class="l"><span>Dressage</span><i></i><b>extraction</b></div>
+        <div class="l"><span>Goûté par le chef</span><i></i><b>checksum</b></div>
+        <div class="l"><span>86</span><i></i><b>lien mort</b></div>
+        <div class="l"><span>Envoyé !</span><i></i><b>terminé</b></div>
+        <hr>
+        <div class="l tot"><span>« Ça marche ! »</span><i></i><b>démarrer</b></div>
+      </div>
+    </div>
+
+    <div class="b-app" role="img" aria-label="Maquette de l'écran Le passe de Brigade">
+      <div class="b-top">
+        <span class="lg"><svg aria-hidden="true"><use href="#lg-brig"/></svg>Brigade</span>
+        <nav><span class="on">Le passe</span><span>Envoyés</span><span>Fournisseurs</span><span>Cuisine</span></nav>
+        <span class="btn">+ Nouveau bon</span>
+      </div>
+      <div class="b-body">
+        <div class="pass">
+          <h4>Le passe <span>4 bons · 2 feux allumés sur 4 · 50,5 Mo/s</span></h4>
+          <div class="rail" aria-hidden="true"></div>
+          <div class="tickets" id="tickets"></div>
+          <div class="stove" id="stove"></div>
+        </div>
+        <aside class="board">
+          <h5>Ardoise du chef</h5>
+          <div class="r">86 : Uptobox<br>(fournisseur fermé)</div>
+          <div class="g">Grossiste AllDebrid ✓<br>livre jusqu'au 12/26</div>
+          <div class="b">Prise de commande ouverte (Click'n'Load)</div>
+          <div>Coup de feu : 80 Mo/s max</div>
+          <div>Dressage auto : rar · zip · 7z</div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== DOWNLINK ============================== -->
+<section class="down gut" id="downlink" aria-label="Univers Downlink">
+  <div class="in">
+    <div class="d-hero">
+      <svg class="patch" viewBox="0 0 220 220" role="img" aria-label="Écusson de mission Downlink">
+        <defs><path id="ring" d="M110 110 m-86 0 a86 86 0 1 1 172 0 a86 86 0 1 1 -172 0"/></defs>
+        <circle cx="110" cy="110" r="106" fill="#cdc6b3"/>
+        <circle cx="110" cy="110" r="100" fill="#14324a"/>
+        <circle cx="110" cy="110" r="72" fill="#0b1a28"/>
+        <text font-family="Chakra Petch,sans-serif" font-weight="700" font-size="16" letter-spacing="4" fill="#cdc6b3"><textPath href="#ring" startOffset="2%">STATION SOL · DOWNLINK · AOS 14:02 ·</textPath></text>
+        <g fill="#cdc6b3"><circle cx="78" cy="70" r="1.6"/><circle cx="140" cy="62" r="1.2"/><circle cx="150" cy="96" r="1.6"/><circle cx="70" cy="110" r="1.2"/></g>
+        <path d="M70 150 Q110 128 150 150 L150 170 Q110 160 70 170Z" fill="#2c5f3d"/>
+        <path d="M84 128a26 26 0 0 0 36-36z" fill="#cdc6b3"/>
+        <path d="M102 110L94 152M102 110l10 42M88 152h30" stroke="#cdc6b3" stroke-width="4" stroke-linecap="round"/>
+        <rect x="142" y="56" width="16" height="10" fill="#cdc6b3"/><rect x="130" y="58" width="10" height="6" fill="#7dff9a"/><rect x="160" y="58" width="10" height="6" fill="#7dff9a"/>
+        <path d="M146 70L106 106" stroke="#7dff9a" stroke-width="2.4" stroke-dasharray="4 4"/>
+      </svg>
+      <div class="d-id">
+        <h2 class="name disp">Downlink</h2>
+        <p class="tag disp">Signal acquis. <em>Données au sol.</em></p>
+        <p>En spatial, le <i>downlink</i> désigne la réception des données envoyées par un satellite, autrement dit un téléchargement. Les hébergeurs sont des satellites en orbite, et le debrid un satellite relais qui renvoie le signal plus fort. Les slots sont les antennes de la station. Chaque téléchargement est un passage, avec son acquisition du signal (AOS), sa perte du signal (LOS) et son contrôle CRC, le vrai nom du checksum. Le logo montre une parabole et son faisceau.</p>
+        <span class="alt">Autres noms possibles : Station sol, Antenne, Liaison.</span>
+      </div>
+      <div class="gloss">
+        <h3>GLOSSAIRE DE MISSION</h3>
+        <table><tbody>
+          <tr><td>MISSION</td><td>paquet</td></tr>
+          <tr><td>TRANSMISSION</td><td>fichier</td></tr>
+          <tr><td>SATELLITE</td><td>hébergeur</td></tr>
+          <tr><td>RELAIS</td><td>debrid</td></tr>
+          <tr><td>PLAN DES PASSAGES</td><td>file d'attente</td></tr>
+          <tr><td>ANTENNE</td><td>slot</td></tr>
+          <tr><td>BUDGET DE LIAISON</td><td>limite de débit</td></tr>
+          <tr><td>UPLINK</td><td>Click'n'Load</td></tr>
+          <tr><td>DÉCODAGE</td><td>extraction</td></tr>
+          <tr><td>CONTRÔLE CRC</td><td>checksum</td></tr>
+          <tr><td>SIGNAL FAIBLE</td><td>débit lent</td></tr>
+          <tr><td>LOS DÉFINITIVE</td><td>lien mort</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="d-app" role="img" aria-label="Maquette de l'écran Salle de contrôle de Downlink">
+      <div class="d-top">
+        <span class="lg disp"><svg aria-hidden="true"><use href="#lg-down"/></svg>Downlink</span>
+        <nav><span class="on">Salle de contrôle</span><span>Archives au sol</span><span>Satellites</span><span>Station</span></nav>
+        <span class="btn">+ Programmer un passage</span>
+      </div>
+      <div class="d-body">
+        <div class="d-row"><h4 class="disp">Salle de contrôle</h4><span>T+00:05:12 depuis la dernière AOS · horloge station 14:07:31</span></div>
+        <div class="antennas" id="antennas"></div>
+        <div class="gantt">
+          <h5>Plan des passages · 14:00 → 14:30</h5>
+          <div class="tw"><svg viewBox="0 0 760 210" id="gantt" role="img" aria-label="Chronologie des passages par satellite"></svg></div>
+        </div>
+        <div class="tele">
+          <div><small>Débit reçu</small><b>50,5 Mo/s</b></div>
+          <div><small>Budget de liaison</small><b>80 Mo/s</b></div>
+          <div><small>Antennes actives</small><b>2 / 4</b></div>
+          <div><small>Données au sol</small><b>412 Go libres</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== PADDOCK ============================== -->
+<section class="pad" id="paddock" aria-label="Univers Paddock">
+  <div class="poster gut">
+    <div class="chk" aria-hidden="true"></div>
+    <div class="in">
+      <div class="plate" aria-hidden="true"><svg><use href="#lg-pad"/></svg></div>
+      <div><h2 class="name race">Paddock</h2><p class="tag">Chaque fichier prend la piste. <em>Drapeau à damier</em> à l'arrivée.</p></div>
+    </div>
+  </div>
+  <div class="gut">
+    <div class="in">
+      <div class="p-mid">
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <p>Le téléchargement devient une course. Chaque fichier est une voiture en piste, et les fichiers d'un même paquet portent les couleurs de leur écurie. Les slots sont les places en piste. Le debrid, c'est le DRS : l'aileron qui s'ouvre pour aller plus vite. Une nouvelle tentative devient un arrêt au stand, un lien mort un abandon, et la limite de débit le limiteur de vitesse. Le tour se découpe en 3 secteurs (débridage, téléchargement, contrôle et démontage), colorés comme en vrai : violet pour le meilleur temps, vert pour un bon temps, jaune pour un temps plus lent.</p>
+          <span class="alt">Autres noms possibles : Pole, Grille, Stand.</span>
+        </div>
+        <div class="regs">
+          <h3 class="race">Règlement sportif</h3>
+          <div><span class="a">Art. 1.1</span><b>Voiture</b> : un fichier.</div>
+          <div><span class="a">Art. 1.2</span><b>Écurie</b> : un paquet, avec ses couleurs.</div>
+          <div><span class="a">Art. 2.1</span><b>Circuit</b> : l'hébergeur.</div>
+          <div><span class="a">Art. 2.2</span><b>DRS</b> : le debrid.</div>
+          <div><span class="a">Art. 3.1</span><b>Grille de départ</b> : la file d'attente.</div>
+          <div><span class="a">Art. 3.2</span><b>Places en piste</b> : les slots.</div>
+          <div><span class="a">Art. 3.3</span><b>Limiteur</b> : la limite de débit.</div>
+          <div><span class="a">Art. 4.1</span><b>Engagement</b> : Click'n'Load.</div>
+          <div><span class="a">Art. 5.1</span><b>Arrêt au stand</b> : nouvelle tentative.</div>
+          <div><span class="a">Art. 5.2</span><b>Abandon</b> : lien mort.</div>
+          <div><span class="a">Art. 6.1</span><b>Contrôle technique</b> : checksum. <b>Démontage</b> : extraction.</div>
+        </div>
+      </div>
+
+      <div class="p-app" role="img" aria-label="Maquette de l'écran Course en direct de Paddock">
+        <div class="p-top">
+          <span class="lg race"><svg aria-hidden="true"><use href="#lg-pad"/></svg>Paddock</span>
+          <nav><span class="on">Course en direct</span><span>Résultats</span><span>Circuits</span><span>Stand</span></nav>
+          <span class="btn">+ Engager une voiture</span>
+        </div>
+        <div class="flag"><b>Drapeau vert</b><span>2 voitures en piste sur 4</span><span>limiteur 80 Mo/s</span><span>engagements Click'n'Load ouverts</span></div>
+        <div class="p-body">
+          <div class="tower">
+            <div class="hd"><span style="font-family:'Saira Condensed',sans-serif;font-style:italic;font-weight:900;font-size:20px">Classement</span><span>tour 14:07</span></div>
+            <div id="tower"></div>
+          </div>
+          <div class="right">
+            <div class="sectors">
+              <h5>Secteurs <span>S1 débridage · S2 téléchargement · S3 contrôle et démontage</span></h5>
+              <div class="tw"><div id="sectors"></div></div>
+              <div class="legend"><span><i style="background:var(--pur)"></i>meilleur temps</span><span><i style="background:var(--grn)"></i>bon temps</span><span><i style="background:var(--yel)"></i>plus lent</span></div>
+            </div>
+            <div class="radio">
+              <h5>Radio d'équipe <span>derniers messages</span></h5>
+              <div class="msg"><span class="t">14:07</span><span class="w" style="color:var(--c-mon)">MO1</span><q>DRS ouvert, AllDebrid actif. Rythme en baisse, on garde la position.</q></div>
+              <div class="msg"><span class="t">14:05</span><span class="w" style="color:var(--c-arc)">ARC</span><q>Abandon. Le circuit Uptobox est fermé, lien hors ligne.</q></div>
+              <div class="msg"><span class="t">14:04</span><span class="w" style="color:var(--c-deb)">DEB</span><q>Drapeau à damier ! Contrôle technique OK, démontage terminé.</q></div>
+              <div class="msg"><span class="t">14:03</span><span class="w" style="color:var(--c-mon)">MO2</span><q>On attend une place en piste. Départ derrière MO1.</q></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="compare gut" aria-labelledby="cmp-h">
+  <div class="in">
+    <h2 id="cmp-h">En résumé, avec les deux finalistes</h2>
+    <div class="tw"><table class="cmp">
+      <thead><tr><th>Univers</th><th>Composition</th><th>Ton</th><th>Ce qu'il apporte à l'usage</th><th>Limite</th></tr></thead>
+      <tbody>
+        <tr><td>Fret</td><td>Portes de quai et colonnes d'étapes</td><td>Industriel, sombre</td><td>Les slots et les étapes sont visibles d'un coup d'œil</td><td>Le plus attendu</td></tr>
+        <tr><td>Terminus</td><td>Tableau des départs et plan du réseau</td><td>Signalétique, dense</td><td>Heure d'arrivée, retards, état des hébergeurs</td><td>Chargé sur mobile</td></tr>
+        <tr><td>Brigade</td><td>Bons sur le rail et feux</td><td>Chaleureux, vivant, drôle</td><td>Un feu plus ou moins vif montre le débit ; l'ardoise du chef résume l'état des comptes</td><td>Métaphore plus éloignée de la technique</td></tr>
+        <tr><td>Downlink</td><td>Antennes et plan des passages</td><td>Technique, années 60 spatiales</td><td>Le vocabulaire est exact (downlink, CRC, AOS/LOS) ; la frise montre ce qui arrive et quand</td><td>Nom anglais, jargon à doser</td></tr>
+        <tr><td>Paddock</td><td>Classement, secteurs et radio d'équipe</td><td>Rapide, sportif, nerveux</td><td>Les secteurs montrent quelle étape ralentit ; la radio sert de journal d'activité lisible</td><td>Univers visuel déjà très codifié</td></tr>
+      </tbody>
+    </table></div>
+    <p>Dis-moi lesquels gardent ta préférence, que ce soit parmi ces trois ou face à Fret et Terminus.</p>
+  </div>
+</section>
+
+<script>
+const D=[
+  {code:"UBU",f:"ubuntu-24.04.3-desktop-amd64.iso",host:"HTTP direct",deb:"",size:"5,9 Go",p:52,speed:"38,4 Mo/s",eta:"14:09",state:"run",team:"--c-ubu",pkg:"Ubuntu"},
+  {code:"MO1",f:"Projet-Montage-2025.part1.rar",host:"1fichier",deb:"AllDebrid",size:"4,0 Go",p:23,speed:"12,1 Mo/s",eta:"14:13",state:"late",team:"--c-mon",pkg:"Projet-Montage"},
+  {code:"MO2",f:"Projet-Montage-2025.part2.rar",host:"1fichier",deb:"AllDebrid",size:"4,0 Go",p:0,speed:"",eta:"14:20",state:"wait",team:"--c-mon",pkg:"Projet-Montage"},
+  {code:"ARC",f:"archive-photos-2019.zip",host:"Uptobox",deb:"",size:"2,2 Go",p:0,speed:"",eta:"",state:"ko",team:"--c-arc",pkg:"Photos"},
+  {code:"DEB",f:"debian-12.8.0-amd64-netinst.iso",host:"Real-Debrid",deb:"",size:"631 Mo",p:100,speed:"",eta:"14:04",state:"ok",team:"--c-deb",pkg:"Debian"},
+];
+/* ---------- BRIGADE ---------- */
+const tickets=[
+  {t:"TABLE 7",time:"14:01",items:[D[0]],st:"go",label:"En cuisson · 52 %"},
+  {t:"TABLE 12",time:"14:02",items:[D[1],D[2]],st:"go",label:"1 plat sur le feu, 1 en attente"},
+  {t:"TABLE 9",time:"14:03",items:[D[3]],st:"ko"},
+  {t:"TABLE 3",time:"13:58",items:[D[4]],st:"ok"},
+];
+document.getElementById('tickets').innerHTML=tickets.map(k=>`<div class="tkt ${k.st==='ko'?'ko':''}"><div class="h"><span>${k.t}</span><span>${k.time}</span></div>${k.items.map(d=>`<div class="it"><b>${d.f}</b><span>${d.size} · ${d.host}${d.deb?' via '+d.deb:''}</span></div>`).join('')}${k.st==='go'?`<div class="st go">${k.label}</div>`:''}${k.st==='ok'?'<div class="st">Dressé · goûté</div><span class="sent">ENVOYÉ</span>':''}${k.st==='ko'?'<span class="x86">86</span>':''}</div>`).join('');
+const fires=[D[0],D[1],null,null];
+document.getElementById('stove').innerHTML=fires.map((d,i)=>d?`<div class="burner"><div class="ring on" style="--p:${d.p};--heat:${d.state==='run'?1:.45}"><b>${d.p}%</b></div><div class="lab">${d.f}<small>feu ${i+1} · ${d.speed}</small></div></div>`:`<div class="burner"><div class="ring" style="--p:0"><span class="off">éteint</span></div><div class="lab"><small>feu ${i+1} · libre</small></div></div>`).join('');
+/* ---------- DOWNLINK ---------- */
+const dish=(active,deg)=>`<svg viewBox="0 0 160 84" aria-hidden="true"><path d="M20 80h40" stroke="${active?'#7dff9a':'#3a4a3e'}" stroke-width="3"/><g transform="rotate(${deg} 40 52)"><path d="M18 50a24 24 0 0 0 44 0z" fill="${active?'#cdc6b3':'#3a4a3e'}"/><path d="M40 50v-14" stroke="${active?'#cdc6b3':'#3a4a3e'}" stroke-width="3"/></g><path d="M40 52v28" stroke="${active?'#cdc6b3':'#3a4a3e'}" stroke-width="4"/>${active?'<path d="M48 36L140 8" stroke="#7dff9a" stroke-width="2" stroke-dasharray="4 4"/><rect x="138" y="2" width="12" height="9" fill="#cdc6b3"/>':''}</svg>`;
+const sig=n=>`<div class="sig">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}" style="height:${i*20}%"></i>`).join('')}</div>`;
+const ants=[{d:D[0],s:5,deg:-30},{d:D[1],s:2,deg:-24},{d:null,deg:0},{d:null,deg:0}];
+document.getElementById('antennas').innerHTML=ants.map((a,i)=>a.d?`<div class="ant">${dish(true,a.deg)}<div class="t"><span>ANT-${i+1} · AOS</span><span>${a.d.p} %</span></div><div class="f">${a.d.f}</div><div class="t"><span style="color:#cfe9d4">${a.d.host}${a.d.deb?' ⇢ relais '+a.d.deb:''}</span></div><div style="display:flex;justify-content:space-between;align-items:center">${sig(a.s)}<span>${a.d.speed}${a.s<3?' · SIGNAL FAIBLE':''}</span></div></div>`:`<div class="ant idle">${dish(false,0)}<div class="t" style="color:#5f6b61"><span>ANT-${i+1} · EN VEILLE</span><span>-</span></div><div class="f">aucun passage programmé</div></div>`).join('');
+(function(){
+  const g=document.getElementById('gantt');const x0=150,x1=740,t0=0,t1=30;const X=m=>x0+(m-t0)/(t1-t0)*(x1-x0);
+  const rows=[{s:"HTTP direct",bars:[{a:2,b:9,c:"#7dff9a",l:"UBU 52 %",now:true}]},{s:"1fichier ⇢ AllDebrid",bars:[{a:3,b:13,c:"#ffb000",l:"MO1 · signal faible"},{a:13,b:20,c:"#3fae5c",l:"MO2 programmé",dash:true}]},{s:"Uptobox",bars:[{a:3,b:4,c:"#ff4b3e",l:"LOS définitive"}]},{s:"Real-Debrid",bars:[{a:0,b:4,c:"#58706a",l:"DEB reçu · CRC OK"}]}];
+  let s='';for(let m=0;m<=30;m+=5){s+=`<line x1="${X(m)}" y1="20" x2="${X(m)}" y2="200" stroke="#1d3323"/><text x="${X(m)}" y="14" fill="#5f8f6a" font-size="11" text-anchor="middle">14:${String(m).padStart(2,'0')}</text>`}
+  rows.forEach((r,i)=>{const y=34+i*44;s+=`<text x="0" y="${y+16}" fill="#ffb000" font-size="12">${r.s}</text>`;
+    r.bars.forEach(b=>{s+=`<rect x="${X(b.a)}" y="${y}" width="${X(b.b)-X(b.a)}" height="24" fill="${b.dash?'none':b.c}" stroke="${b.c}" stroke-width="2" ${b.dash?'stroke-dasharray="5 4"':''} opacity="${b.dash?1:.9}"/><text x="${X(b.a)+6}" y="${y+16}" font-size="11" fill="${b.dash?b.c:'#0b120d'}">${b.l}</text>`;});});
+  s+=`<line x1="${X(7)}" y1="20" x2="${X(7)}" y2="200" stroke="#ff4b3e" stroke-width="2"/><text x="${X(7)+4}" y="206" fill="#ff4b3e" font-size="11">T 14:07</text>`;
+  g.innerHTML=s;
+})();
+/* ---------- PADDOCK ---------- */
+const order=[D[0],D[1],D[2],D[4],D[3]];
+const st={run:["run","EN PISTE"],late:["run","EN PISTE"],wait:["grid","GRILLE"],ok:["fin",""],ko:["dnf","ABANDON"]};
+document.getElementById('tower').innerHTML=order.map((d,i)=>`<div class="pos"><span class="n">${d.state==='ko'?'–':i+1}</span><i class="c" style="background:var(${d.team})"></i><span class="code">${d.code}</span><span class="gap">${d.state==='ok'?'arrivé 14:04':d.state==='ko'?'lien hors ligne':d.state==='wait'?'derrière MO1':d.speed+' · '+d.p+' %'}</span><span class="s ${st[d.state][0]}">${st[d.state][1]||'FIN'}</span></div>`).join('');
+const sc=[
+  {d:D[0],s:[[100,"var(--grn)"],[52,"var(--pur)"],[0,"var(--grn)"]]},
+  {d:D[1],s:[[100,"var(--pur)"],[23,"var(--yel)"],[0,"var(--grn)"]]},
+  {d:D[4],s:[[100,"var(--grn)"],[100,"var(--grn)"],[100,"var(--pur)"]]},
+];
+document.getElementById('sectors').innerHTML=sc.map(r=>`<div class="car"><span class="code"><i style="background:var(${r.d.team})"></i>${r.d.code}</span>${r.s.map((x,i)=>`<div class="sec"><i style="--p:${x[0]}%;--sc:${x[1]}"></i>S${i+1}${i===0?(r.d.deb?' · DRS':' · direct'):''}</div>`).join('')}<span class="spd"><b>${r.d.speed||'-'}</b>${r.d.state==='ok'?'damier':r.d.p+' %'}</span></div>`).join('');
+</script>
