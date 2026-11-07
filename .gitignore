@@ -1,0 +1,24 @@
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Go
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Frontend
+web/node_modules/
+web/.svelte-kit/
+web/build/
+
+# Runtime data
+/data/
+/downloads/
+*.db
+*.db-journal
+.env
