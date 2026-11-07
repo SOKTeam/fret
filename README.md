@@ -7,8 +7,11 @@ Chaque fichier voyage en colis : tu suis l'envoi du transporteur jusqu'au débal
 - Frontend : SvelteKit (embarqué dans le binaire)
 - Déploiement : Docker / binaire, interface web
 
-> **Version 0.2 (le quai)** : téléchargements HTTP directs avec segments, reprise, gabarit et suivi
-> en direct. Hébergeurs et debrid arrivent avec la 0.3. Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Version 0.3 (transporteurs)** : liens directs, 1fichier (gratuit ou premium), AllDebrid et Real-Debrid,
+> avec segments, reprise, gabarit et suivi en direct. Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+Les comptes se branchent dans **Transporteurs** : une clé d'API par service. Avec un transitaire agréé,
+les liens des hébergeurs qu'il couvre passent par lui en priorité.
 
 ## Démarrer avec Docker
 

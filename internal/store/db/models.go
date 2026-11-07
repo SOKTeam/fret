@@ -16,6 +16,10 @@ type Account struct {
 	ExpiresAt   int64
 	CheckedAt   int64
 	CreatedAt   int64
+	Premium     int64
+	Username    string
+	Detail      string
+	Error       string
 }
 
 type ApiToken struct {

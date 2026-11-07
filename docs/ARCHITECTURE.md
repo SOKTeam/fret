@@ -131,33 +131,50 @@ refuse toute transition non prévue.
 
 ## Plugins
 
-Compilés dans le binaire, enregistrés au démarrage dans un registre.
+Compilés dans le binaire, inscrits au démarrage dans un registre (`internal/plugin`).
 
 ```go
 type Hoster interface {             // transporteur
-    Name() string
+    Name() string; Title() string; Domains() []string
     Match(u *url.URL) bool
-    Check(ctx, links []string) ([]FileInfo, error)       // nom, taille, disponibilité (bordereau)
-    Resolve(ctx, link string, acc *Account) (Delivery, error) // URL directe, en-têtes, attente imposée
+    FreeSlots() int                                   // portes sans abonnement (1fichier : 1)
+    Check(ctx, link) (FileInfo, error)                // nom, poids, disponibilité (bordereau)
+    Resolve(ctx, link, password, acc *Account) (Delivery, error) // acc nil = mode gratuit
+    AccountInfo(ctx, acc) (AccountStatus, error)
 }
 
 type Debrid interface {             // transitaire
-    Name() string
-    Supports(host string) bool
-    Unrestrict(ctx, link string, acc *Account) (Delivery, error)
-    AccountInfo(ctx, acc *Account) (AccountStatus, error)       // Agréé, quota, expiration
-}
-
-type Crawler interface {            // dossiers, pages de liens
-    Match(u *url.URL) bool
-    Expand(ctx, link string) ([]string, error)
+    Name() string; Title() string
+    Hosts(ctx, acc) ([]string, error)                 // domaines pris en charge (cache 6 h)
+    Unrestrict(ctx, link, password, acc) (Delivery, error)
+    AccountInfo(ctx, acc) (AccountStatus, error)      // Agréé, échéance, points
 }
 ```
 
-Résolution d'un lien : crawler éventuel → transitaire agréé qui supporte l'hôte (si activé) →
-plugin transporteur → à défaut, HTTP direct.
+Les erreurs sont classées (`plugin.ErrorKind`) : temporaire, lien mort, attente imposée (douane),
+clé refusée, quota atteint, non pris en charge, mot de passe, réservé aux abonnés.
 
-v1 : HTTP direct, 1fichier, AllDebrid, Real-Debrid.
+**Chaîne de résolution** (`internal/carriers`), pour chaque départ :
+
+1. transitaires agréés qui prennent en charge le domaine, dans l'ordre ; une clé refusée marque le compte
+   « Refusé », un quota atteint met le compte de côté une heure, puis on passe au suivant ;
+2. compte premium du transporteur ; s'il est refusé, repli sur le mode gratuit ;
+3. mode gratuit du transporteur (attente imposée → `waiting`, « Retenu en douane ») ;
+4. lien direct. Un lien sans plugin qui renvoie une page HTML est bloqué plutôt que téléchargé.
+
+**Portes par transporteur** : sans transitaire ni compte premium qui le couvre, un transporteur est
+limité à `FreeSlots()` colis à la fois ; ses autres colis attendent sans bloquer le reste du quai.
+
+**Comptes** (`internal/accounts`) : clé d'API chiffrée (AES-256-GCM, `data/secret.key`), jamais renvoyée
+par l'API (seulement ses 4 derniers caractères) ; vérifiés à l'ajout, puis toutes les 12 h.
+
+v1 :
+
+| Plugin | Type | Source de référence |
+| --- | --- | --- |
+| AllDebrid | transitaire | docs.alldebrid.com (API v4, `Authorization: Bearer`) |
+| Real-Debrid | transitaire | api.real-debrid.com (REST 1.0, codes d'erreur numériques) |
+| 1fichier | transporteur | API `api.1fichier.com/v1` (premium, comme rclone) ; page gratuite analysée comme pyLoad |
 
 ## Collecte (Click'n'Load)
 

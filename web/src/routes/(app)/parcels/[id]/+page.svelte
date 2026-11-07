@@ -153,7 +153,11 @@
 				<div class="fn">{file.name || file.url}</div>
 				<Stamp status={file.status} size={19} />
 				<div class="grid">
-					<div><small>Transporteur</small>{file.hoster || '-'}</div>
+					<div>
+						<small>Transporteur</small>{file.hoster || '-'}{file.debrid
+							? ` · via ${file.debrid}`
+							: ''}
+					</div>
 					<div><small>Poids</small>{file.size >= 0 ? bytes(file.size) : 'inconnu'}</div>
 					<div><small>Reçu</small>{bytes(file.received)} · {Math.floor(p)} %</div>
 					<div>

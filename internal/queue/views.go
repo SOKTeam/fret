@@ -18,6 +18,7 @@ type FileView struct {
 	Received  int64       `json:"received"`
 	Speed     int64       `json:"speed"` // octets/s, en transit seulement
 	Hoster    string      `json:"hoster"`
+	Debrid    string      `json:"debrid"` // transitaire utilisé, "" sinon
 	Status    core.Status `json:"status"`
 	Error     string      `json:"error"`
 	Attempts  int64       `json:"attempts"`
@@ -92,10 +93,10 @@ func unix(t int64) time.Time { return time.Unix(t, 0).UTC() }
 func fileView(f db.File) FileView {
 	v := FileView{
 		ID: f.ID, Number: core.ParcelNumber(f.ID), PackageID: f.PackageID, URL: f.Url, Name: f.Name,
-		Size: f.Size, Received: f.Received, Hoster: f.Hoster, Status: core.Status(f.Status), Error: f.Error,
+		Size: f.Size, Received: f.Received, Hoster: f.Hoster, Debrid: f.Debrid, Status: core.Status(f.Status), Error: f.Error,
 		Attempts: f.Attempts, CreatedAt: unix(f.CreatedAt), UpdatedAt: unix(f.UpdatedAt),
 	}
-	if f.WaitUntil > 0 && v.Status == core.StatusRetrying {
+	if f.WaitUntil > 0 && (v.Status == core.StatusRetrying || v.Status == core.StatusWaiting) {
 		w := unix(f.WaitUntil)
 		v.WaitUntil = &w
 	}

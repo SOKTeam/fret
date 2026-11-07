@@ -59,15 +59,15 @@ ORDER BY id LIMIT 1;
 UPDATE files SET status = ?, error = ?, attempts = ?, wait_until = ?, updated_at = ? WHERE id = ?;
 
 -- name: SetFileInfo :exec
-UPDATE files SET name = ?, size = ?, hoster = ?, resolved_url = ?, updated_at = ? WHERE id = ?;
+UPDATE files SET name = ?, size = ?, hoster = ?, debrid = ?, resolved_url = ?, updated_at = ? WHERE id = ?;
 
 -- name: SetFileReceived :exec
 UPDATE files SET received = ?, updated_at = ? WHERE id = ?;
 
 -- name: ReleaseDueRetries :many
--- Retries whose delay has elapsed go back to the queue.
+-- Retries and imposed waits (customs) whose delay has elapsed go back to the queue.
 UPDATE files SET status = 'queued', updated_at = ?
-WHERE status = 'retrying' AND wait_until <= ?
+WHERE status IN ('retrying', 'waiting') AND wait_until <= ?
 RETURNING id;
 
 -- name: DeleteFile :exec

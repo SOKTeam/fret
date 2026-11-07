@@ -14,10 +14,14 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/laidwin/fret/internal/accounts"
 	"github.com/laidwin/fret/internal/auth"
+	"github.com/laidwin/fret/internal/carriers"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/internal/events"
+	"github.com/laidwin/fret/internal/plugin"
 	"github.com/laidwin/fret/internal/queue"
+	"github.com/laidwin/fret/internal/secret"
 	"github.com/laidwin/fret/internal/store"
 	"github.com/laidwin/fret/internal/transfer"
 )
@@ -48,7 +52,12 @@ func newEnv(t *testing.T, mode config.AuthMode) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	box, _ := secret.New(make([]byte, 32))
+	reg := plugin.NewRegistry(nil, nil)
+	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
+	accs := accounts.New(st, box, reg, discard)
 	s := New(Deps{
+		Accounts: accs, Carriers: carriers.New(reg, accs, transfer.NewClient("test"), discard),
 		Auth: auth.New(st), AuthMode: mode, Bus: bus, Version: "test", Queue: q,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Web: web,
 	})
@@ -330,5 +339,41 @@ func TestPackagesAPI(t *testing.T) {
 	e.do("GET", "/api/v1/queue", "", &snap)
 	if len(snap.Packages) != 0 {
 		t.Errorf("envoi encore présent : %+v", snap.Packages)
+	}
+}
+
+func TestCarriersAPI(t *testing.T) {
+	e := newEnv(t, config.AuthNone)
+	var list struct {
+		Debrids []any `json:"debrids"`
+		Hosters []any `json:"hosters"`
+	}
+	if code := e.do("GET", "/api/v1/carriers", "", &list); code != 200 || list.Debrids == nil || list.Hosters == nil {
+		t.Errorf("carriers = %d %+v", code, list)
+	}
+	if code := e.do("POST", "/api/v1/accounts", `{"plugin":"inconnu","apiKey":"x"}`, nil); code != 400 {
+		t.Errorf("service inconnu = %d", code)
+	}
+	if code := e.do("POST", "/api/v1/accounts/99/check", "", nil); code != 404 {
+		t.Errorf("compte inconnu = %d", code)
+	}
+
+	files := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "absent.zip") {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeContent(w, r, "a.iso", time.Time{}, strings.NewReader("contenu du fichier"))
+	}))
+	defer files.Close()
+	var out struct {
+		Results []carriers.CheckResult `json:"results"`
+	}
+	body := `{"links":["` + files.URL + `/a.iso ` + files.URL + `/absent.zip"]}`
+	if code := e.do("POST", "/api/v1/links/check", body, &out); code != 200 || len(out.Results) != 2 {
+		t.Fatalf("vérification = %d %+v", code, out)
+	}
+	if out.Results[0].Online != plugin.Online || out.Results[0].Size != 18 || out.Results[1].Online != plugin.Offline {
+		t.Errorf("disponibilités = %+v", out.Results)
 	}
 }

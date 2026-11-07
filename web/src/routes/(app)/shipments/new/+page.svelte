@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { api, ApiError, type PackageView } from '#lib/api.ts';
+	import { api, ApiError, type CheckResult, type PackageView } from '#lib/api.ts';
+	import { bytes } from '#lib/format.ts';
 	import { priorities, type Priority } from '#lib/statuses.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 
@@ -9,6 +10,7 @@
 	let name = $state('');
 	let dir = $state('');
 	let priority = $state<Priority>('standard');
+	let password = $state('');
 	let busy = $state(false);
 	let error = $state('');
 
@@ -51,8 +53,48 @@
 		return { links, ignored };
 	});
 
-	const count = $derived(parsed.links.length);
-	const hosts = $derived([...new Set(parsed.links.map((l) => l.host))]);
+	// Vérification des liens auprès des transporteurs, 0,7 s après la dernière frappe.
+
+	let checks = $state(new Map<string, CheckResult>());
+	let checking = $state(false);
+	let checkTimer: ReturnType<typeof setTimeout> | undefined;
+	let checkSeq = 0;
+	$effect(() => {
+		const urls = parsed.links.map((l) => l.url).filter((u) => !checks.has(u));
+		clearTimeout(checkTimer);
+		if (!urls.length) return;
+		checkTimer = setTimeout(async () => {
+			const seq = ++checkSeq;
+			checking = true;
+			try {
+				const res = await api.post<{ results: CheckResult[] }>('/links/check', {
+					links: urls.slice(0, 100)
+				});
+				// eslint-disable-next-line svelte/prefer-svelte-reactivity
+				const next = new Map(checks);
+				for (const r of res.results) next.set(r.url, r);
+				checks = next;
+			} catch {
+				// vérification indicative : l'envoi reste possible
+			} finally {
+				if (seq === checkSeq) checking = false;
+			}
+		}, 700);
+		return () => clearTimeout(checkTimer);
+	});
+
+	const offline = $derived(parsed.links.filter((l) => checks.get(l.url)?.online === 'offline'));
+	const sendable = $derived(parsed.links.filter((l) => checks.get(l.url)?.online !== 'offline'));
+	const totalSize = $derived(
+		sendable.reduce((n, l) => {
+			const s = checks.get(l.url)?.size ?? -1;
+			return s > 0 ? n + s : n;
+		}, 0)
+	);
+	const count = $derived(sendable.length);
+	const hosts = $derived([
+		...new Set(parsed.links.map((l) => checks.get(l.url)?.hoster || l.host))
+	]);
 	const defaultName = $derived(
 		count === 1 ? parsed.links[0].name : count > 1 ? `Envoi de ${count} colis` : 'Nouvel envoi'
 	);
@@ -68,7 +110,8 @@
 				name,
 				dir,
 				priority,
-				links: parsed.links.map((l) => l.url)
+				password,
+				links: sendable.map((l) => l.url)
 			});
 			await goto(resolve('/(app)'));
 		} catch (err) {
@@ -106,14 +149,32 @@
 			<p class="hint mono">
 				{count} colis détecté{count > 1 ? 's' : ''}{parsed.ignored
 					? ` · ${parsed.ignored} fragment${parsed.ignored > 1 ? 's' : ''} ignoré${parsed.ignored > 1 ? 's' : ''}`
-					: ''} · disponibilité vérifiée au départ
+					: ''}{checking ? ' · vérification…' : ''}
 			</p>
 			{#if count}
 				<div class="parsed-wrap">
 					<div class="parsed">
-						<div class="h"><span>Colis détecté</span><span>Transporteur</span></div>
+						<div class="h">
+							<span>Colis détecté</span><span>Transporteur</span><span>Poids</span><span
+								>Disponibilité</span
+							>
+						</div>
 						{#each parsed.links as l (l.url)}
-							<div><span class="fn" title={l.url}>{l.name}</span><span>{l.host}</span></div>
+							{@const c = checks.get(l.url)}
+							<div>
+								<span class="fn" title={c?.note || l.url}>{c?.name || l.name}</span>
+								<span>{c?.hoster || l.host}</span>
+								<span class="mono">{c && c.size > 0 ? bytes(c.size) : '-'}</span>
+								{#if !c}
+									<span class="mono muted">…</span>
+								{:else if c.online === 'online'}
+									<span class="ok">● Disponible</span>
+								{:else if c.online === 'offline'}
+									<span class="ko">● Introuvable</span>
+								{:else}
+									<span class="muted" title={c.note}>○ Au départ</span>
+								{/if}
+							</div>
 						{/each}
 					</div>
 				</div>
@@ -132,6 +193,19 @@
 						maxlength="120"
 						placeholder={defaultName}
 					/>
+				</div>
+				<div class="field">
+					<label for="password">Mot de passe</label>
+					<input
+						id="password"
+						class="input"
+						type="password"
+						autocomplete="off"
+						bind:value={password}
+						placeholder="aucun"
+						aria-describedby="password-hint"
+					/>
+					<span class="hint" id="password-hint">Liens protégés (et archives, en 0.4).</span>
 				</div>
 				<div class="field">
 					<label for="dir">Entrepôt</label>
@@ -182,6 +256,8 @@
 						: '-'}
 				</div>
 				<div><small>Priorité</small>{priorityLabel}</div>
+				<div><small>Poids total</small>{totalSize > 0 ? bytes(totalSize) : '-'}</div>
+				<div><small>Mot de passe</small>{password ? 'oui' : 'aucun'}</div>
 				<div class="wide"><small>Entrepôt</small>entrepôt/{dir.trim()}</div>
 			</div>
 			<div class="track">
@@ -193,6 +269,13 @@
 		<button class="btn btn-primary btn-big" type="submit" disabled={!count || busy}>
 			{busy ? 'Expédition…' : count ? `Expédier ${count} colis` : 'Expédier'}
 		</button>
+		{#if offline.length}
+			<span class="mono note"
+				>{offline.length} colis introuvable{offline.length > 1
+					? 's seront écartés'
+					: ' sera écarté'}</span
+			>
+		{/if}
 	</aside>
 </form>
 
@@ -249,7 +332,8 @@
 	}
 	.parsed div {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 160px;
+		grid-template-columns: minmax(0, 1fr) 120px 80px 120px;
+		min-width: 520px;
 		gap: 10px;
 		padding: 8px 12px;
 		border-bottom: 1px solid var(--line);
@@ -275,6 +359,21 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.ok {
+		color: var(--ok);
+		font-weight: 600;
+	}
+	.ko {
+		color: var(--err);
+		font-weight: 600;
+	}
+	.muted {
+		color: var(--text-3);
+	}
+	.note {
+		color: var(--text-2);
+		text-align: center;
 	}
 	.opts {
 		display: grid;

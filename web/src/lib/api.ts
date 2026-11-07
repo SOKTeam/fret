@@ -97,6 +97,7 @@ export interface FileView {
 	received: number;
 	speed: number;
 	hoster: string;
+	debrid: string;
 	status: Status;
 	error: string;
 	attempts: number;
@@ -143,4 +144,47 @@ export interface FileDetail {
 export interface ProgressEvent {
 	files: { id: number; received: number; size: number; speed: number }[];
 	speed: number;
+}
+
+// ---------- Transporteurs et transitaires ----------
+
+export type AccountStatus = 'unknown' | 'ok' | 'free' | 'expired' | 'invalid' | 'error';
+
+export interface AccountView {
+	id: number;
+	kind: 'hoster' | 'debrid';
+	plugin: string;
+	label: string;
+	enabled: boolean;
+	status: AccountStatus;
+	premium: boolean;
+	username: string;
+	detail: string;
+	error: string;
+	expiresAt: string | null;
+	checkedAt: string | null;
+	keyHint: string;
+}
+
+export interface CarrierView {
+	name: string;
+	title: string;
+	domains?: string[];
+	freeSlots?: number;
+	hosts?: number;
+	accounts: AccountView[];
+}
+
+export interface CarriersResponse {
+	debrids: CarrierView[];
+	hosters: CarrierView[];
+}
+
+export interface CheckResult {
+	url: string;
+	hoster: string;
+	name: string;
+	size: number;
+	online: 'online' | 'offline' | 'unknown';
+	note: string;
 }

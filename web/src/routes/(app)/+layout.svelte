@@ -15,6 +15,7 @@
 
 	const nav = [
 		{ href: resolve('/(app)'), label: 'Le quai' },
+		{ href: resolve('/(app)/carriers'), label: 'Transporteurs' },
 		{ href: resolve('/(app)/settings'), label: 'Réglages' }
 	];
 

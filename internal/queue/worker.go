@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/laidwin/fret/internal/core"
+	"github.com/laidwin/fret/internal/plugin"
 	"github.com/laidwin/fret/internal/store/db"
 	"github.com/laidwin/fret/internal/transfer"
 )
@@ -38,16 +40,44 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		fail(err)
 		return
 	}
-
-	// 1. Sonde : taille, support des plages, nom proposé.
-	info, err := m.opts.Client.Probe(ctx, f.Url)
+	pkg, err := m.st.GetPackage(ctx, f.PackageID)
 	if err != nil {
 		fail(err)
 		return
 	}
 
-	// 2. Nom et chemin de livraison.
-	name := SafeName(info.Filename)
+	// 1. Résolution : transitaire, compte premium, mode gratuit ou lien direct.
+	res, err := m.resolver.Resolve(ctx, f.Url, pkg.Password)
+	if err != nil {
+		fail(err)
+		return
+	}
+	if res.Via != "" {
+		_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{
+			FileID: f.ID, Status: string(core.StatusResolving), Message: "Débridé par " + res.Via, CreatedAt: m.now().Unix(),
+		})
+	}
+
+	// 2. Sonde : taille, support des plages, nom proposé.
+	info, err := m.opts.Client.Probe(ctx, res.URL)
+	if err != nil {
+		fail(err)
+		return
+	}
+	if res.Direct && strings.HasPrefix(strings.ToLower(info.ContentType), "text/html") {
+		// Un lien d'hébergeur sans plugin renvoie sa page web : la télécharger n'aurait pas de sens.
+		fail(plugin.Errorf(plugin.ErrUnsupported, "ce lien mène à une page web, pas à un fichier : aucun transporteur ni transitaire ne le prend en charge"))
+		return
+	}
+	if info.Size < 0 && res.Size > 0 {
+		info.Size = res.Size
+	}
+
+	// 3. Nom et chemin de livraison : le nom du service d'abord, puis celui du serveur, puis celui du lien.
+	name := SafeName(res.Filename)
+	if name == "" {
+		name = SafeName(info.Filename)
+	}
 	if name == "" {
 		name = f.Name
 	}
@@ -75,21 +105,21 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	}
 	now := m.now().Unix()
 	if err := m.st.SetFileInfo(ctx, db.SetFileInfoParams{
-		Name: name, Size: info.Size, Hoster: f.Hoster, ResolvedUrl: info.URL, UpdatedAt: now, ID: f.ID,
+		Name: name, Size: info.Size, Hoster: f.Hoster, Debrid: res.Via, ResolvedUrl: info.URL, UpdatedAt: now, ID: f.ID,
 	}); err != nil {
 		fail(err)
 		return
 	}
 
-	// 3. Segments : reprise si l'état sauvegardé correspond encore au fichier distant.
+	// 4. Segments : reprise si l'état sauvegardé correspond encore au fichier distant.
 	work := final + workSuffix
-	segs, err := m.prepareSegments(ctx, f, info, work)
+	segs, err := m.prepareSegments(ctx, f, info, work, res.MaxSegments)
 	if err != nil {
 		fail(err)
 		return
 	}
 
-	// 4. Transport.
+	// 5. Transport.
 	if err := m.transition(ctx, f.ID, core.StatusDownloading, "En transit", update{}); err != nil {
 		fail(err)
 		return
@@ -109,7 +139,7 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		return
 	}
 
-	// 5. Contrôle à réception, puis livraison dans l'entrepôt.
+	// 6. Contrôle à réception, puis livraison dans l'entrepôt.
 	if err := m.transition(ctx, f.ID, core.StatusVerifying, "Contrôle à réception", update{}); err != nil {
 		fail(err)
 		return
@@ -137,7 +167,7 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	_ = m.st.DeleteSegments(bg, f.ID)
 	_ = m.st.SetFileReceived(bg, db.SetFileReceivedParams{Received: stat.Size(), UpdatedAt: m.now().Unix(), ID: f.ID})
 	if info.Size < 0 {
-		_ = m.st.SetFileInfo(bg, db.SetFileInfoParams{Name: name, Size: stat.Size(), Hoster: f.Hoster, ResolvedUrl: info.URL, UpdatedAt: m.now().Unix(), ID: f.ID})
+		_ = m.st.SetFileInfo(bg, db.SetFileInfoParams{Name: name, Size: stat.Size(), Hoster: f.Hoster, Debrid: res.Via, ResolvedUrl: info.URL, UpdatedAt: m.now().Unix(), ID: f.ID})
 	}
 	m.finish(ctx, j, status, core.StatusFinished, "Livré dans l'entrepôt", "")
 	m.log.Info("colis livré", "file", core.ParcelNumber(f.ID), "name", name, "size", stat.Size())
@@ -155,7 +185,7 @@ func (m *Manager) reserve(path string, id int64) int64 {
 }
 
 // prepareSegments reprend les segments sauvegardés s'ils sont encore valables, sinon en crée de nouveaux.
-func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.Info, work string) ([]*transfer.Segment, error) {
+func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.Info, work string, maxByService int) ([]*transfer.Segment, error) {
 	saved, err := m.st.ListSegments(ctx, f.ID)
 	if err != nil {
 		return nil, err
@@ -171,6 +201,9 @@ func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.
 	m.mu.Lock()
 	maxSegs := m.settings.Segments
 	m.mu.Unlock()
+	if maxByService > 0 {
+		maxSegs = min(maxSegs, maxByService)
+	}
 	segs := transfer.Plan(info.Size, info.AcceptRanges, maxSegs, m.opts.MinSegmentSize)
 	_ = os.Remove(work)
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
@@ -210,6 +243,33 @@ func (m *Manager) handleFailure(ctx context.Context, j *job, from core.Status, e
 		m.log.Error("échec d'un colis", "file", j.fileID, "err", err)
 		return
 	}
+
+	// Erreurs des transporteurs et transitaires.
+	var perr *plugin.Error
+	if errors.As(err, &perr) {
+		switch perr.Kind {
+		case plugin.ErrOffline:
+			m.finish(ctx, j, from, core.StatusOffline, "Retour expéditeur", err.Error())
+			return
+		case plugin.ErrWait:
+			at := m.now().Add(max(perr.Wait, m.opts.MinWait))
+			msg := fmt.Sprintf("Retenu en douane jusqu'à %s", at.Local().Format("15:04"))
+			if terr := m.transition(bg, j.fileID, core.StatusWaiting, msg, update{Error: err.Error(), WaitUntil: at.Unix()}); terr != nil {
+				m.log.Error("douane", "file", j.fileID, "err", terr)
+			}
+			return
+		case plugin.ErrPassword:
+			m.finish(ctx, j, from, core.StatusPaused, "Bloqué : mot de passe requis", err.Error())
+			return
+		case plugin.ErrPremium:
+			m.finish(ctx, j, from, core.StatusPaused, "Bloqué : réservé aux abonnés", err.Error()+". Ajoute un compte premium ou un transitaire, puis débloque le colis.")
+			return
+		case plugin.ErrUnsupported, plugin.ErrPermanent, plugin.ErrAuth, plugin.ErrQuota:
+			m.finish(ctx, j, from, core.StatusPaused, "Bloqué : intervention nécessaire", err.Error())
+			return
+		}
+	}
+
 	switch transfer.KindOf(err) {
 	case transfer.KindOffline:
 		m.finish(ctx, j, from, core.StatusOffline, "Retour expéditeur", err.Error())
@@ -228,6 +288,7 @@ func (m *Manager) handleFailure(ctx context.Context, j *job, from core.Status, e
 		if delay <= 0 || delay > m.opts.RetryMax {
 			delay = m.opts.RetryMax
 		}
+		delay = max(delay, plugin.WaitOf(err)) // un service qui demande de ralentir est écouté
 		at := m.now().Add(delay)
 		msg := fmt.Sprintf("Avis de passage : nouvel essai à %s", at.Local().Format("15:04:05"))
 		if terr := m.transition(bg, j.fileID, core.StatusRetrying, msg, update{Error: err.Error(), Attempts: &attempts, WaitUntil: at.Unix()}); terr != nil {

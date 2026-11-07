@@ -28,6 +28,7 @@ type NewPackage struct {
 	Links    []string      `json:"links"` // une entrée peut contenir plusieurs liens séparés par des espaces ou des retours à la ligne
 	Dir      string        `json:"dir"`
 	Priority core.Priority `json:"priority"`
+	Password string        `json:"password"` // mot de passe des liens protégés (et des archives, au jalon 4)
 }
 
 // ParseLinks extrait les liens http(s) d'un texte collé, sans doublons, dans l'ordre.
@@ -79,12 +80,15 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	if name == "" {
 		name = defaultPackageName(links)
 	}
+	if len(in.Password) > 200 {
+		return PackageView{}, &InputError{"le mot de passe est limité à 200 caractères"}
+	}
 
 	now := m.now().Unix()
 	var pkgID int64
 	err = m.st.Tx(ctx, func(q *db.Queries) error {
 		p, err := q.CreatePackage(ctx, db.CreatePackageParams{
-			Name: name, DestDir: dir, Priority: string(in.Priority), CreatedAt: now,
+			Name: name, DestDir: dir, Priority: string(in.Priority), Password: in.Password, CreatedAt: now,
 		})
 		if err != nil {
 			return err
@@ -106,7 +110,7 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 				return err
 			}
 			if err := q.SetFileInfo(ctx, db.SetFileInfoParams{
-				Name: f.Name, Size: -1, Hoster: hostOf(link), ResolvedUrl: "", UpdatedAt: now, ID: f.ID,
+				Name: f.Name, Size: -1, Hoster: m.resolver.HosterOf(link), UpdatedAt: now, ID: f.ID,
 			}); err != nil {
 				return err
 			}
@@ -136,14 +140,6 @@ func defaultPackageName(links []string) string {
 		return hostOf(links[0])
 	}
 	return fmt.Sprintf("Envoi de %d colis", len(links))
-}
-
-func hostOf(link string) string {
-	u, err := url.Parse(link)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(u.Hostname(), "www.")
 }
 
 // Snapshot renvoie l'état complet du quai.
@@ -271,7 +267,7 @@ func (m *Manager) ResumeFile(ctx context.Context, id int64) error {
 	switch core.Status(f.Status) {
 	case core.StatusPaused:
 		msg = "Débloqué, retour au quai"
-	case core.StatusRetrying:
+	case core.StatusRetrying, core.StatusWaiting:
 		msg = "Nouvelle présentation demandée"
 	case core.StatusOffline, core.StatusCorrupted, core.StatusDuplicate:
 		msg = "Renvoyé au quai"

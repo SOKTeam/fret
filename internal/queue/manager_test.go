@@ -17,6 +17,7 @@ import (
 
 	"github.com/laidwin/fret/internal/core"
 	"github.com/laidwin/fret/internal/events"
+	"github.com/laidwin/fret/internal/plugin"
 	"github.com/laidwin/fret/internal/store"
 	"github.com/laidwin/fret/internal/transfer"
 )
@@ -75,6 +76,10 @@ type harness struct {
 }
 
 func newHarness(t *testing.T, st *store.Store, root string) *harness {
+	return newHarnessWith(t, st, root, nil)
+}
+
+func newHarnessWith(t *testing.T, st *store.Store, root string, res Resolver) *harness {
 	t.Helper()
 	if st == nil {
 		var err error
@@ -91,9 +96,9 @@ func newHarness(t *testing.T, st *store.Store, root string) *harness {
 	c := transfer.NewClient("fret-test")
 	c.StallTimeout = 5 * time.Second
 	m, err := New(context.Background(), Options{
-		Store: st, Bus: bus, Client: c, DownloadDir: root,
+		Store: st, Bus: bus, Client: c, DownloadDir: root, Resolver: res,
 		Log:            slog.New(slog.NewTextHandler(io.Discard, nil)),
-		MinSegmentSize: 64 << 10, RetryBase: 50 * time.Millisecond,
+		MinSegmentSize: 64 << 10, RetryBase: 50 * time.Millisecond, MinWait: 100 * time.Millisecond,
 		ProgressInterval: 50 * time.Millisecond, PersistInterval: 100 * time.Millisecond,
 	})
 	if err != nil {
@@ -452,4 +457,108 @@ func TestParseLinks(t *testing.T) {
 	if len(links) != 2 || links[1] != "http://b.fr/y" || ignored != 2 {
 		t.Errorf("ParseLinks = %v, %d ignorés", links, ignored)
 	}
+}
+
+// fakeResolver simule plugins et comptes.
+type fakeResolver struct {
+	resolve func(link string) (Resolution, error)
+	hoster  func(link string) string
+	limit   map[string]int
+}
+
+func (f *fakeResolver) Resolve(_ context.Context, link, _ string) (Resolution, error) {
+	return f.resolve(link)
+}
+func (f *fakeResolver) HosterOf(link string) string {
+	if f.hoster != nil {
+		return f.hoster(link)
+	}
+	return hostOf(link)
+}
+func (f *fakeResolver) SlotLimit(_ context.Context, h string) int { return f.limit[h] }
+
+func TestCustomsThenDeliver(t *testing.T) {
+	o := newOrigin(t, 20_000)
+	var calls atomic.Int64
+	res := &fakeResolver{resolve: func(link string) (Resolution, error) {
+		if calls.Add(1) == 1 {
+			return Resolution{}, plugin.WaitFor(time.Second, "attente imposée")
+		}
+		return Resolution{URL: o.url("vrai-nom.bin"), Filename: "nom du service.bin", Size: -1, Via: "AllDebrid"}, nil
+	}}
+	h := newHarnessWith(t, nil, "", res)
+	id := h.add("", "https://hebergeur.example/fichier").Files[0].ID
+
+	h.waitStatus(id, core.StatusWaiting)
+	d, _ := h.m.Detail(context.Background(), id)
+	if d.File.WaitUntil == nil {
+		t.Error("échéance de douane absente")
+	}
+	h.waitStatus(id, core.StatusFinished)
+	assertFile(t, filepath.Join(h.root, "nom du service.bin"), o.data)
+	d, _ = h.m.Detail(context.Background(), id)
+	if d.File.Debrid != "AllDebrid" || d.File.Attempts != 0 {
+		t.Errorf("colis livré : %+v", d.File)
+	}
+	if hist := strings.Join(h.history(id), " "); !strings.Contains(hist, "waiting") {
+		t.Errorf("historique sans douane : %s", hist)
+	}
+}
+
+func TestHosterSlotLimit(t *testing.T) {
+	o := newOrigin(t, 200_000)
+	o.slow.Store(true)
+	res := &fakeResolver{
+		resolve: func(link string) (Resolution, error) {
+			return Resolution{URL: o.url(filepath.Base(link)), Size: -1}, nil
+		},
+		hoster: func(link string) string {
+			if strings.Contains(link, "gratuit") {
+				return "gratuit"
+			}
+			return "autre"
+		},
+		limit: map[string]int{"gratuit": 1},
+	}
+	h := newHarnessWith(t, nil, "", res)
+	h.add("", "https://gratuit.example/a.bin", "https://gratuit.example/b.bin", "https://autre.example/c.bin")
+	time.Sleep(400 * time.Millisecond)
+
+	h.m.mu.Lock()
+	per := map[string]int{}
+	for _, j := range h.m.jobs {
+		per[j.hoster]++
+	}
+	h.m.mu.Unlock()
+	if per["gratuit"] != 1 || per["autre"] != 1 {
+		t.Errorf("portes par transporteur = %v, attendu gratuit:1 autre:1", per)
+	}
+}
+
+func TestDirectHTMLPageRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html>page d'hébergeur</html>"))
+	}))
+	defer srv.Close()
+	h := newHarness(t, nil, "")
+	id := h.add("", srv.URL+"/fichier").Files[0].ID
+	h.waitStatus(id, core.StatusPaused)
+	d, _ := h.m.Detail(context.Background(), id)
+	if !strings.Contains(d.File.Error, "page web") {
+		t.Errorf("motif = %q", d.File.Error)
+	}
+}
+
+func TestPluginOfflineAndPassword(t *testing.T) {
+	res := &fakeResolver{resolve: func(link string) (Resolution, error) {
+		if strings.Contains(link, "mort") {
+			return Resolution{}, plugin.Errorf(plugin.ErrOffline, "fichier supprimé")
+		}
+		return Resolution{}, plugin.Errorf(plugin.ErrPassword, "mot de passe requis")
+	}}
+	h := newHarnessWith(t, nil, "", res)
+	p := h.add("", "https://h.example/mort", "https://h.example/protege")
+	h.waitStatus(p.Files[0].ID, core.StatusOffline)
+	h.waitStatus(p.Files[1].ID, core.StatusPaused)
 }

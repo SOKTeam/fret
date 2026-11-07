@@ -58,12 +58,14 @@ type Options struct {
 	Bus         *events.Bus
 	Log         *slog.Logger
 	Client      *transfer.Client
-	DownloadDir string // racine de l'entrepôt
+	Resolver    Resolver // plugins et comptes ; liens directs si nil
+	DownloadDir string   // racine de l'entrepôt
 
 	MinSegmentSize   int64         // taille minimale d'un segment (défaut 8 Mio)
 	MaxAttempts      int64         // tentatives avant abandon (défaut 5)
 	RetryBase        time.Duration // premier délai avant nouvel essai, doublé ensuite (défaut 10 s)
 	RetryMax         time.Duration // délai maximal (défaut 10 min)
+	MinWait          time.Duration // douane : attente minimale avant une nouvelle présentation (défaut 30 s)
 	ProgressInterval time.Duration // fréquence des événements de progression (défaut 250 ms)
 	PersistInterval  time.Duration // fréquence de sauvegarde de la progression (défaut 3 s)
 	Now              func() time.Time
@@ -71,11 +73,12 @@ type Options struct {
 
 // Manager est le quai.
 type Manager struct {
-	opts Options
-	st   *store.Store
-	bus  *events.Bus
-	log  *slog.Logger
-	root string
+	opts     Options
+	resolver Resolver
+	st       *store.Store
+	bus      *events.Bus
+	log      *slog.Logger
+	root     string
 
 	limiter *rate.Limiter
 	wake    chan struct{}
@@ -94,6 +97,7 @@ type Manager struct {
 // job est un colis qui occupe une porte de quai.
 type job struct {
 	fileID int64
+	hoster string
 	cancel context.CancelCauseFunc
 	done   chan struct{}
 	dl     atomic.Pointer[transfer.Job]
@@ -117,6 +121,9 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 	if o.RetryMax <= 0 {
 		o.RetryMax = 10 * time.Minute
 	}
+	if o.MinWait <= 0 {
+		o.MinWait = 30 * time.Second
+	}
 	if o.ProgressInterval <= 0 {
 		o.ProgressInterval = 250 * time.Millisecond
 	}
@@ -135,12 +142,15 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 		return nil, err
 	}
 	m := &Manager{
-		opts: o, st: o.Store, bus: o.Bus, log: o.Log, root: root,
+		opts: o, st: o.Store, bus: o.Bus, log: o.Log, root: root, resolver: o.Resolver,
 		limiter:  rate.NewLimiter(rate.Inf, transfer.LimiterBurst),
 		wake:     make(chan struct{}, 1),
 		settings: s,
 		jobs:     make(map[int64]*job),
 		reserved: make(map[string]int64),
+	}
+	if m.resolver == nil {
+		m.resolver = directResolver{}
 	}
 	m.applyLimit(s.SpeedLimit)
 	return m, nil
@@ -249,17 +259,38 @@ func (m *Manager) schedule(ctx context.Context) {
 	}
 	m.mu.Unlock()
 
-	files, err := m.st.NextQueuedFiles(ctx, int64(free))
+	// Plus de candidats que de portes libres : certains transporteurs limitent les départs simultanés
+	// (1fichier sans abonnement : un seul), leurs colis attendent alors leur tour sans bloquer les autres.
+	files, err := m.st.NextQueuedFiles(ctx, int64(free*4+20))
 	if err != nil {
 		m.log.Error("lecture du quai", "err", err)
 		return
 	}
+	m.mu.Lock()
+	perHoster := map[string]int{}
+	for _, j := range m.jobs {
+		perHoster[j.hoster]++
+	}
+	m.mu.Unlock()
+	limits := map[string]int{}
 	started := 0
 	for _, f := range files {
+		if started >= free {
+			break
+		}
+		limit, known := limits[f.Hoster]
+		if !known {
+			limit = m.resolver.SlotLimit(ctx, f.Hoster)
+			limits[f.Hoster] = limit
+		}
+		if limit > 0 && perHoster[f.Hoster] >= limit {
+			continue
+		}
+		perHoster[f.Hoster]++
 		// Le transfert est enregistré avant le changement de statut : une pause demandée entre les deux
 		// annule son contexte, et le worker la traite dès son démarrage.
 		jctx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
-		j := &job{fileID: f.ID, cancel: cancel, done: make(chan struct{}), lastReceived: f.Received}
+		j := &job{fileID: f.ID, hoster: f.Hoster, cancel: cancel, done: make(chan struct{}), lastReceived: f.Received}
 		m.mu.Lock()
 		m.jobs[f.ID] = j
 		m.mu.Unlock()

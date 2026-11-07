@@ -17,6 +17,8 @@
 			return `${bytes(file.received)} / ${bytes(file.size)} · ${speed(file.speed)}`;
 		if (file.status === 'retrying' && file.waitUntil)
 			return `Nouvel essai à ${clock(file.waitUntil)}`;
+		if (file.status === 'waiting' && file.waitUntil)
+			return `En douane jusqu'à ${clock(file.waitUntil)}`;
 		if (file.error) return file.error;
 		return [file.hoster, file.size >= 0 ? bytes(file.size) : ''].filter(Boolean).join(' · ');
 	});

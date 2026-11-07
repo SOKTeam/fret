@@ -13,10 +13,16 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/laidwin/fret/internal/accounts"
 	"github.com/laidwin/fret/internal/api"
 	"github.com/laidwin/fret/internal/auth"
+	"github.com/laidwin/fret/internal/carriers"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/internal/events"
+	"github.com/laidwin/fret/internal/plugin"
+	"github.com/laidwin/fret/internal/plugin/alldebrid"
+	"github.com/laidwin/fret/internal/plugin/onefichier"
+	"github.com/laidwin/fret/internal/plugin/realdebrid"
 	"github.com/laidwin/fret/internal/queue"
 	"github.com/laidwin/fret/internal/secret"
 	"github.com/laidwin/fret/internal/store"
@@ -34,7 +40,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	}
 
 	// Clé de chiffrement des identifiants de comptes : créée au premier démarrage.
-	if _, err := secret.LoadOrCreate(filepath.Join(cfg.DataDir, "secret.key")); err != nil {
+	box, err := secret.LoadOrCreate(filepath.Join(cfg.DataDir, "secret.key"))
+	if err != nil {
 		return err
 	}
 
@@ -45,11 +52,21 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	defer func() { _ = st.Close() }()
 
 	bus := events.New()
+	ua := "Fret/" + version
+	pluginWeb := plugin.NewWeb(ua)
+	registry := plugin.NewRegistry(
+		[]plugin.Hoster{onefichier.New(pluginWeb)},
+		[]plugin.Debrid{alldebrid.New(pluginWeb), realdebrid.New(pluginWeb)},
+	)
+	accs := accounts.New(st, box, registry, log.With("component", "comptes"))
+	client := transfer.NewClient(ua)
+	resolver := carriers.New(registry, accs, client, log.With("component", "transporteurs"))
 	q, err := queue.New(ctx, queue.Options{
 		Store:       st,
 		Bus:         bus,
 		Log:         log.With("component", "quai"),
-		Client:      transfer.NewClient("Fret/" + version),
+		Client:      client,
+		Resolver:    resolver,
 		DownloadDir: cfg.DownloadDir,
 	})
 	if err != nil {
@@ -57,6 +74,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	}
 	srv := api.New(api.Deps{
 		Queue:    q,
+		Accounts: accs,
+		Carriers: resolver,
 		Auth:     auth.New(st),
 		AuthMode: cfg.Auth,
 		Bus:      bus,
@@ -84,6 +103,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	purgeCtx, stopPurge := context.WithCancel(ctx)
 	defer stopPurge()
 	go srv.RunPurge(purgeCtx)
+	go accs.Run(purgeCtx)
 
 	// Le quai a son propre contexte : il s'arrête après le serveur HTTP, pour finir proprement
 	// les transferts et sauvegarder leur progression.

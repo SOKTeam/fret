@@ -20,6 +20,7 @@ type Info struct {
 	Size         int64  // -1 si inconnue
 	AcceptRanges bool   // le serveur accepte les requêtes partielles (reprise et segments possibles)
 	Filename     string // nom proposé par le serveur (Content-Disposition) ou tiré de l'URL, non nettoyé
+	ContentType  string // type annoncé par le serveur
 }
 
 // Probe interroge le serveur avec une requête « Range: bytes=0-0 » : une réponse 206 indique le support
@@ -41,7 +42,7 @@ func (c *Client) Probe(ctx context.Context, rawURL string) (Info, error) {
 		return Info{}, err
 	}
 
-	info := Info{URL: resp.Request.URL.String(), Size: -1}
+	info := Info{URL: resp.Request.URL.String(), Size: -1, ContentType: resp.Header.Get("Content-Type")}
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
 		start, _, total, ok := parseContentRange(resp.Header.Get("Content-Range"))

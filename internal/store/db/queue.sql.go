@@ -537,7 +537,7 @@ func (q *Queries) NextQueuedFiles(ctx context.Context, limit int64) ([]File, err
 
 const releaseDueRetries = `-- name: ReleaseDueRetries :many
 UPDATE files SET status = 'queued', updated_at = ?
-WHERE status = 'retrying' AND wait_until <= ?
+WHERE status IN ('retrying', 'waiting') AND wait_until <= ?
 RETURNING id
 `
 
@@ -546,7 +546,7 @@ type ReleaseDueRetriesParams struct {
 	WaitUntil int64
 }
 
-// Retries whose delay has elapsed go back to the queue.
+// Retries and imposed waits (customs) whose delay has elapsed go back to the queue.
 func (q *Queries) ReleaseDueRetries(ctx context.Context, arg ReleaseDueRetriesParams) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, releaseDueRetries, arg.UpdatedAt, arg.WaitUntil)
 	if err != nil {
@@ -571,13 +571,14 @@ func (q *Queries) ReleaseDueRetries(ctx context.Context, arg ReleaseDueRetriesPa
 }
 
 const setFileInfo = `-- name: SetFileInfo :exec
-UPDATE files SET name = ?, size = ?, hoster = ?, resolved_url = ?, updated_at = ? WHERE id = ?
+UPDATE files SET name = ?, size = ?, hoster = ?, debrid = ?, resolved_url = ?, updated_at = ? WHERE id = ?
 `
 
 type SetFileInfoParams struct {
 	Name        string
 	Size        int64
 	Hoster      string
+	Debrid      string
 	ResolvedUrl string
 	UpdatedAt   int64
 	ID          int64
@@ -588,6 +589,7 @@ func (q *Queries) SetFileInfo(ctx context.Context, arg SetFileInfoParams) error 
 		arg.Name,
 		arg.Size,
 		arg.Hoster,
+		arg.Debrid,
 		arg.ResolvedUrl,
 		arg.UpdatedAt,
 		arg.ID,

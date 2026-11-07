@@ -77,7 +77,12 @@ export function isActive(s: Status): boolean {
 export const canPause = (s: Status) =>
 	s === 'queued' || s === 'retrying' || s === 'waiting' || isActive(s);
 export const canResume = (s: Status) =>
-	s === 'paused' || s === 'retrying' || s === 'offline' || s === 'corrupted' || s === 'duplicate';
+	s === 'paused' ||
+	s === 'retrying' ||
+	s === 'waiting' ||
+	s === 'offline' ||
+	s === 'corrupted' ||
+	s === 'duplicate';
 
 export type Priority = 'express' | 'standard' | 'night';
 
