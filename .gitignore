@@ -5,6 +5,7 @@
 *.swp
 
 # Go
+/fret
 /bin/
 /dist/
 *.test

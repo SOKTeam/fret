@@ -1,15 +1,17 @@
 # syntax=docker/dockerfile:1
 
 # ---- Interface ----
-FROM node:24-alpine AS web
+# The interface and the compilation run on the build platform (fast), Go cross-compiles for the target.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
+RUN corepack enable
+COPY web/package.json web/pnpm-lock.yaml web/.npmrc ./
+RUN pnpm install --frozen-lockfile
 COPY web/ ./
-RUN npm run build
+RUN pnpm run build
 
-# ---- Binaire ----
-FROM golang:1.27-alpine AS bin
+# ---- Binary ----
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS bin
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -21,10 +23,10 @@ ARG VERSION=dev
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/fret ./cmd/fret
-# Dossiers des volumes, créés ici car l'image finale n'a pas de shell.
+# Volume folders, created here because the final image has no shell.
 RUN mkdir -p /out/data /out/downloads
 
-# ---- Image finale : binaire seul, utilisateur non root (uid 65532) ----
+# ---- Final image: binary only, non-root user (uid 65532) ----
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=bin /out/fret /fret
 COPY --from=bin --chown=65532:65532 /out/data /data
