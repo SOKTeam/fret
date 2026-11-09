@@ -75,6 +75,14 @@ plugins. Fret keeps what matters for a home server and does it carefully:
 - **Dock hours**: weekly windows to close the dock, reduce the speed or open a night slot.
 - Pause, resume, reorder, retry, per parcel or per shipment.
 
+### The warehouse
+
+- Delivered shipments leave the dock for the **warehouse**, 24 hours after their last parcel (adjustable,
+  or never) or at once with **Store**: the dock only shows what is moving.
+- A **register** to search by name, link or parcel number, filter by carrier and period, see each
+  shipment's folder tree, unpack again, remove an entry or delete its files (unpacked content included).
+- **Stock** at a glance: free disk space, what is stored, what arrived this week, the heaviest folders.
+
 ### Carriers and forwarders
 
 - **AllDebrid** and **Real-Debrid** forwarders.

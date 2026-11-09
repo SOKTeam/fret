@@ -90,6 +90,8 @@ Other terms: **Approved** / *Agréé* (valid forwarder), **Closed** / *Fermé* (
 - **The dock**: dock doors (slots) + columns At the dock / In transit / Delivered / Unpacked / Returns.
 - **New shipment**: waybill (pasted links → detected parcels, carrier, weight, availability), shipping options, label preview.
 - **Parcel detail**: label, segments, timestamped tracking history.
+- **Warehouse**: stock (disk, in stock, this week, heaviest folders) then the register of stored
+  shipments, on label paper, with search and filters. Built in the app; not drawn in `identity.html` yet.
 - **Carriers**: forwarders (debrid) then carriers (hosters) with a state stamp.
 - **Settings**: gauge, dock doors, dock hours, warehouse & collection.
 

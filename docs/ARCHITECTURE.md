@@ -67,6 +67,7 @@ internal/
   accounts/            encrypted accounts, periodic checks
   clicknload/          collection: Click'n'Load server (:9666)
   unpack/              ZIP / RAR / 7z extraction
+  disk/                free and total space of the warehouse disk (per system)
   api/                 REST + SSE handlers, middlewares, serving the UI
   auth/                password (argon2id), sessions, API tokens
   secret/              local key data/secret.key, AES-256-GCM encryption
@@ -81,7 +82,7 @@ docs/
 Package (shipment)       1 ─── n   File (parcel)         1 ─── n   Segment
   id, name, folder                   id (FR-0042), url,               index, start, end, received
   priority, password                 name, size, carrier,
-  created_at                         status, error, checksum,
+  created_at, stored_at              status, error, checksum,
                                      resolved_url, attempts
                                            │
                                            1 ─── n   Event (tracking): timestamp, status, code, message
@@ -92,6 +93,8 @@ Setting: JSON key/value
 
 - The `FR-0042` number is a displayable sequential identifier; the internal key stays an integer.
 - The tracking history ("Picked up 14:02 → In transit 14:03…") is stored, not rebuilt.
+- `stored_at` is set when the shipment leaves the dock for the warehouse (0 while on the dock);
+  `unpacked_items` records the top-level paths each unpacking placed, for "delete the files".
 - Account credentials are encrypted at rest with a key generated on first start (`data/secret.key`).
 
 ## Lifecycle of a parcel
@@ -229,6 +232,20 @@ turn, its files going inside it. Unpacking looks for archives folder by folder.
   symbolic links ignored, no existing file overwritten ("(2)" suffix).
 - Failure: missing password or volume → the parcel stays "Delivered" with the reason and a form to retry;
   damaged archive → `corrupted`. "Discard the boxes" option after a successful unpacking.
+
+## Warehouse
+
+- A shipment is *storable* when all its parcels are `finished` or `duplicate`. The dock loop stores the
+  storable shipments whose last change is older than `storeAfter` hours (checked every minute; 0 =
+  never); `POST /packages/{id}/store` and `POST /warehouse/store` store at once. A `package.stored` event
+  removes the shipment from the dock in the interface.
+- The dock queries (`/queue`, reordering) only see shipments with `stored_at = 0`; the register
+  (`GET /warehouse`) pages through the stored ones, searched in names and links (`instr`, lower case) or
+  by parcel number.
+- Deleting the files (`DELETE /packages/{id}?files=true`) removes the `finished` parcels and the recorded
+  unpacked items, never a `duplicate` (its path belongs to another shipment), then prunes the folders
+  left empty, up to the warehouse root (excluded).
+- Disk space: `internal/disk` (`statfs` on Linux and macOS, `GetDiskFreeSpaceExW` on Windows).
 
 ## API
 

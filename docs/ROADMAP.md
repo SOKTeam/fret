@@ -102,27 +102,21 @@ archive is delivered then unpacked automatically.
 
 ---
 
-## Next: the Warehouse screen (agreed, to be detailed)
+## Warehouse screen (done)
 
-The identity already has a **Warehouse** tab (`docs/brand/identity.html`) with no screen behind it. Its
-purpose, agreed on 2026-11-09: the dock keeps what moves, the warehouse keeps what has arrived.
+Agreed on 2026-11-09: the dock keeps what moves, the warehouse keeps what has arrived.
 
-- **Delivery register**: a fully delivered (and unpacked) shipment leaves the dock and is *stored* in the
-  warehouse, automatically after a delay or with a "Store" action (choice still open). The dock then
-  only shows active work: at the dock, in transit, returns, held.
-- In the register: search by name, link or parcel number; filters by date, carrier, folder; shipments
-  with their consignment tree; actions: ship again, unpack again, remove from the list, delete the files.
-  It answers "did I already download this?" (duplicates are already detected, but not visible).
-- **Stock status** at the top: free and used disk space of the warehouse, weight per folder, what was
-  delivered this week.
-
-To be decided: storing rule (automatic delay or manual), cleanup of the register (e.g. after 30 days,
-files kept), how a stored shipment comes back to the dock.
-Technical needs: a "stored" state for packages, disk space (a separate implementation on Windows), a
-paginated and searchable list in the API, the screen, and updates to `identity.html` and `DIRECTION.md`.
+- **Storing**: a shipment whose parcels are all delivered (or already in the warehouse) leaves the dock
+  after a delay (24 hours by default, adjustable, or never) or at once with **Store**. A shipment with a
+  return to sender or a damaged parcel stays on the dock.
+- **Register**: search by name, link or parcel number, filters by carrier and period, the consignment
+  tree of each shipment; actions: unpack again, remove from the register, delete the files (unpacked
+  content included, parcels of other shipments left alone).
+- **Stock**: free disk space, stored shipments, deliveries of the week, heaviest folders.
 
 Later on the same screen: **aisles** (named destinations such as Films, Series, ISO, with sorting rules
-by extension, carrier or name pattern, chosen in New shipment) and delivery statistics.
+by extension, carrier or name pattern, chosen in New shipment), automatic cleanup of old register
+entries, and delivery statistics.
 
 ## After 1.0 (not planned)
 

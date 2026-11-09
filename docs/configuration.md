@@ -29,6 +29,13 @@ An option passed to `fret serve` wins over the environment variable.
 - **Dock open / closed**: when closed, nothing leaves and running transfers go back to the dock with
   their progress.
 
+### Settings › Warehouse
+
+- **Store delivered shipments**: after this delay since its last parcel (1 hour to 7 days, 24 hours by
+  default), a shipment whose parcels are all delivered leaves the dock for the warehouse. **Never** keeps
+  it on the dock until **Store** is used (on the dock or the parcel page). A shipment with a return to
+  sender or a damaged parcel stays on the dock.
+
 ### Dock hours
 
 Windows repeated every week, in server time (`TZ`). A window ending before its start runs past midnight

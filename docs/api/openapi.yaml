@@ -23,6 +23,7 @@ tags:
   - name: dock
   - name: shipments
   - name: parcels
+  - name: warehouse
   - name: carriers
   - name: settings
 
@@ -256,9 +257,78 @@ paths:
     delete:
       operationId: deletePackagesById
       tags: [shipments]
-      summary: Deletes a shipment (delivered files stay in the warehouse)
+      summary: Deletes a shipment (delivered files stay in the warehouse unless files=true)
+      parameters:
+        - name: files
+          in: query
+          description: >-
+            true also deletes what the shipment put in the warehouse: its delivered parcels and what
+            their unpacking placed (parcels "already in the warehouse" belong to another shipment and are
+            kept); folders left empty are removed. Refused (409) while a parcel is moving.
+          schema: { type: boolean }
       responses:
         "204": { description: "Deleted" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /packages/{id}/store:
+    post:
+      operationId: postPackagesStore
+      tags: [warehouse]
+      summary: Stores a delivered shipment in the warehouse now
+      description: Every parcel must be delivered or already in the warehouse; otherwise 409 not_storable.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: "Stored (or already stored)" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /warehouse:
+    get:
+      operationId: getWarehouse
+      tags: [warehouse]
+      summary: Register of the stored shipments, most recent first
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: "Searched in shipment names, parcel names and links; a parcel number (FR-0042) also matches" }
+        - { name: carrier, in: query, schema: { type: string }, description: "Carrier name (plugin), e.g. mega" }
+        - { name: period, in: query, schema: { type: string, enum: [7d, 30d, all] }, description: "Stored within; all by default" }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer, description: "Matching shipments, all pages" }
+                  packages: { type: array, items: { $ref: "#/components/schemas/Package" } }
+        "400": { $ref: "#/components/responses/Error" }
+  /warehouse/stock:
+    get:
+      operationId: getWarehouseStock
+      tags: [warehouse]
+      summary: State of the warehouse (disk, stock, this week, heaviest folders)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stock" }
+  /warehouse/store:
+    post:
+      operationId: postWarehouseStore
+      tags: [warehouse]
+      summary: Stores every delivered shipment now
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stored: { type: integer, description: "Shipments that left the dock" }
 
   /packages/{id}/pause:
     post:
@@ -632,7 +702,40 @@ components:
         held: { type: boolean, description: "Collected, awaiting confirmation" }
         source: { type: string, examples: ["", collect] }
         createdAt: { type: string, format: date-time }
+        storedAt:
+          type: [string, "null"]
+          format: date-time
+          description: Stored in the warehouse; null while on the dock
         files: { type: array, items: { $ref: "#/components/schemas/File" } }
+
+    Stock:
+      type: object
+      properties:
+        root: { type: string, description: "Warehouse folder (FRET_DOWNLOAD_DIR)" }
+        disk:
+          type: [object, "null"]
+          description: Null when the system cannot tell
+          properties:
+            free: { type: integer, description: "bytes available" }
+            total: { type: integer }
+        stored: { $ref: "#/components/schemas/StockCount" }
+        week: { $ref: "#/components/schemas/StockCount", description: "Delivered over the last 7 days" }
+        dirs:
+          type: array
+          description: Heaviest warehouse folders (8 at most)
+          items:
+            type: object
+            properties:
+              dir: { type: string, description: "\"\" = warehouse root" }
+              shipments: { type: integer }
+              bytes: { type: integer }
+
+    StockCount:
+      type: object
+      properties:
+        shipments: { type: integer }
+        parcels: { type: integer }
+        bytes: { type: integer }
 
     FileDetail:
       type: object
@@ -676,6 +779,11 @@ components:
         speedLimit: { type: integer, description: "bytes/s, 0 = unlimited" }
         segments: { type: integer, minimum: 1, maximum: 16 }
         schedule: { type: array, items: { $ref: "#/components/schemas/ScheduleWindow" } }
+        storeAfter:
+          type: integer
+          minimum: 0
+          maximum: 720
+          description: Hours before a delivered shipment is stored in the warehouse; 0 = never (24 by default)
 
     QueueState:
       type: object

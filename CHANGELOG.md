@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Sem
 ## [1.0.0] - unreleased
 
 ### Added
+- **Warehouse** screen: delivered shipments are stored away from the dock after a delay (24 hours by
+  default, adjustable or never) or with **Store**; a searchable register (name, link, parcel number,
+  carrier, period) with unpack again, remove from the register and delete the files (unpacked content
+  included); stock: disk space, stored shipments, deliveries of the week, heaviest folders.
 - **Dock hours**: weekly windows to close the dock, reduce the gauge or open the night slot for
   "Overnight" shipments; time zone set with `TZ`.
 - **English and French interface** (logistics lexicon in both languages), following the browser
