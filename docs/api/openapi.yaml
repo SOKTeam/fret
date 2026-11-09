@@ -1,0 +1,764 @@
+openapi: 3.1.0
+info:
+  title: Fret API
+  version: 1.0.0
+  description: |
+    REST API of Fret, the self-hosted download manager.
+
+    - Authentication: session cookie (interface) or API token `Authorization: Bearer fret_…`
+      (scripts, CLI). With `FRET_AUTH=none`, no authentication.
+    - Errors: `{"error": {"code": "…", "message": "…"}}`; the code is stable, the message is plain English.
+    - Unsafe requests coming from another site (`Sec-Fetch-Site: cross-site`) are refused.
+    - A parcel (`file`) is identified by its numeric id or by its `FR-0042` number.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: /api/v1
+security:
+  - session: []
+  - token: []
+tags:
+  - name: access
+  - name: dock
+  - name: shipments
+  - name: parcels
+  - name: carriers
+  - name: settings
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [access]
+      summary: Server health
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+                  version: { type: string }
+
+  /auth/state:
+    get:
+      operationId: getAuthState
+      tags: [access]
+      summary: Authentication state
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthState" }
+
+  /auth/setup:
+    post:
+      operationId: postAuthSetup
+      tags: [access]
+      summary: "First run: sets the password and opens a session"
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/Password" }
+      responses:
+        "201": { $ref: "#/components/responses/AuthState" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /auth/login:
+    post:
+      operationId: postAuthLogin
+      tags: [access]
+      summary: Sign in (5 attempts, then 1 per minute and per IP address)
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/Password" }
+      responses:
+        "200": { $ref: "#/components/responses/AuthState" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/logout:
+    post:
+      operationId: postAuthLogout
+      tags: [access]
+      summary: Sign out
+      security: []
+      responses:
+        "204": { description: "Session closed" }
+
+  /auth/password:
+    post:
+      operationId: postAuthPassword
+      tags: [access]
+      summary: Changes the password and closes every session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current, next]
+              properties:
+                current: { type: string }
+                next: { type: string, minLength: 8 }
+      responses:
+        "204": { description: "Password changed" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /tokens:
+    get:
+      operationId: getTokens
+      tags: [access]
+      summary: API tokens
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens: { type: array, items: { $ref: "#/components/schemas/ApiToken" } }
+    post:
+      operationId: postTokens
+      tags: [access]
+      summary: Creates a token (its value is only returned here)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 60 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { $ref: "#/components/schemas/ApiToken" }
+                  secret: { type: string, example: fret_q_lsMtbKa-… }
+
+  /tokens/{id}:
+    delete:
+      operationId: deleteTokensById
+      tags: [access]
+      summary: Revokes a token
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: "Revoked" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /events:
+    get:
+      operationId: getEvents
+      tags: [dock]
+      summary: Event stream (Server-Sent Events)
+      description: |
+        First event `hello` ({version}), then each event under its type, with as data
+        `{id, type, at, data}`:
+
+        | Type | data |
+        | --- | --- |
+        | `queue.state` | QueueState |
+        | `queue.reordered` | {} (reload the dock) |
+        | `package.updated` | Package |
+        | `package.removed` | {id} |
+        | `file.updated` | File |
+        | `file.removed` | {id, packageId} |
+        | `progress` | Progress (4 times per second during transfers) |
+
+        A `: ping` comment every 25 s keeps the connection open.
+      responses:
+        "200":
+          description: Flux
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+  /queue:
+    get:
+      operationId: getQueue
+      tags: [dock]
+      summary: Full state of the dock
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { $ref: "#/components/schemas/QueueState" }
+                  packages: { type: array, items: { $ref: "#/components/schemas/Package" } }
+
+  /packages:
+    post:
+      operationId: postPackages
+      tags: [shipments]
+      summary: New shipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [links]
+              properties:
+                links:
+                  type: array
+                  description: http(s) links; an entry may hold several, separated by whitespace.
+                  items: { type: string }
+                name: { type: string, maxLength: 120 }
+                dir: { type: string, description: "Warehouse subfolder (without \"..\")" }
+                priority: { $ref: "#/components/schemas/Priority" }
+                password: { type: string, description: "Protected links and archives" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Package" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /packages/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      operationId: patchPackagesById
+      tags: [shipments]
+      summary: Renames, changes the priority of or moves a shipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                priority: { $ref: "#/components/schemas/Priority" }
+                position: { type: integer, minimum: 0, description: "New place at the dock" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Package" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deletePackagesById
+      tags: [shipments]
+      summary: Deletes a shipment (delivered files stay in the warehouse)
+      responses:
+        "204": { description: "Deleted" }
+
+  /packages/{id}/pause:
+    post:
+      operationId: postPackagesPause
+      tags: [shipments]
+      summary: Holds every parcel of the shipment
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: "OK" } }
+  /packages/{id}/resume:
+    post:
+      operationId: postPackagesResume
+      tags: [shipments]
+      summary: Releases the held parcels of the shipment
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: "OK" } }
+  /packages/{id}/confirm:
+    post:
+      operationId: postPackagesConfirm
+      tags: [shipments]
+      summary: Ships a collected shipment awaiting confirmation
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: "OK" } }
+  /packages/{id}/unpack:
+    post:
+      operationId: postPackagesUnpack
+      tags: [shipments]
+      summary: Unpacks again, with an optional new password
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string }
+      responses:
+        "202": { description: "Unpacking restarted" }
+
+  /files/{id}:
+    parameters: [{ $ref: "#/components/parameters/FileId" }]
+    get:
+      operationId: getFilesById
+      tags: [parcels]
+      summary: Parcel detail (shipment, segments, history)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileDetail" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteFilesById
+      tags: [parcels]
+      summary: Removes a parcel (deletes the partial file; a delivered parcel stays in the warehouse)
+      responses:
+        "204": { description: "Deleted" }
+
+  /files/{id}/pause:
+    post:
+      operationId: postFilesPause
+      tags: [parcels]
+      summary: Holds a parcel (a running transfer keeps its progress)
+      parameters: [{ $ref: "#/components/parameters/FileId" }]
+      responses:
+        "200": { $ref: "#/components/responses/File" }
+        "409": { $ref: "#/components/responses/Error" }
+  /files/{id}/resume:
+    post:
+      operationId: postFilesResume
+      tags: [parcels]
+      summary: Releases a parcel or sends it back to the dock
+      parameters: [{ $ref: "#/components/parameters/FileId" }]
+      responses:
+        "200": { $ref: "#/components/responses/File" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /links/check:
+    post:
+      operationId: postLinksCheck
+      tags: [carriers]
+      summary: Checks the availability of links (100 at most)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                links: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results: { type: array, items: { $ref: "#/components/schemas/CheckResult" } }
+
+  /carriers:
+    get:
+      operationId: getCarriers
+      tags: [carriers]
+      summary: Carriers and forwarders, with their accounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  debrids: { type: array, items: { $ref: "#/components/schemas/Carrier" } }
+                  hosters: { type: array, items: { $ref: "#/components/schemas/Carrier" } }
+
+  /accounts:
+    post:
+      operationId: postAccounts
+      tags: [carriers]
+      summary: Adds an account (checked right away)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plugin, apiKey]
+              properties:
+                plugin: { type: string, examples: [alldebrid, realdebrid, 1fichier, rapidgator] }
+                label: { type: string }
+                login:
+                  type: string
+                  description: "User name, for services whose credentials are login_password or login_key"
+                apiKey: { type: string, writeOnly: true, description: "API key, token, premium key or password" }
+      responses:
+        "201": { $ref: "#/components/responses/Account" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /accounts/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      operationId: patchAccountsById
+      tags: [carriers]
+      summary: Edits an account (a new key is checked)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: { type: string }
+                enabled: { type: boolean }
+                login: { type: string, description: "New user name (sent with apiKey)" }
+                apiKey: { type: string, writeOnly: true }
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+    delete:
+      operationId: deleteAccountsById
+      tags: [carriers]
+      summary: Deletes an account
+      responses:
+        "204": { description: "Deleted" }
+
+  /accounts/{id}/check:
+    post:
+      operationId: postAccountsCheck
+      tags: [carriers]
+      summary: Checks an account with the service
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Account" }
+
+  /settings/queue:
+    get:
+      operationId: getSettingsQueue
+      tags: [settings]
+      summary: Dock settings
+      responses:
+        "200": { $ref: "#/components/responses/QueueSettings" }
+    put:
+      operationId: putSettingsQueue
+      tags: [settings]
+      summary: Edits the dock settings (missing fields unchanged)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QueueSettings" }
+      responses:
+        "200": { $ref: "#/components/responses/QueueSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /settings/unpack:
+    get:
+      operationId: getSettingsUnpack
+      tags: [settings]
+      summary: Unpacking settings
+      responses:
+        "200": { $ref: "#/components/responses/UnpackSettings" }
+    put:
+      operationId: putSettingsUnpack
+      tags: [settings]
+      summary: Edits the unpacking settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnpackSettings" }
+      responses:
+        "200": { $ref: "#/components/responses/UnpackSettings" }
+
+  /settings/collect:
+    get:
+      operationId: getSettingsCollect
+      tags: [settings]
+      summary: Click'n'Load collection settings
+      responses:
+        "200": { $ref: "#/components/responses/CollectSettings" }
+    put:
+      operationId: putSettingsCollect
+      tags: [settings]
+      summary: Edits the collection settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectSettings" }
+      responses:
+        "200": { $ref: "#/components/responses/CollectSettings" }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: fret_session
+    token:
+      type: http
+      scheme: bearer
+      description: Token created in Settings › API tokens
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    FileId:
+      name: id
+      in: path
+      required: true
+      description: Numeric id or parcel number (FR-0042)
+      schema: { type: string, examples: ["42", FR-0042] }
+
+  requestBodies:
+    Password:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [password]
+            properties:
+              password: { type: string }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string, examples: [not_found, invalid_state, bad_credentials] }
+                  message: { type: string }
+    AuthState:
+      description: OK
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AuthState" }
+    File:
+      description: Parcel
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/File" }
+    Account:
+      description: Account
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Account" }
+    QueueSettings:
+      description: Dock settings
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/QueueSettings" }
+    UnpackSettings:
+      description: Unpacking settings
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/UnpackSettings" }
+    CollectSettings:
+      description: Collection settings
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/CollectSettings" }
+
+  schemas:
+    AuthState:
+      type: object
+      properties:
+        mode: { type: string, enum: [password, none] }
+        setupRequired: { type: boolean }
+        authenticated: { type: boolean }
+
+    ApiToken:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        prefix: { type: string, description: "Start of the token, to recognise it" }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: [string, "null"], format: date-time }
+
+    Status:
+      type: string
+      description: "Parcel status (lexicon: docs/brand/DIRECTION.md)"
+      enum: [queued, resolving, waiting, downloading, retrying, paused, verifying, extracting, finished, offline, corrupted, duplicate]
+
+    Priority:
+      type: string
+      enum: [express, standard, night]
+
+    File:
+      type: object
+      properties:
+        id: { type: integer }
+        number: { type: string, examples: [FR-0042] }
+        packageId: { type: integer }
+        url: { type: string }
+        name: { type: string }
+        subdir:
+          type: string
+          description: "Place in a consignment's folder tree, inside the shipment's warehouse folder; empty at its root"
+        size: { type: integer, description: "-1 when unknown" }
+        received: { type: integer }
+        speed: { type: integer, description: "bytes/s" }
+        hoster: { type: string }
+        debrid: { type: string }
+        status: { $ref: "#/components/schemas/Status" }
+        error: { type: string }
+        attempts: { type: integer }
+        waitUntil: { type: [string, "null"], format: date-time }
+        unpacked: { type: boolean }
+        unpackError: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Package:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        dir: { type: string }
+        priority: { $ref: "#/components/schemas/Priority" }
+        position: { type: integer }
+        held: { type: boolean, description: "Collected, awaiting confirmation" }
+        source: { type: string, examples: ["", collect] }
+        createdAt: { type: string, format: date-time }
+        files: { type: array, items: { $ref: "#/components/schemas/File" } }
+
+    FileDetail:
+      type: object
+      properties:
+        file: { $ref: "#/components/schemas/File" }
+        package: { $ref: "#/components/schemas/Package" }
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              start: { type: integer }
+              end: { type: integer }
+              received: { type: integer }
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              status: { $ref: "#/components/schemas/Status" }
+              code: { type: string, description: "Translation key (history.<code>)" }
+              args: { type: object, additionalProperties: { type: string } }
+              message: { type: string, description: "English fallback text" }
+              at: { type: string, format: date-time }
+
+    ScheduleWindow:
+      type: object
+      properties:
+        days: { type: array, items: { type: integer, minimum: 1, maximum: 7 }, description: "ISO weekdays: 1 = Monday … 7 = Sunday" }
+        start: { type: string, examples: ["01:00"] }
+        end: { type: string, examples: ["07:00"] }
+        action: { type: string, enum: [close, limit, night] }
+        speedLimit: { type: integer, description: "bytes/s (limit action)" }
+
+    QueueSettings:
+      type: object
+      properties:
+        open: { type: boolean }
+        slots: { type: integer, minimum: 1, maximum: 20 }
+        speedLimit: { type: integer, description: "bytes/s, 0 = unlimited" }
+        segments: { type: integer, minimum: 1, maximum: 16 }
+        schedule: { type: array, items: { $ref: "#/components/schemas/ScheduleWindow" } }
+
+    QueueState:
+      type: object
+      properties:
+        settings: { $ref: "#/components/schemas/QueueSettings" }
+        effective:
+          type: object
+          description: Settings in force, dock hours included
+          properties:
+            open: { type: boolean }
+            speedLimit: { type: integer }
+            night: { type: boolean }
+            scheduled: { type: boolean }
+        active: { type: integer, description: "Busy doors" }
+        speed: { type: integer, description: "Total speed, bytes/s" }
+
+    Progress:
+      type: object
+      properties:
+        speed: { type: integer }
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              received: { type: integer }
+              size: { type: integer }
+              speed: { type: integer }
+
+    CheckResult:
+      type: object
+      properties:
+        url: { type: string }
+        hoster: { type: string }
+        name: { type: string }
+        size: { type: integer }
+        online: { type: string, enum: [online, offline, unknown] }
+        note: { type: string }
+
+    Account:
+      type: object
+      properties:
+        id: { type: integer }
+        kind: { type: string, enum: [hoster, debrid] }
+        plugin: { type: string }
+        label: { type: string }
+        enabled: { type: boolean }
+        status: { type: string, enum: [unknown, ok, free, expired, invalid, error] }
+        premium: { type: boolean }
+        username: { type: string }
+        detail: { type: string }
+        error: { type: string }
+        expiresAt: { type: [string, "null"], format: date-time }
+        checkedAt: { type: [string, "null"], format: date-time }
+        keyHint: { type: string, description: "Last 4 characters of the key (not for passwords)" }
+        login: { type: string, description: "User name, for services that take one" }
+
+    Carrier:
+      type: object
+      properties:
+        name: { type: string }
+        title: { type: string }
+        domains: { type: array, items: { type: string } }
+        freeSlots: { type: integer }
+        hosts: { type: integer, description: "Supported domains (forwarder)" }
+        credentials:
+          type: string
+          enum: [key, login_password, login_key, none]
+          description: "What an account is made of; none = public links only"
+        folders: { type: boolean, description: "Carrier: also opens folder links (consignments)" }
+        accounts: { type: array, items: { $ref: "#/components/schemas/Account" } }
+
+    UnpackSettings:
+      type: object
+      properties:
+        auto: { type: boolean }
+        deleteArchives: { type: boolean }
+        passwords: { type: array, items: { type: string } }
+
+    CollectSettings:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        confirm: { type: boolean }
+        addr: { type: string, readOnly: true }

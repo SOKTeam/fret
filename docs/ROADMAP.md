@@ -1,104 +1,130 @@
-# Roadmap - Fret
+# Fret roadmap
 
-> v1 du 2026-11-07. Référence technique : [`ARCHITECTURE.md`](ARCHITECTURE.md).
+> v1 of 2026-11-07. Details of what shipped: [`CHANGELOG.md`](../CHANGELOG.md). Technical reference: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Chaque jalon produit une version **utilisable** et se termine par une démo concrète.
-Les jalons sont faits dans l'ordre ; à l'intérieur d'un jalon, l'ordre des tâches est indicatif.
+Each milestone produces a **usable** version and ends with a concrete demo.
+Milestones are done in order; within a milestone, the order of tasks is indicative.
 
-| Jalon | Version | En une phrase |
-| --- | --- | --- |
-| 1. Socle | 0.1 | Le binaire démarre, sert une interface vide et une API, en local et en Docker |
-| 2. Le quai | 0.2 | On colle des liens directs, ils se téléchargent avec reprise et suivi en direct |
-| 3. Transporteurs | 0.3 | 1fichier, AllDebrid et Real-Debrid fonctionnent |
-| 4. Collecte et déballage | 0.4 | Click'n'Load, contrôle à réception et extraction d'archives |
-| 5. Finition | 1.0 | Écrans complets, FR/EN, documentation, première version publique |
+| Milestone | Version | In one sentence | State |
+| --- | --- | --- | --- |
+| 1. Foundation | 0.1 | The binary starts, serves an empty interface and an API, locally and in Docker | done |
+| 2. The dock | 0.2 | Paste direct links, they download with resume and live tracking | done |
+| 3. Carriers | 0.3 | 1fichier, AllDebrid and Real-Debrid work | done |
+| 4. Collection and unpacking | 0.4 | Click'n'Load, inspection on arrival and archive extraction | done |
+| 5. Finishing | 1.0 | Complete screens, EN/FR, documentation, first public version | ready, release awaiting approval |
 
 ---
 
-## 1. Socle - 0.1
+## 1. Foundation (0.1)
 
-**Objectif** : poser toute la tuyauterie une fois pour toutes, sans encore télécharger.
+**Goal**: lay all the plumbing once and for all, without downloading yet.
 
-- Dépôt : module Go `github.com/laidwin/fret`, arborescence de `ARCHITECTURE.md`, `Makefile`
-  (`dev`, `build`, `test`, `lint`), golangci-lint, Prettier/ESLint côté web.
-- `cmd/fret` : commandes `serve` et `version` ; configuration par flags et variables `FRET_*`.
-- `store` : SQLite (mode WAL), migrations embarquées, sqlc ; tables envois, colis, segments, suivi,
-  comptes, réglages.
-- `core` : types de domaine, statuts, machine à états (testée).
-- `events` : bus interne ; `api` : routeur, `/api/v1/health`, flux SSE, gestion d'erreurs JSON.
-- Authentification : assistant de premier lancement (mot de passe), session par cookie, jetons d'API,
-  `FRET_AUTH=none`.
-- `web` : SvelteKit statique embarqué, tokens de `docs/brand/tokens.css` dans `app.css`, polices,
-  coque de l'appli (navigation, thèmes Quai de nuit / Quai de jour), écran « Quai vide ».
-- Docker : Dockerfile multi-étapes, image `distroless`, `compose.yaml` d'exemple.
-- CI GitHub Actions : tests Go, lint, build web, build de l'image.
+- Repository: Go module `github.com/laidwin/fret`, layout from `ARCHITECTURE.md`, `Makefile`
+  (`dev`, `build`, `test`, `lint`), golangci-lint, Prettier/ESLint on the web side.
+- `cmd/fret`: `serve` and `version` commands; configuration through flags and `FRET_*` variables.
+- `store`: SQLite (WAL mode), embedded migrations, sqlc; tables for packages, files, segments, tracking,
+  accounts, settings.
+- `core`: domain types, statuses, state machine (tested).
+- `events`: internal bus; `api`: router, `/api/v1/health`, SSE stream, JSON error handling.
+- Authentication: first-run wizard (password), cookie session, API tokens, `FRET_AUTH=none`.
+- `web`: static SvelteKit embedded, tokens from `docs/brand/tokens.css` in `app.css`, fonts, app shell
+  (navigation, Night dock / Day dock themes), "Empty dock" screen.
+- Docker: multi-stage Dockerfile, `distroless` image, example `compose.yaml`.
+- GitHub Actions CI: Go tests, lint, web build, image build.
 
-**Démo** : `docker compose up` → page de connexion → premier mot de passe → quai vide aux couleurs de Fret.
+**Demo**: `docker compose up` → sign-in page → first password → empty dock in Fret's colours.
 
-## 2. Le quai - 0.2
+## 2. The dock (0.2)
 
-**Objectif** : le cœur du produit, avec des liens HTTP directs.
+**Goal**: the heart of the product, with direct HTTP links.
 
-- `transfer` : sonde de taille et de support des plages, téléchargement segmenté, fichier `.fret` préalloué,
-  sauvegarde de progression, reprise après arrêt ou crash, renommage atomique.
-- Nouvelles tentatives (Avis de passage) avec backoff ; détection de lien mort (Retour expéditeur).
-- `quai` : ordonnanceur, priorités Express / Standard / De nuit, portes de quai (globales),
-  pause/reprise globale et par colis, gabarit (limite de débit), reprise au redémarrage.
-- Détection des doublons (Déjà en entrepôt), nom de fichier sûr, choix de l'entrepôt par envoi.
-- API : créer un envoi depuis une liste de liens, lister, réordonner, mettre en pause, supprimer.
-- Interface : écran **Nouvel envoi** (bordereau simple), écran **Le quai** (portes + colonnes), progression
-  en direct par SSE, écran **Détail du colis** (segments, historique de suivi).
-- CLI : `fret add <url>…`, `fret status`.
+- `transfer`: size and range-support probe, segmented download, preallocated `.fret` file, progress
+  saving, resume after a stop or crash, atomic rename.
+- Retries (Missed delivery) with backoff; dead link detection (Return to sender).
+- `queue`: scheduler, Express / Standard / Overnight priorities, dock doors (global), global and
+  per-parcel pause/resume, gauge (speed limit), resume on restart.
+- Duplicate detection (Already in the warehouse), safe file names, warehouse folder per shipment.
+- API: create a shipment from a list of links, list, reorder, pause, delete.
+- Interface: **New shipment** screen (simple waybill), **The dock** screen (doors + columns), live
+  progress over SSE, **Parcel detail** screen (segments, tracking history).
+- CLI: `fret add <url>…`, `fret status`.
 
-**Démo** : coller 5 liens directs, couper le conteneur en plein transfert, relancer → tout reprend et finit **Livré**.
+**Demo**: paste 5 direct links, stop the container mid-transfer, start it again → everything resumes and
+ends **Delivered**.
 
-## 3. Transporteurs et transitaires - 0.3
+## 3. Carriers and forwarders (0.3)
 
-**Objectif** : les vrais usages, au-delà des liens directs.
+**Goal**: real-world use, beyond direct links.
 
-- `plugin` : interfaces Hoster / Debrid / Crawler, registre, chaîne de résolution
-  (crawler → transitaire → transporteur → HTTP direct).
-- Comptes : stockage chiffré, vérification (Agréé, quota, expiration), écran **Transporteurs**.
-- Transitaires : **AllDebrid**, **Real-Debrid**.
-- Transporteur : **1fichier** (gratuit avec attente imposée = Retenu en douane, et premium).
-- Portes de quai par transporteur ; vérification de disponibilité dans le bordereau
-  (nom, poids, en ligne / hors ligne avant le départ).
-- Tests des plugins sur des réponses HTTP enregistrées, sans dépendre des services réels en CI.
+- `plugin`: Hoster / Debrid / Crawler interfaces, registry, resolution chain
+  (crawler → forwarder → carrier → direct HTTP).
+- Accounts: encrypted storage, verification (Approved, quota, expiry), **Carriers** screen.
+- Forwarders: **AllDebrid**, **Real-Debrid**.
+- Carrier: **1fichier** (free with an imposed wait = Held at customs, and premium).
+- Dock doors per carrier; availability check in the waybill (name, weight, online / offline before
+  departure).
+- Plugin tests on recorded HTTP responses, without depending on the real services in CI.
 
-**Démo** : un lien 1fichier passe par AllDebrid, part en transit et arrive Livré ; un lien mort finit en Retours.
+**Demo**: a 1fichier link goes through AllDebrid, travels in transit and arrives Delivered; a dead link
+ends in Returns.
 
-## 4. Collecte et déballage - 0.4
+## 4. Collection and unpacking (0.4)
 
-**Objectif** : l'intégration au navigateur et le traitement des fichiers reçus.
+**Goal**: browser integration and processing of received files.
 
-- `collecte` : serveur `:9666`, `/jdcheck.js`, `/flash/add`, `/flash/addcrypted2` ; les envois collectés
-  attendent confirmation (ou partent directement selon le réglage).
-- Contrôle à réception : taille, hash quand le transporteur le fournit, statut Colis endommagé.
-- `postprocess` : déballage ZIP / RAR (RAR5, multi-volumes) / 7z, déclenché quand tous les volumes
-  sont livrés, mots de passe (de l'envoi puis liste enregistrée), option « Jeter les cartons ».
-- Interface : étapes **Déballé** et colonne correspondante, réglages de collecte et de déballage.
+- `clicknload`: `:9666` server, `/jdcheck.js`, `/flash/add`, `/flash/addcrypted2`; collected shipments
+  wait for confirmation (or leave directly depending on the setting).
+- Inspection on arrival: size, hash when the carrier provides it, Damaged parcel status.
+- `unpack`: ZIP / RAR (RAR5, multi-volume) / 7z unpacking, triggered when every volume is delivered,
+  passwords (the shipment's, then the saved list), "Discard the boxes" option.
+- Interface: **Unpacked** step and matching column, collection and unpacking settings.
 
-**Démo** : un clic sur un bouton Click'n'Load d'un site → l'envoi apparaît au quai → archives en 3 volumes
-livrées puis déballées automatiquement.
+**Demo**: a click on a website's Click'n'Load button → the shipment appears at the dock → a 3-volume
+archive is delivered then unpacked automatically.
 
-## 5. Finition - 1.0
+## 5. Finishing (1.0)
 
-**Objectif** : une version qu'on peut proposer à d'autres.
+**Goal**: a version that can be offered to others.
 
-- Écran **Réglages** complet, dont **Horaires du quai** (plages et gabarit par plage, départs De nuit).
-- Interface fidèle à `docs/brand/identite.html` : étiquettes avec code-barres, tampons, états vides,
-  responsive mobile, accessibilité (contraste, clavier).
-- i18n FR / EN avec le lexique transposé en anglais.
-- Documentation : README, installation (Docker, binaire), configuration, écrire un plugin, `openapi.yaml`.
-- Projet open source : licence, CONTRIBUTING, modèles d'issues, CHANGELOG.
-- Publication : releases GoReleaser (binaires Linux/macOS/Windows, amd64/arm64), image multi-arch
+- Complete **Settings** screen, including **Dock hours** (windows and gauge per window, Overnight
+  departures).
+- Interface faithful to `docs/brand/identity.html`: labels with barcodes, stamps, empty states, mobile
+  responsive, accessibility (contrast, keyboard).
+- EN / FR i18n with the logistics lexicon in both languages.
+- More carriers: Rapidgator (premium account), MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain,
+  WeTransfer; folder links split into parcels (consignments).
+- Documentation: README, installation (Docker, binary), configuration, writing a plugin, `openapi.yaml`.
+- Open source project: license, CONTRIBUTING, issue templates, CHANGELOG.
+- Release: GoReleaser releases (Linux/macOS/Windows binaries, amd64/arm64), multi-arch image
   `ghcr.io/laidwin/fret`.
 
-**Démo** : quelqu'un d'autre installe Fret depuis le README seul et télécharge son premier envoi.
+**Demo**: someone else installs Fret from the README alone and downloads their first shipment.
 
 ---
 
-## Après la 1.0 (non planifié)
+## Next: the Warehouse screen (agreed, to be detailed)
 
-Autres transporteurs et transitaires, notifications (ntfy, webhooks), import depuis pyLoad,
-multi-utilisateurs, captchas, torrent.
+The identity already has a **Warehouse** tab (`docs/brand/identity.html`) with no screen behind it. Its
+purpose, agreed on 2026-11-09: the dock keeps what moves, the warehouse keeps what has arrived.
+
+- **Delivery register**: a fully delivered (and unpacked) shipment leaves the dock and is *stored* in the
+  warehouse, automatically after a delay or with a "Store" action (choice still open). The dock then
+  only shows active work: at the dock, in transit, returns, held.
+- In the register: search by name, link or parcel number; filters by date, carrier, folder; shipments
+  with their consignment tree; actions: ship again, unpack again, remove from the list, delete the files.
+  It answers "did I already download this?" (duplicates are already detected, but not visible).
+- **Stock status** at the top: free and used disk space of the warehouse, weight per folder, what was
+  delivered this week.
+
+To be decided: storing rule (automatic delay or manual), cleanup of the register (e.g. after 30 days,
+files kept), how a stored shipment comes back to the dock.
+Technical needs: a "stored" state for packages, disk space (a separate implementation on Windows), a
+paginated and searchable list in the API, the screen, and updates to `identity.html` and `DIRECTION.md`.
+
+Later on the same screen: **aisles** (named destinations such as Films, Series, ISO, with sorting rules
+by extension, carrier or name pattern, chosen in New shipment) and delivery statistics.
+
+## After 1.0 (not planned)
+
+More carriers and forwarders, notifications (ntfy, webhooks), import from pyLoad, multiple users,
+captchas, torrent.
