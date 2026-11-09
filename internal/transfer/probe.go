@@ -39,6 +39,11 @@ func (c *Client) Probe(ctx context.Context, rawURL string, header http.Header) (
 	}
 	defer drainClose(resp)
 
+	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+		// The first byte does not exist: the file is empty (Google Drive answers so). It is then
+		// fetched as a single stream, which an empty file completes at once.
+		return Info{URL: resp.Request.URL.String(), Size: 0}, nil
+	}
 	if err := statusError(resp); err != nil {
 		return Info{}, err
 	}

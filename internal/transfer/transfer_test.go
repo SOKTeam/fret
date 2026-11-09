@@ -375,3 +375,25 @@ func TestDownloadDecryptsSegmentsWithHeaders(t *testing.T) {
 		t.Errorf("%d requests sent without the expected cookie", refused.Load())
 	}
 }
+
+// An empty file answers 416 to "bytes=0-0" (Google Drive, http.ServeContent): it is a valid,
+// empty file, not a refused range.
+func TestProbeAndDownloadEmptyFile(t *testing.T) {
+	srv := rangeServer(t, nil, nil)
+	c := NewClient("")
+	info, err := c.Probe(context.Background(), srv.URL, nil)
+	if err != nil {
+		t.Fatalf("probe of an empty file: %v", err)
+	}
+	if info.Size != 0 {
+		t.Fatalf("size = %d, want 0", info.Size)
+	}
+	path := filepath.Join(t.TempDir(), "empty.fret")
+	job := &Job{URL: srv.URL, Path: path, Size: 0, Segments: Plan(0, info.AcceptRanges, 4, 1)}
+	if err := c.Download(context.Background(), job); err != nil {
+		t.Fatal(err)
+	}
+	if b := readFile(t, path); len(b) != 0 {
+		t.Fatalf("%d bytes written, want 0", len(b))
+	}
+}
