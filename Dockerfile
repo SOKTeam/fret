@@ -31,7 +31,7 @@ COPY --from=bin --chown=65532:65532 /out/data /data
 COPY --from=bin --chown=65532:65532 /out/downloads /downloads
 
 ENV FRET_ADDR=:8080 \
-    FRET_COLLECTE_ADDR=:9666 \
+    FRET_COLLECT_ADDR=:9666 \
     FRET_DATA_DIR=/data \
     FRET_DOWNLOAD_DIR=/downloads
 

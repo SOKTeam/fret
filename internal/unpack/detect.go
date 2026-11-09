@@ -1,5 +1,5 @@
-// Package unpack déballe les archives livrées : ZIP, RAR (dont RAR5 et multi-volumes) et 7z
-// (dont volumes .001), en bibliothèques Go pures.
+// Package unpack unpacks delivered archives: ZIP, RAR (including RAR5 and multi-volume) and 7z
+// (including .001 volumes), with pure Go libraries.
 package unpack
 
 import (
@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Kind est le format d'une archive.
+// Kind is an archive format.
 type Kind string
 
 const (
@@ -18,12 +18,12 @@ const (
 	Kind7z  Kind = "7z"
 )
 
-// Set est une archive, éventuellement découpée en volumes.
+// Set is an archive, possibly split into volumes.
 type Set struct {
 	Kind    Kind
-	Name    string   // nom commun, pour l'affichage (« film » pour film.part1.rar…)
-	First   string   // premier volume, celui qu'on ouvre
-	Volumes []string // tous les volumes, dans l'ordre
+	Name    string   // common name, for display ("film" for film.part1.rar…)
+	First   string   // first volume, the one to open
+	Volumes []string // every volume, in order
 }
 
 var (
@@ -39,7 +39,7 @@ type vol struct {
 	n    int
 }
 
-// Detect regroupe des noms de fichiers en archives. Les fichiers qui ne sont pas des archives sont ignorés.
+// Detect groups file names into archives. Files that are not archives are ignored.
 func Detect(names []string) []Set {
 	groups := map[string]*struct {
 		kind Kind
@@ -66,7 +66,7 @@ func Detect(names []string) []Set {
 			n, _ := strconv.Atoi(m[2])
 			add("rar:"+strings.ToLower(m[1]), KindRAR, m[1], f, n)
 		case rarOldRe.MatchString(f):
-			// Ancien nommage : film.rar, film.r00, film.r01…
+			// Old naming: film.rar, film.r00, film.r01…
 			m := rarOldRe.FindStringSubmatch(f)
 			n := 0
 			if m[2] != "" {

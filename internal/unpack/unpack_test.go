@@ -13,9 +13,9 @@ import (
 func TestDetect(t *testing.T) {
 	names := []string{
 		"film.part2.rar", "film.part1.rar", "film.part10.rar",
-		"vieux.rar", "vieux.r00", "vieux.r01",
+		"old.rar", "old.r00", "old.r01",
 		"photos.7z.002", "photos.7z.001",
-		"seul.7z", "docs.zip", "lisezmoi.txt", "video.mkv",
+		"single.7z", "docs.zip", "readme.txt", "video.mkv",
 	}
 	sets := Detect(names)
 	byFirst := map[string]Set{}
@@ -23,23 +23,23 @@ func TestDetect(t *testing.T) {
 		byFirst[s.First] = s
 	}
 	if len(sets) != 5 {
-		t.Fatalf("%d archives détectées : %+v", len(sets), sets)
+		t.Fatalf("%d archives detected: %+v", len(sets), sets)
 	}
 	if s := byFirst["film.part1.rar"]; s.Kind != KindRAR || strings.Join(s.Volumes, ",") != "film.part1.rar,film.part2.rar,film.part10.rar" {
-		t.Errorf("RAR en parties : %+v", s)
+		t.Errorf("RAR in parts: %+v", s)
 	}
-	if s := byFirst["vieux.rar"]; strings.Join(s.Volumes, ",") != "vieux.rar,vieux.r00,vieux.r01" {
-		t.Errorf("RAR ancien nommage : %+v", s)
+	if s := byFirst["old.rar"]; strings.Join(s.Volumes, ",") != "old.rar,old.r00,old.r01" {
+		t.Errorf("RAR old naming: %+v", s)
 	}
 	if s := byFirst["photos.7z.001"]; s.Kind != Kind7z || len(s.Volumes) != 2 || s.Name != "photos" {
-		t.Errorf("7z en volumes : %+v", s)
+		t.Errorf("7z in volumes: %+v", s)
 	}
 	if _, ok := byFirst["docs.zip"]; !ok {
-		t.Error("ZIP non détecté")
+		t.Error("ZIP not detected")
 	}
 }
 
-// fixture copie des archives d'essai dans un dossier temporaire.
+// fixture copies test archives into a temporary directory.
 func fixture(t *testing.T, names ...string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -73,7 +73,7 @@ func TestRARMultiVolume(t *testing.T) {
 		t.Fatal(err)
 	}
 	if res.Files != 1 || res.Bytes != 8895 || last != 8895 {
-		t.Errorf("résultat = %+v, progression %d", res, last)
+		t.Errorf("result = %+v, progress %d", res, last)
 	}
 	assertNoTemp(t, dir)
 }
@@ -82,22 +82,22 @@ func TestRARMissingVolume(t *testing.T) {
 	dir := fixture(t, "test.part01.rar")
 	set := Set{Kind: KindRAR, First: "test.part01.rar", Volumes: []string{"test.part01.rar", "test.part02.rar"}}
 	if _, err := Extract(context.Background(), set, dir, dir, "", nil); !errors.Is(err, ErrMissingVolume) {
-		t.Errorf("volume manquant : %v", err)
+		t.Errorf("missing volume: %v", err)
 	}
-	// Volume 2 absent mais non déclaré : la bibliothèque le réclame en lisant.
+	// Volume 2 missing but not declared: the library asks for it while reading.
 	set.Volumes = set.Volumes[:1]
 	if _, err := Extract(context.Background(), set, dir, dir, "", nil); !errors.Is(err, ErrMissingVolume) {
-		t.Errorf("volume manquant découvert en lecture : %v", err)
+		t.Errorf("missing volume found while reading: %v", err)
 	}
 	assertNoTemp(t, dir)
 }
 
 func Test7zPassword(t *testing.T) {
-	dir := fixture(t, "protege.7z")
-	set := Detect([]string{"protege.7z"})[0]
-	for _, pw := range []string{"", "mauvais"} {
+	dir := fixture(t, "protected.7z")
+	set := Detect([]string{"protected.7z"})[0]
+	for _, pw := range []string{"", "wrong"} {
 		if _, err := Extract(context.Background(), set, dir, dir, pw, nil); !errors.Is(err, ErrPassword) {
-			t.Errorf("mot de passe %q : %v", pw, err)
+			t.Errorf("password %q: %v", pw, err)
 		}
 	}
 	assertNoTemp(t, dir)
@@ -105,14 +105,14 @@ func Test7zPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Files != 2 || read(t, filepath.Join(dir, "dossier", "a.txt")) != "contenu A\n" {
-		t.Errorf("déballage protégé : %+v", res)
+	if res.Files != 2 || read(t, filepath.Join(dir, "folder", "a.txt")) != "content A\n" {
+		t.Errorf("protected unpacking: %+v", res)
 	}
 }
 
 func Test7zVolumesAndNoOverwrite(t *testing.T) {
 	dir := fixture(t, "volumes.7z.001", "volumes.7z.002")
-	if err := os.WriteFile(filepath.Join(dir, "b.txt"), []byte("déjà là"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "b.txt"), []byte("already here"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	set := Detect([]string{"volumes.7z.001", "volumes.7z.002"})[0]
@@ -121,10 +121,10 @@ func Test7zVolumesAndNoOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if res.Files != 2 {
-		t.Errorf("fichiers = %d", res.Files)
+		t.Errorf("files = %d", res.Files)
 	}
-	if read(t, filepath.Join(dir, "b.txt")) != "déjà là" || read(t, filepath.Join(dir, "b (2).txt")) != "contenu B\n" {
-		t.Error("un fichier existant a été écrasé, ou le doublon n'a pas été renommé")
+	if read(t, filepath.Join(dir, "b.txt")) != "already here" || read(t, filepath.Join(dir, "b (2).txt")) != "content B\n" {
+		t.Error("an existing file was overwritten, or the duplicate was not renamed")
 	}
 }
 
@@ -150,33 +150,33 @@ func makeZip(t *testing.T, path string, files map[string]string) {
 
 func TestZIP(t *testing.T) {
 	dir := t.TempDir()
-	makeZip(t, filepath.Join(dir, "docs.zip"), map[string]string{"notes/lire.txt": "bonjour", "racine.txt": "x"})
-	res, err := Extract(context.Background(), Detect([]string{"docs.zip"})[0], dir, filepath.Join(dir, "sortie"), "", nil)
+	makeZip(t, filepath.Join(dir, "docs.zip"), map[string]string{"notes/read.txt": "hello", "root.txt": "x"})
+	res, err := Extract(context.Background(), Detect([]string{"docs.zip"})[0], dir, filepath.Join(dir, "out"), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Files != 2 || read(t, filepath.Join(dir, "sortie", "notes", "lire.txt")) != "bonjour" {
+	if res.Files != 2 || read(t, filepath.Join(dir, "out", "notes", "read.txt")) != "hello" {
 		t.Errorf("ZIP = %+v", res)
 	}
 }
 
 func TestZipSlip(t *testing.T) {
 	root := t.TempDir()
-	dir := filepath.Join(root, "entrepot")
+	dir := filepath.Join(root, "warehouse")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 	for _, evil := range []string{"../evasion.txt", "/etc/fret-test", "a/../../evasion.txt", `..\evasion.txt`, "C:/evasion.txt"} {
-		makeZip(t, filepath.Join(dir, "piege.zip"), map[string]string{"ok.txt": "ok", evil: "piège"})
-		_, err := Extract(context.Background(), Detect([]string{"piege.zip"})[0], dir, dir, "", nil)
+		makeZip(t, filepath.Join(dir, "trap.zip"), map[string]string{"ok.txt": "ok", evil: "trap"})
+		_, err := Extract(context.Background(), Detect([]string{"trap.zip"})[0], dir, dir, "", nil)
 		if !errors.Is(err, ErrCorrupt) {
-			t.Errorf("%q : erreur %v, attendu un refus", evil, err)
+			t.Errorf("%q: error %v, want a refusal", evil, err)
 		}
 		if _, err := os.Stat(filepath.Join(root, "evasion.txt")); err == nil {
-			t.Fatalf("%q : un fichier est sorti de l'entrepôt", evil)
+			t.Fatalf("%q: a file escaped the warehouse", evil)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "ok.txt")); err == nil {
-			t.Errorf("%q : déballage partiel laissé sur place", evil)
+			t.Errorf("%q: partial unpacking left behind", evil)
 		}
 	}
 	assertNoTemp(t, dir)
@@ -192,7 +192,7 @@ func TestSafeJoin(t *testing.T) {
 	}
 	for _, in := range []string{"", ".", "..", "../x", "/x", "a\x00b", "c:x"} {
 		if _, valid := safeJoin("/r", in); valid {
-			t.Errorf("safeJoin(%q) accepté", in)
+			t.Errorf("safeJoin(%q) accepted", in)
 		}
 	}
 }
@@ -203,7 +203,7 @@ func TestCancel(t *testing.T) {
 	cancel()
 	_, err := Extract(ctx, Detect([]string{"volumes.7z.001", "volumes.7z.002"})[0], dir, dir, "", nil)
 	if !errors.Is(err, context.Canceled) {
-		t.Errorf("annulation : %v", err)
+		t.Errorf("annulation: %v", err)
 	}
 	assertNoTemp(t, dir)
 }
@@ -212,8 +212,8 @@ func assertNoTemp(t *testing.T, dir string) {
 	t.Helper()
 	items, _ := os.ReadDir(dir)
 	for _, it := range items {
-		if strings.HasPrefix(it.Name(), ".fret-deballage-") {
-			t.Errorf("dossier temporaire laissé : %s", it.Name())
+		if strings.HasPrefix(it.Name(), ".fret-unpacking-") {
+			t.Errorf("temporary directory left behind: %s", it.Name())
 		}
 	}
 }

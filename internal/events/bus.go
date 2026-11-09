@@ -1,4 +1,4 @@
-// Package events est le bus interne : le moteur publie, l'API (SSE) et les autres composants s'abonnent.
+// Package events is the internal bus: the engine publishes, the API (SSE) and other components subscribe.
 package events
 
 import (
@@ -7,16 +7,16 @@ import (
 	"time"
 )
 
-// Event est un message publié sur le bus.
+// Event is a message published on the bus.
 type Event struct {
 	ID   uint64    `json:"id"`
-	Type string    `json:"type"` // ex. « file.status », « queue.state »
+	Type string    `json:"type"` // e.g. "file.updated", "queue.state"
 	At   time.Time `json:"at"`
 	Data any       `json:"data,omitempty"`
 }
 
-// Bus diffuse chaque événement à tous les abonnés. Il ne bloque jamais l'émetteur :
-// un abonné trop lent perd des événements (compté dans Dropped) et doit se resynchroniser via l'API.
+// Bus broadcasts every event to every subscriber. It never blocks the publisher:
+// a subscriber that is too slow loses events (counted in Dropped) and must resynchronise through the API.
 type Bus struct {
 	mu      sync.RWMutex
 	subs    map[*Subscription]struct{}
@@ -25,7 +25,7 @@ type Bus struct {
 	closed  bool
 }
 
-// Subscription est un abonnement au bus.
+// Subscription is a subscription to the bus.
 type Subscription struct {
 	C    <-chan Event
 	c    chan Event
@@ -33,12 +33,12 @@ type Subscription struct {
 	once sync.Once
 }
 
-// New crée un bus vide.
+// New creates an empty bus.
 func New() *Bus {
 	return &Bus{subs: make(map[*Subscription]struct{})}
 }
 
-// Subscribe crée un abonnement avec un tampon de buffer événements.
+// Subscribe creates a subscription buffering up to buffer events.
 func (b *Bus) Subscribe(buffer int) *Subscription {
 	c := make(chan Event, buffer)
 	s := &Subscription{C: c, c: c, bus: b}
@@ -52,7 +52,7 @@ func (b *Bus) Subscribe(buffer int) *Subscription {
 	return s
 }
 
-// Close retire l'abonnement et ferme son canal. Appels multiples sans effet.
+// Close removes the subscription and closes its channel. Further calls do nothing.
 func (s *Subscription) Close() {
 	s.once.Do(func() {
 		s.bus.mu.Lock()
@@ -64,7 +64,7 @@ func (s *Subscription) Close() {
 	})
 }
 
-// Publish diffuse un événement et renvoie son identifiant.
+// Publish broadcasts an event and returns its id.
 func (b *Bus) Publish(typ string, data any) uint64 {
 	ev := Event{ID: b.nextID.Add(1), Type: typ, At: time.Now().UTC(), Data: data}
 	b.mu.RLock()
@@ -79,10 +79,10 @@ func (b *Bus) Publish(typ string, data any) uint64 {
 	return ev.ID
 }
 
-// Dropped renvoie le nombre total d'événements perdus par des abonnés trop lents.
+// Dropped returns the total number of events lost by slow subscribers.
 func (b *Bus) Dropped() uint64 { return b.dropped.Load() }
 
-// Close ferme tous les abonnements ; les publications suivantes ne sont plus diffusées.
+// Close closes every subscription; later publications are no longer delivered.
 func (b *Bus) Close() {
 	b.mu.Lock()
 	defer b.mu.Unlock()

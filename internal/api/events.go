@@ -10,12 +10,12 @@ import (
 
 const sseHeartbeat = 25 * time.Second
 
-// events diffuse le bus interne en Server-Sent Events.
-// Le client reçoit d'abord « hello », puis chaque événement sous son type ; un commentaire « ping »
-// toutes les 25 s garde la connexion ouverte à travers les proxys.
+// events streams the internal bus as Server-Sent Events.
+// The client first receives "hello", then each event under its type; a ": ping" comment
+// every 25 s keeps the connection open through proxies.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) error {
 	rc := http.NewResponseController(w)
-	// Pas de délai d'écriture pour un flux qui dure.
+	// No write deadline for a long-lived stream.
 	if err := rc.SetWriteDeadline(time.Time{}); err != nil && !isUnsupported(err) {
 		return err
 	}
@@ -27,7 +27,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) error {
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Connection", "keep-alive")
-	h.Set("X-Accel-Buffering", "no") // nginx : ne pas mettre le flux en tampon
+	h.Set("X-Accel-Buffering", "no") // nginx: do not buffer the stream
 	w.WriteHeader(http.StatusOK)
 
 	if err := writeSSE(w, "hello", 0, map[string]string{"version": s.Version}); err != nil {
@@ -48,7 +48,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		case ev, ok := <-sub.C:
 			if !ok {
-				return nil // arrêt du serveur
+				return nil // server shutting down
 			}
 			if err := writeSSE(w, ev.Type, ev.ID, ev); err != nil {
 				return nil

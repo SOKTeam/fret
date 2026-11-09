@@ -5,24 +5,24 @@ import (
 	"sort"
 )
 
-// Registry rassemble les plugins disponibles.
+// Registry gathers the available plugins.
 type Registry struct {
 	hosters []Hoster
 	debrids []Debrid
 }
 
-// NewRegistry crée un registre à partir des plugins fournis.
+// NewRegistry creates a registry from the given plugins.
 func NewRegistry(hosters []Hoster, debrids []Debrid) *Registry {
 	return &Registry{hosters: hosters, debrids: debrids}
 }
 
-// Hosters renvoie les transporteurs, dans l'ordre d'inscription.
+// Hosters returns the carriers, in registration order.
 func (r *Registry) Hosters() []Hoster { return r.hosters }
 
-// Debrids renvoie les transitaires, dans l'ordre d'inscription.
+// Debrids returns the forwarders, in registration order.
 func (r *Registry) Debrids() []Debrid { return r.debrids }
 
-// HosterFor renvoie le transporteur qui reconnaît ce lien, ou nil (lien direct).
+// HosterFor returns the carrier that recognises this link, or nil (direct link).
 func (r *Registry) HosterFor(link string) Hoster {
 	u, err := url.Parse(link)
 	if err != nil {
@@ -36,7 +36,7 @@ func (r *Registry) HosterFor(link string) Hoster {
 	return nil
 }
 
-// Hoster renvoie un transporteur par son nom.
+// Hoster returns a carrier by name.
 func (r *Registry) Hoster(name string) Hoster {
 	for _, h := range r.hosters {
 		if h.Name() == name {
@@ -46,7 +46,7 @@ func (r *Registry) Hoster(name string) Hoster {
 	return nil
 }
 
-// Debrid renvoie un transitaire par son nom.
+// Debrid returns a forwarder by name.
 func (r *Registry) Debrid(name string) Debrid {
 	for _, d := range r.debrids {
 		if d.Name() == name {
@@ -56,7 +56,7 @@ func (r *Registry) Debrid(name string) Debrid {
 	return nil
 }
 
-// Known indique si un nom de plugin existe, et de quelle sorte.
+// Known reports whether a plugin name exists, and of which kind.
 func (r *Registry) Known(name string) (Kind, bool) {
 	if r.Hoster(name) != nil {
 		return KindHoster, true
@@ -67,7 +67,7 @@ func (r *Registry) Known(name string) (Kind, bool) {
 	return "", false
 }
 
-// Names renvoie tous les noms de plugins, triés (pour les messages d'erreur).
+// Names returns every plugin name, sorted (for error messages).
 func (r *Registry) Names() []string {
 	var out []string
 	for _, h := range r.hosters {
@@ -78,4 +78,15 @@ func (r *Registry) Names() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// Credentials returns what an account of this plugin needs ("" for an unknown plugin).
+func (r *Registry) Credentials(name string) Credentials {
+	if h := r.Hoster(name); h != nil {
+		return CredentialsOf(h)
+	}
+	if d := r.Debrid(name); d != nil {
+		return CredentialsOf(d)
+	}
+	return ""
 }

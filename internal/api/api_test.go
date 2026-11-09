@@ -71,7 +71,7 @@ func newEnv(t *testing.T, mode config.AuthMode) *env {
 	return &env{t: t, srv: srv, c: &http.Client{Jar: jar}, bus: bus}
 }
 
-// do envoie une requête et décode la réponse JSON dans out (si non nil).
+// do sends a request and decodes the JSON answer into out (if not nil).
 func (e *env) do(method, path, body string, out any, headers ...string) int {
 	e.t.Helper()
 	req, err := http.NewRequest(method, e.srv.URL+path, strings.NewReader(body))
@@ -91,7 +91,7 @@ func (e *env) do(method, path, body string, out any, headers ...string) int {
 	defer resp.Body.Close()
 	if out != nil {
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-			e.t.Fatalf("%s %s : réponse illisible : %v", method, path, err)
+			e.t.Fatalf("%s %s: unreadable answer: %v", method, path, err)
 		}
 	}
 	return resp.StatusCode
@@ -111,89 +111,89 @@ func TestFirstRunFlow(t *testing.T) {
 	var st authStateResponse
 	e.do("GET", "/api/v1/auth/state", "", &st)
 	if !st.SetupRequired || st.Authenticated {
-		t.Fatalf("état initial = %+v", st)
+		t.Fatalf("initial state = %+v", st)
 	}
 	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 401 {
-		t.Errorf("route privée sans session = %d", code)
+		t.Errorf("private route without session = %d", code)
 	}
-	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"court"}`, nil); code != 400 {
-		t.Errorf("mot de passe trop court = %d", code)
+	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"short"}`, nil); code != 400 {
+		t.Errorf("password too short = %d", code)
 	}
-	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil); code != 201 {
+	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"correct-horse"}`, nil); code != 201 {
 		t.Fatalf("setup = %d", code)
 	}
 	e.do("GET", "/api/v1/auth/state", "", &st)
 	if st.SetupRequired || !st.Authenticated {
-		t.Fatalf("état après setup = %+v", st)
+		t.Fatalf("state after setup = %+v", st)
 	}
-	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"autre-mot-de-passe"}`, nil); code != 409 {
+	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"other-password"}`, nil); code != 409 {
 		t.Errorf("second setup = %d", code)
 	}
 	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 200 {
-		t.Errorf("route privée avec session = %d", code)
+		t.Errorf("private route with session = %d", code)
 	}
 
-	// Déconnexion puis reconnexion.
+	// Sign out, then sign in again.
 	if code := e.do("POST", "/api/v1/auth/logout", "", nil); code != 204 {
 		t.Errorf("logout = %d", code)
 	}
 	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 401 {
-		t.Errorf("route privée après logout = %d", code)
+		t.Errorf("private route after logout = %d", code)
 	}
-	if code := e.do("POST", "/api/v1/auth/login", `{"password":"faux-mot-de-passe"}`, nil); code != 401 {
-		t.Errorf("login avec un faux mot de passe = %d", code)
+	if code := e.do("POST", "/api/v1/auth/login", `{"password":"wrong-password"}`, nil); code != 401 {
+		t.Errorf("login with a wrong password = %d", code)
 	}
-	if code := e.do("POST", "/api/v1/auth/login", `{"password":"mot-de-passe"}`, nil); code != 200 {
+	if code := e.do("POST", "/api/v1/auth/login", `{"password":"correct-horse"}`, nil); code != 200 {
 		t.Errorf("login = %d", code)
 	}
 }
 
 func TestAPITokenAuth(t *testing.T) {
 	e := newEnv(t, config.AuthPassword)
-	e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil)
+	e.do("POST", "/api/v1/auth/setup", `{"password":"correct-horse"}`, nil)
 
 	var created struct {
 		Token  auth.APIToken `json:"token"`
 		Secret string        `json:"secret"`
 	}
 	if code := e.do("POST", "/api/v1/tokens", `{"name":"CLI"}`, &created); code != 201 {
-		t.Fatalf("création du jeton = %d", code)
+		t.Fatalf("token creation = %d", code)
 	}
 
-	// Un client sans cookie (la CLI) s'authentifie avec le jeton.
+	// A client without cookie (the CLI) authenticates with the token.
 	cli := &env{t: t, srv: e.srv, c: &http.Client{}}
 	if code := cli.do("GET", "/api/v1/tokens", "", nil, "Authorization", "Bearer "+created.Secret); code != 200 {
-		t.Errorf("jeton valide = %d", code)
+		t.Errorf("valid token = %d", code)
 	}
-	if code := cli.do("GET", "/api/v1/tokens", "", nil, "Authorization", "Bearer fret_faux"); code != 401 {
-		t.Errorf("jeton invalide = %d", code)
+	if code := cli.do("GET", "/api/v1/tokens", "", nil, "Authorization", "Bearer fret_wrong"); code != 401 {
+		t.Errorf("invalid token = %d", code)
 	}
 	if code := e.do("DELETE", "/api/v1/tokens/"+itoa(created.Token.ID), "", nil); code != 204 {
-		t.Errorf("révocation = %d", code)
+		t.Errorf("revocation = %d", code)
 	}
 	if code := cli.do("GET", "/api/v1/tokens", "", nil, "Authorization", "Bearer "+created.Secret); code != 401 {
-		t.Errorf("jeton révoqué = %d", code)
+		t.Errorf("revoked token = %d", code)
 	}
 }
 
 func TestCrossSiteRequestRejected(t *testing.T) {
 	e := newEnv(t, config.AuthPassword)
-	e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil)
+	e.do("POST", "/api/v1/auth/setup", `{"password":"correct-horse"}`, nil)
 	code := e.do("POST", "/api/v1/tokens", `{"name":"pirate"}`, nil, "Sec-Fetch-Site", "cross-site")
 	if code != http.StatusForbidden {
-		t.Errorf("requête d'un autre site = %d, attendu 403", code)
+		t.Errorf("request from another site = %d, want 403", code)
 	}
 }
 
 func TestLoginRateLimited(t *testing.T) {
 	e := newEnv(t, config.AuthPassword)
-	e.do("POST", "/api/v1/auth/setup", `{"password":"mot-de-passe"}`, nil)
+	e.do("POST", "/api/v1/auth/setup", `{"password":"correct-horse"}`, nil)
 	last := 0
 	for range 6 {
-		last = e.do("POST", "/api/v1/auth/login", `{"password":"faux-mot-de-passe"}`, nil)
+		last = e.do("POST", "/api/v1/auth/login", `{"password":"wrong-password"}`, nil)
 	}
 	if last != http.StatusTooManyRequests {
-		t.Errorf("6e tentative = %d, attendu 429", last)
+		t.Errorf("6th attempt = %d, want 429", last)
 	}
 }
 
@@ -202,10 +202,10 @@ func TestAuthNone(t *testing.T) {
 	var st authStateResponse
 	e.do("GET", "/api/v1/auth/state", "", &st)
 	if st.Mode != config.AuthNone || !st.Authenticated || st.SetupRequired {
-		t.Errorf("état sans auth = %+v", st)
+		t.Errorf("state without auth = %+v", st)
 	}
 	if code := e.do("GET", "/api/v1/tokens", "", nil); code != 200 {
-		t.Errorf("route privée sans auth = %d", code)
+		t.Errorf("private route without auth = %d", code)
 	}
 }
 
@@ -214,11 +214,11 @@ func TestErrorsAreJSON(t *testing.T) {
 	var out struct {
 		Error apiError `json:"error"`
 	}
-	if code := e.do("GET", "/api/v1/inconnue", "", &out); code != 404 || out.Error.Code != "not_found" {
-		t.Errorf("route inconnue = %d %+v", code, out)
+	if code := e.do("GET", "/api/v1/unknown", "", &out); code != 404 || out.Error.Code != "not_found" {
+		t.Errorf("unknown route = %d %+v", code, out)
 	}
 	if code := e.do("POST", "/api/v1/auth/setup", `{"password":"x","admin":true}`, &out); code != 400 || out.Error.Code != "bad_json" {
-		t.Errorf("champ inconnu = %d %+v", code, out)
+		t.Errorf("unknown field = %d %+v", code, out)
 	}
 }
 
@@ -236,10 +236,10 @@ func TestSPAFallbackAndCache(t *testing.T) {
 		t.Errorf("route client = %d %s", r.StatusCode, r.Header.Get("Content-Type"))
 	}
 	if r := get("/_app/immutable/app.js"); !strings.Contains(r.Header.Get("Cache-Control"), "immutable") {
-		t.Errorf("cache des fichiers immuables = %q", r.Header.Get("Cache-Control"))
+		t.Errorf("immutable files cache = %q", r.Header.Get("Cache-Control"))
 	}
 	if r := get("/"); r.Header.Get("Cache-Control") != "no-cache" || r.Header.Get("X-Frame-Options") != "DENY" {
-		t.Errorf("en-têtes de la page = %v", r.Header)
+		t.Errorf("page headers = %v", r.Header)
 	}
 }
 
@@ -276,12 +276,12 @@ func TestEventsStream(t *testing.T) {
 		}
 	}
 	if name, _ := readEvent(); name != "hello" {
-		t.Fatalf("premier événement = %s", name)
+		t.Fatalf("first event = %s", name)
 	}
 	e.bus.Publish("queue.state", map[string]bool{"open": true})
 	name, data := readEvent()
 	if name != "queue.state" || !strings.Contains(data, `"open":true`) {
-		t.Errorf("événement reçu = %s %s", name, data)
+		t.Errorf("event received = %s %s", name, data)
 	}
 }
 
@@ -293,26 +293,26 @@ func itoa(n int64) string {
 func TestPackagesAPI(t *testing.T) {
 	e := newEnv(t, config.AuthNone)
 
-	// Le quai n'est pas lancé (pas de Run) : les colis restent à quai, ce qui suffit pour tester l'API.
+	// The queue is not running (no Run): files stay queued, which is enough to test the API.
 	var pkg queue.PackageView
-	code := e.do("POST", "/api/v1/packages", `{"links":["https://exemple.fr/a.zip\nhttps://exemple.fr/b.zip"],"dir":"jeux","priority":"express"}`, &pkg)
-	if code != 201 || len(pkg.Files) != 2 || pkg.Dir != "jeux" || pkg.Priority != "express" {
-		t.Fatalf("création = %d %+v", code, pkg)
+	code := e.do("POST", "/api/v1/packages", `{"links":["https://example.com/a.zip\nhttps://example.com/b.zip"],"dir":"games","priority":"express"}`, &pkg)
+	if code != 201 || len(pkg.Files) != 2 || pkg.Dir != "games" || pkg.Priority != "express" {
+		t.Fatalf("creation = %d %+v", code, pkg)
 	}
-	if code := e.do("POST", "/api/v1/packages", `{"links":["rien"]}`, nil); code != 400 {
-		t.Errorf("envoi sans lien = %d", code)
+	if code := e.do("POST", "/api/v1/packages", `{"links":["nothing"]}`, nil); code != 400 {
+		t.Errorf("package without link = %d", code)
 	}
 
 	var snap queue.Snapshot
 	e.do("GET", "/api/v1/queue", "", &snap)
 	if len(snap.Packages) != 1 || !snap.State.Settings.Open {
-		t.Errorf("quai = %+v", snap)
+		t.Errorf("queue = %+v", snap)
 	}
 
 	id := pkg.Files[0].ID
 	var detail queue.FileDetail
 	if code := e.do("GET", "/api/v1/files/"+pkg.Files[0].Number, "", &detail); code != 200 || detail.File.ID != id {
-		t.Errorf("détail par numéro FR- = %d %+v", code, detail.File)
+		t.Errorf("detail by FR- number = %d %+v", code, detail.File)
 	}
 	var fv queue.FileView
 	if code := e.do("POST", "/api/v1/files/"+itoa(id)+"/pause", "", &fv); code != 200 || fv.Status != "paused" {
@@ -322,23 +322,23 @@ func TestPackagesAPI(t *testing.T) {
 		t.Errorf("reprise = %d %s", code, fv.Status)
 	}
 	if code := e.do("GET", "/api/v1/files/999", "", nil); code != 404 {
-		t.Errorf("colis inconnu = %d", code)
+		t.Errorf("unknown file = %d", code)
 	}
 
 	var settings queue.Settings
 	if code := e.do("PUT", "/api/v1/settings/queue", `{"slots":5,"speedLimit":1048576}`, &settings); code != 200 || settings.Slots != 5 || settings.Segments != 4 {
-		t.Errorf("réglages = %d %+v", code, settings)
+		t.Errorf("settings = %d %+v", code, settings)
 	}
 	if code := e.do("PUT", "/api/v1/settings/queue", `{"slots":0}`, nil); code != 400 {
-		t.Errorf("réglage invalide = %d", code)
+		t.Errorf("invalid setting = %d", code)
 	}
 
 	if code := e.do("DELETE", "/api/v1/packages/"+itoa(pkg.ID), "", nil); code != 204 {
-		t.Errorf("suppression = %d", code)
+		t.Errorf("deletion = %d", code)
 	}
 	e.do("GET", "/api/v1/queue", "", &snap)
 	if len(snap.Packages) != 0 {
-		t.Errorf("envoi encore présent : %+v", snap.Packages)
+		t.Errorf("package still present: %+v", snap.Packages)
 	}
 }
 
@@ -351,11 +351,11 @@ func TestCarriersAPI(t *testing.T) {
 	if code := e.do("GET", "/api/v1/carriers", "", &list); code != 200 || list.Debrids == nil || list.Hosters == nil {
 		t.Errorf("carriers = %d %+v", code, list)
 	}
-	if code := e.do("POST", "/api/v1/accounts", `{"plugin":"inconnu","apiKey":"x"}`, nil); code != 400 {
-		t.Errorf("service inconnu = %d", code)
+	if code := e.do("POST", "/api/v1/accounts", `{"plugin":"unknown","apiKey":"x"}`, nil); code != 400 {
+		t.Errorf("unknown service = %d", code)
 	}
 	if code := e.do("POST", "/api/v1/accounts/99/check", "", nil); code != 404 {
-		t.Errorf("compte inconnu = %d", code)
+		t.Errorf("unknown account = %d", code)
 	}
 
 	files := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -363,7 +363,7 @@ func TestCarriersAPI(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		http.ServeContent(w, r, "a.iso", time.Time{}, strings.NewReader("contenu du fichier"))
+		http.ServeContent(w, r, "a.iso", time.Time{}, strings.NewReader("file content here!"))
 	}))
 	defer files.Close()
 	var out struct {
@@ -371,9 +371,9 @@ func TestCarriersAPI(t *testing.T) {
 	}
 	body := `{"links":["` + files.URL + `/a.iso ` + files.URL + `/absent.zip"]}`
 	if code := e.do("POST", "/api/v1/links/check", body, &out); code != 200 || len(out.Results) != 2 {
-		t.Fatalf("vérification = %d %+v", code, out)
+		t.Fatalf("check = %d %+v", code, out)
 	}
 	if out.Results[0].Online != plugin.Online || out.Results[0].Size != 18 || out.Results[1].Online != plugin.Offline {
-		t.Errorf("disponibilités = %+v", out.Results)
+		t.Errorf("availability = %+v", out.Results)
 	}
 }

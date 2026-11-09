@@ -1,5 +1,5 @@
-// Package transfer télécharge un fichier en HTTP : sonde, segments parallèles, reprise, limite de débit.
-// Il ne connaît ni la base ni le quai : l'appelant lui fournit l'état des segments et récupère la progression.
+// Package transfer downloads a file over HTTP: probe, parallel segments, resume, speed limit.
+// It knows neither the database nor the queue: the caller provides segment state and reads progress back.
 package transfer
 
 import (
@@ -14,19 +14,20 @@ import (
 	"strings"
 )
 
-// Info décrit un fichier distant.
+// Info describes a remote file.
 type Info struct {
-	URL          string // URL finale, après redirections
-	Size         int64  // -1 si inconnue
-	AcceptRanges bool   // le serveur accepte les requêtes partielles (reprise et segments possibles)
-	Filename     string // nom proposé par le serveur (Content-Disposition) ou tiré de l'URL, non nettoyé
-	ContentType  string // type annoncé par le serveur
+	URL          string // final URL, after redirects
+	Size         int64  // -1 if unknown
+	AcceptRanges bool   // the server accepts partial requests (resume and segments possible)
+	Filename     string // name suggested by the server (Content-Disposition) or taken from the URL, not sanitised
+	ContentType  string // type announced by the server
 }
 
-// Probe interroge le serveur avec une requête « Range: bytes=0-0 » : une réponse 206 indique le support
-// des plages et donne la taille ; une réponse 200 donne la taille sans plages. Le corps n'est pas lu.
-func (c *Client) Probe(ctx context.Context, rawURL string) (Info, error) {
-	req, err := c.newRequest(ctx, rawURL)
+// Probe asks the server with a "Range: bytes=0-0" request: a 206 answer means ranges are supported
+// and gives the size; a 200 answer gives the size without ranges. The body is not read.
+// header carries what the server expects (cookie, authorisation…), or nil.
+func (c *Client) Probe(ctx context.Context, rawURL string, header http.Header) (Info, error) {
+	req, err := c.newRequest(ctx, rawURL, header)
 	if err != nil {
 		return Info{}, err
 	}
@@ -34,7 +35,7 @@ func (c *Client) Probe(ctx context.Context, rawURL string) (Info, error) {
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return Info{}, temporary(fmt.Errorf("connexion : %w", err))
+		return Info{}, temporary(fmt.Errorf("connection: %w", err))
 	}
 	defer drainClose(resp)
 
@@ -53,30 +54,30 @@ func (c *Client) Probe(ctx context.Context, rawURL string) (Info, error) {
 	case http.StatusOK:
 		info.Size = resp.ContentLength
 	default:
-		return Info{}, permanent(fmt.Errorf("réponse inattendue du serveur : %s", resp.Status))
+		return Info{}, permanent(fmt.Errorf("unexpected server response: %s", resp.Status))
 	}
 	info.Filename = filenameFrom(resp)
 	return info, nil
 }
 
-// statusError classe les codes d'erreur HTTP : lien mort, refus définitif ou problème passager.
+// statusError classifies HTTP error codes: dead link, definitive refusal or transient problem.
 func statusError(resp *http.Response) error {
 	code := resp.StatusCode
 	switch {
 	case code < 400:
 		return nil
 	case code == http.StatusNotFound || code == http.StatusGone || code == http.StatusUnavailableForLegalReasons:
-		return &Error{Kind: KindOffline, Err: fmt.Errorf("le serveur ne trouve plus le fichier (%s)", resp.Status)}
+		return &Error{Kind: KindOffline, Err: fmt.Errorf("the server no longer has the file (%s)", resp.Status)}
 	case code == http.StatusTooManyRequests || code == http.StatusRequestTimeout || code >= 500:
-		return temporary(fmt.Errorf("le serveur est indisponible pour l'instant (%s)", resp.Status))
+		return temporary(fmt.Errorf("the server is unavailable for now (%s)", resp.Status))
 	case code == http.StatusRequestedRangeNotSatisfiable:
-		return &Error{Kind: KindRange, Err: fmt.Errorf("plage refusée par le serveur (%s)", resp.Status)}
+		return &Error{Kind: KindRange, Err: fmt.Errorf("range refused by the server (%s)", resp.Status)}
 	default:
-		return &Error{Kind: KindOffline, Err: fmt.Errorf("le serveur refuse l'accès (%s)", resp.Status)}
+		return &Error{Kind: KindOffline, Err: fmt.Errorf("the server refuses access (%s)", resp.Status)}
 	}
 }
 
-// parseContentRange lit « bytes 0-0/1234 ». total vaut -1 si le serveur l'indique « * ».
+// parseContentRange reads "bytes 0-0/1234". total is -1 when the server says "*".
 func parseContentRange(h string) (start, end, total int64, ok bool) {
 	rest, found := strings.CutPrefix(strings.TrimSpace(h), "bytes ")
 	if !found {
@@ -106,10 +107,10 @@ func parseContentRange(h string) (start, end, total int64, ok bool) {
 	return start, end, total, true
 }
 
-// filenameFrom lit Content-Disposition (filename* puis filename), sinon le dernier segment de l'URL.
+// filenameFrom reads Content-Disposition (filename* then filename), otherwise the last URL segment.
 func filenameFrom(resp *http.Response) string {
 	if cd := resp.Header.Get("Content-Disposition"); cd != "" {
-		// mime.ParseMediaType décode filename* (RFC 5987) et le préfère à filename.
+		// mime.ParseMediaType decodes filename* (RFC 5987) and prefers it to filename.
 		if _, params, err := mime.ParseMediaType(cd); err == nil && params["filename"] != "" {
 			return params["filename"]
 		}
@@ -125,7 +126,7 @@ func filenameFromURL(u *url.URL) string {
 	return name
 }
 
-// FilenameFromURL renvoie le nom suggéré par une URL brute (dernier segment du chemin), ou "".
+// FilenameFromURL returns the name suggested by a raw URL (last path segment), or "".
 func FilenameFromURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -134,17 +135,17 @@ func FilenameFromURL(raw string) string {
 	return filenameFromURL(u)
 }
 
-// ErrorKind classe les erreurs pour décider de la suite : nouvel essai, retour expéditeur…
+// ErrorKind classifies errors to decide what happens next: retry, return to sender…
 type ErrorKind int
 
 const (
-	KindTemporary ErrorKind = iota // réseau, 5xx, 429 : réessayer plus tard
-	KindOffline                    // 404, 410, 403… : lien mort
-	KindPermanent                  // réponse incohérente : inutile de réessayer tel quel
-	KindRange                      // le serveur refuse la plage demandée : recommencer sans reprise
+	KindTemporary ErrorKind = iota // network, 5xx, 429: retry later
+	KindOffline                    // 404, 410, 403…: dead link
+	KindPermanent                  // inconsistent answer: no point retrying as is
+	KindRange                      // the server refuses the requested range: start over without resume
 )
 
-// Error est une erreur de transfert classée.
+// Error is a classified transfer error.
 type Error struct {
 	Kind ErrorKind
 	Err  error
@@ -156,7 +157,7 @@ func (e *Error) Unwrap() error { return e.Err }
 func temporary(err error) error { return &Error{Kind: KindTemporary, Err: err} }
 func permanent(err error) error { return &Error{Kind: KindPermanent, Err: err} }
 
-// KindOf renvoie la classe d'une erreur ; une erreur non classée est considérée temporaire.
+// KindOf returns the kind of an error; an unclassified error is considered temporary.
 func KindOf(err error) ErrorKind {
 	var e *Error
 	if errors.As(err, &e) {

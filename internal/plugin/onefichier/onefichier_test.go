@@ -26,13 +26,13 @@ func TestMatch(t *testing.T) {
 	for _, l := range ok {
 		u, _ := url.Parse(l)
 		if !h.Match(u) {
-			t.Errorf("%s non reconnu", l)
+			t.Errorf("%s not recognised", l)
 		}
 	}
-	for _, l := range []string{"https://1fichier.com/", "https://1fichier.com/console/", "https://exemple.fr/?abcd1234", "https://faux1fichier.com/?abcd"} {
+	for _, l := range []string{"https://1fichier.com/", "https://1fichier.com/console/", "https://example.com/?abcd1234", "https://fake1fichier.com/?abcd"} {
 		u, _ := url.Parse(l)
 		if h.Match(u) {
-			t.Errorf("%s reconnu à tort", l)
+			t.Errorf("%s wrongly recognised", l)
 		}
 	}
 	c, id, _ := h.canonical("https://abcd1234.1fichier.com/")
@@ -42,7 +42,7 @@ func TestMatch(t *testing.T) {
 }
 
 const freePage = `<html><body>
-<table><tr><td class="normal"><span style="font-weight:bold">serie &amp; doc.mkv</span></td>
+<table><tr><td class="normal"><span style="font-weight:bold">series &amp; doc.mkv</span></td>
 <td class="normal"><span style="font-size:0.9em">1.5 GB</span></td></tr></table>
 <form action="https://1fichier.com/?abcd1234&amp;lg=en" method="post">
 <input type="hidden" name="adz" value="1.2.3" />
@@ -50,21 +50,21 @@ const freePage = `<html><body>
 <input type="submit" name="save" value="Download" />
 </form></body></html>`
 
-// fakeSite imite la page gratuite : GET → page, POST → lien direct (si le formulaire est complet).
+// fakeSite mimics the free page: GET → page, POST → direct link (if the form is complete).
 func fakeSite(t *testing.T, get string) *Hoster {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			_ = r.ParseForm()
 			if r.PostForm.Get("adz") != "1.2.3" || r.PostForm.Get("dl_no_ssl") != "on" || r.PostForm.Has("save") {
-				http.Error(w, "formulaire incomplet", http.StatusBadRequest)
+				http.Error(w, "incomplete form", http.StatusBadRequest)
 				return
 			}
 			_, _ = w.Write([]byte(`<a href="https://a-7.1fichier.com/p123456" style="x">Start your download</a>`))
 			return
 		}
 		if c, err := r.Cookie("LG"); err != nil || c.Value != "en" {
-			http.Error(w, "page en français", http.StatusTeapot)
+			http.Error(w, "page in French", http.StatusTeapot)
 			return
 		}
 		_, _ = w.Write([]byte(strings.ReplaceAll(get, "https://1fichier.com/", "http://"+r.Host+"/")))
@@ -86,7 +86,7 @@ func TestResolveFree(t *testing.T) {
 	}
 
 	info, err := h.Check(context.Background(), "https://abcd1234.1fichier.com")
-	if err != nil || info.Online != plugin.Online || info.Name != "serie & doc.mkv" || info.Size != int64(1.5*(1<<30)) {
+	if err != nil || info.Online != plugin.Online || info.Name != "series & doc.mkv" || info.Size != int64(1.5*(1<<30)) {
 		t.Errorf("Check = %+v, %v", info, err)
 	}
 }
@@ -104,24 +104,24 @@ func TestFreePageErrors(t *testing.T) {
 		h := fakeSite(t, page)
 		_, err := h.Resolve(context.Background(), "https://1fichier.com/?abcd1234", "", nil)
 		if plugin.KindOf(err) != want {
-			t.Errorf("%q : classe %d, attendu %d (%v)", page[:30], plugin.KindOf(err), want, err)
+			t.Errorf("%q: kind %d, want %d (%v)", page[:30], plugin.KindOf(err), want, err)
 		}
 	}
 	h := fakeSite(t, `<span>You must wait 12 minutes</span>`)
 	_, err := h.Resolve(context.Background(), "https://1fichier.com/?abcd1234", "", nil)
 	if plugin.WaitOf(err) != 12*time.Minute {
-		t.Errorf("attente = %s", plugin.WaitOf(err))
+		t.Errorf("wait = %s", plugin.WaitOf(err))
 	}
 	info, err := fakeSite(t, `File not found !<`).Check(context.Background(), "https://1fichier.com/?abcd1234")
 	if err != nil || info.Online != plugin.Offline {
-		t.Errorf("Check lien mort = %+v, %v", info, err)
+		t.Errorf("Check dead link = %+v, %v", info, err)
 	}
 }
 
 func TestPremiumAPI(t *testing.T) {
 	var got map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer cle" {
+		if r.Header.Get("Authorization") != "Bearer key" {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"status":"KO","message":"Not authenticated #247"}`))
 			return
@@ -129,37 +129,37 @@ func TestPremiumAPI(t *testing.T) {
 		switch r.URL.Path {
 		case "/download/get_token.cgi":
 			_ = json.NewDecoder(r.Body).Decode(&got)
-			if strings.Contains(got["url"].(string), "mort") {
+			if strings.Contains(got["url"].(string), "dead") {
 				w.WriteHeader(http.StatusForbidden)
 				_, _ = w.Write([]byte(`{"status":"KO","message":"Resource not found #469"}`))
 				return
 			}
 			_, _ = w.Write([]byte(`{"url":"https://a-1.1fichier.com/c123","status":"OK"}`))
 		case "/user/info.cgi":
-			_, _ = w.Write([]byte(`{"email":"w@exemple.fr","offer":"Premium"}`))
+			_, _ = w.Write([]byte(`{"email":"w@example.com","offer":"Premium"}`))
 		}
 	}))
 	defer srv.Close()
 	h := New(plugin.NewWeb("test"))
 	h.API = srv.URL
 
-	acc := &plugin.Account{APIKey: "cle"}
+	acc := &plugin.Account{APIKey: "key"}
 	d, err := h.Resolve(context.Background(), "https://abcd1234.1fichier.com", "secret", acc)
 	if err != nil || d.URL != "https://a-1.1fichier.com/c123" {
 		t.Fatalf("Resolve premium = %+v, %v", d, err)
 	}
 	if got["url"] != "https://1fichier.com/?abcd1234" || got["pass"] != "secret" {
-		t.Errorf("requête envoyée = %v", got)
+		t.Errorf("request sent = %v", got)
 	}
 
-	if _, err := h.Resolve(context.Background(), "https://1fichier.com/?mort1234", "", acc); plugin.KindOf(err) != plugin.ErrOffline {
-		t.Errorf("lien mort premium : %v", err)
+	if _, err := h.Resolve(context.Background(), "https://1fichier.com/?dead1234", "", acc); plugin.KindOf(err) != plugin.ErrOffline {
+		t.Errorf("dead link with premium: %v", err)
 	}
-	if _, err := h.AccountInfo(context.Background(), plugin.Account{APIKey: "faux"}); plugin.KindOf(err) != plugin.ErrAuth {
-		t.Errorf("mauvaise clé : %v", err)
+	if _, err := h.AccountInfo(context.Background(), plugin.Account{APIKey: "wrong"}); plugin.KindOf(err) != plugin.ErrAuth {
+		t.Errorf("bad key: %v", err)
 	}
 	st, err := h.AccountInfo(context.Background(), *acc)
-	if err != nil || !st.Premium || st.Username != "w@exemple.fr" {
+	if err != nil || !st.Premium || st.Username != "w@example.com" {
 		t.Errorf("AccountInfo = %+v, %v", st, err)
 	}
 }

@@ -1,5 +1,5 @@
 -- Note: keep this file ASCII-only, sqlc miscomputes query offsets with multi-byte characters.
--- ---------- Packages (envois) ----------
+-- ---------- Packages (shipments) ----------
 
 -- name: CreatePackage :one
 INSERT INTO packages (name, dest_dir, priority, password, held, source, position, created_at)
@@ -32,11 +32,11 @@ UPDATE packages SET position = ? WHERE id = ?;
 -- name: DeletePackage :exec
 DELETE FROM packages WHERE id = ?;
 
--- ---------- Files (colis) ----------
+-- ---------- Files (parcels) ----------
 
 -- name: CreateFile :one
-INSERT INTO files (package_id, url, name, status, error, position, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO files (package_id, url, name, subdir, status, error, position, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetFile :one
@@ -55,10 +55,11 @@ SELECT * FROM files WHERE status IN (sqlc.slice('statuses')) ORDER BY id;
 -- Next departures: package priority (express, standard, night), then queue order, then order in package.
 SELECT f.* FROM files f
 JOIN packages p ON p.id = f.package_id
-WHERE f.status = 'queued'
+WHERE f.status = 'queued' AND p.held = 0
+  AND (p.priority != 'night' OR sqlc.arg(allow_night) = 1)
 ORDER BY CASE p.priority WHEN 'express' THEN 0 WHEN 'standard' THEN 1 ELSE 2 END,
          p.position, f.position, f.id
-LIMIT ?;
+LIMIT sqlc.arg(max_files);
 
 -- name: FindActiveFileByURL :one
 -- Same link already queued or delivered (excluding duplicates and returns): duplicate detection on add.
@@ -98,15 +99,15 @@ INSERT INTO segments (file_id, idx, start, end, received) VALUES (?, ?, ?, ?, ?)
 -- name: SetSegmentReceived :exec
 UPDATE segments SET received = ? WHERE file_id = ? AND idx = ?;
 
--- ---------- Tracking history (suivi) ----------
+-- ---------- Tracking history ----------
 
 -- name: AddFileEvent :exec
-INSERT INTO file_events (file_id, status, message, created_at) VALUES (?, ?, ?, ?);
+INSERT INTO file_events (file_id, status, message, code, args, created_at) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: ListFileEvents :many
 SELECT * FROM file_events WHERE file_id = ? ORDER BY id;
 
--- ---------- Unpacking (deballage) ----------
+-- ---------- Unpacking ----------
 
 -- name: SetFileUnpack :exec
 UPDATE files SET unpacked = ?, unpack_error = ?, updated_at = ? WHERE id = ?;

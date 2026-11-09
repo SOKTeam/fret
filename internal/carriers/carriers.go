@@ -1,5 +1,5 @@
-// Package carriers choisit, pour chaque lien, qui le transporte : un transitaire agréé, le compte premium
-// du transporteur, son mode gratuit, ou un simple lien direct. Il implémente queue.Resolver.
+// Package carriers chooses, for each link, who carries it: an approved forwarder, the carrier's premium
+// account, its free mode, or a plain direct link. It implements queue.Resolver.
 package carriers
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/laidwin/fret/internal/transfer"
 )
 
-// Resolver est la chaîne de résolution des liens.
+// Resolver is the link resolution chain.
 type Resolver struct {
 	reg    *plugin.Registry
 	acc    *accounts.Service
@@ -22,7 +22,7 @@ type Resolver struct {
 	log    *slog.Logger
 }
 
-// New crée la chaîne de résolution.
+// New creates the resolution chain.
 func New(reg *plugin.Registry, acc *accounts.Service, client *transfer.Client, log *slog.Logger) *Resolver {
 	return &Resolver{reg: reg, acc: acc, client: client, log: log}
 }
@@ -37,7 +37,7 @@ func hostname(link string) string {
 	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 }
 
-// HosterOf renvoie le nom du transporteur (plugin) d'un lien, ou son domaine.
+// HosterOf returns the carrier (plugin) name of a link, or its domain.
 func (r *Resolver) HosterOf(link string) string {
 	if h := r.reg.HosterFor(link); h != nil {
 		return h.Name()
@@ -45,7 +45,7 @@ func (r *Resolver) HosterOf(link string) string {
 	return hostname(link)
 }
 
-// SlotLimit applique la limite des comptes gratuits, sauf si un transitaire ou un compte premium couvre le transporteur.
+// SlotLimit applies the free-account limit, unless a forwarder or a premium account covers the carrier.
 func (r *Resolver) SlotLimit(ctx context.Context, hoster string) int {
 	h := r.reg.Hoster(hoster)
 	if h == nil || h.FreeSlots() == 0 {
@@ -57,11 +57,24 @@ func (r *Resolver) SlotLimit(ctx context.Context, hoster string) int {
 	return h.FreeSlots()
 }
 
-// Resolve essaie dans l'ordre : transitaires agréés qui prennent l'hébergeur, compte premium du
-// transporteur, mode gratuit, lien direct. Un compte refusé ou à court de quota est signalé et sauté.
+// Resolve tries, in order: approved forwarders that support the hoster, the carrier's premium
+// account, free mode, direct link. A refused or out-of-quota account is reported and skipped.
 func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Resolution, error) {
 	host := hostname(link)
 	h := r.reg.HosterFor(link)
+
+	// A folder is opened by its carrier: its files then travel one by one, each by the best route.
+	if f, ok := folderOf(h, link); ok {
+		l, err := r.list(ctx, h, f, link, password)
+		if err != nil {
+			return queue.Resolution{}, err
+		}
+		out := &queue.Folder{Name: l.Name, Files: make([]queue.FolderFile, 0, len(l.Files))}
+		for _, e := range l.Files {
+			out.Files = append(out.Files, queue.FolderFile{URL: e.URL, Name: e.Name, Size: e.Size, Dir: e.Dir, Folder: e.Folder})
+		}
+		return queue.Resolution{Folder: out}, nil
+	}
 
 	var lastErr error
 	for _, u := range r.acc.DebridsFor(ctx, host) {
@@ -74,11 +87,11 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 		}
 		switch plugin.KindOf(err) {
 		case plugin.ErrOffline, plugin.ErrPassword:
-			return queue.Resolution{}, err // le transitaire a vu le fichier : inutile d'insister ailleurs
+			return queue.Resolution{}, err // the forwarder saw the file: no point insisting elsewhere
 		case plugin.ErrAuth, plugin.ErrQuota:
 			r.acc.Report(ctx, u.ID, err)
 		}
-		r.log.Info("transitaire écarté pour ce colis", "debrid", u.Debrid.Name(), "err", err)
+		r.log.Info("forwarder skipped for this file", "debrid", u.Debrid.Name(), "err", err)
 		lastErr = err
 	}
 
@@ -93,7 +106,7 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 				return queue.Resolution{}, err
 			}
 			r.acc.Report(ctx, u.ID, err)
-			r.log.Info("compte premium écarté, passage en gratuit", "hoster", h.Name(), "err", err)
+			r.log.Info("premium account skipped, falling back to free mode", "hoster", h.Name(), "err", err)
 		}
 		d, err := h.Resolve(ctx, link, password, nil)
 		if err != nil {
@@ -102,7 +115,7 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 		return toResolution(d, false), nil
 	}
 
-	// Pas de plugin pour ce lien : un transitaire l'a peut-être refusé pour une raison passagère.
+	// No plugin for this link: a forwarder may have refused it for a transient reason.
 	if lastErr != nil && plugin.KindOf(lastErr) == plugin.ErrTemporary {
 		return queue.Resolution{}, lastErr
 	}
@@ -112,10 +125,37 @@ func (r *Resolver) Resolve(ctx context.Context, link, password string) (queue.Re
 func toResolution(d plugin.Delivery, direct bool) queue.Resolution {
 	return queue.Resolution{
 		URL: d.URL, Filename: d.Filename, Size: d.Size, MaxSegments: d.MaxSegments, Via: d.Via, Direct: direct,
+		Header: d.Header, Decrypt: d.Decrypt,
 	}
 }
 
-// CheckResult est la disponibilité d'un lien avant son départ (bordereau).
+// folderOf reports whether the link is a folder of a carrier that knows how to open it.
+func folderOf(h plugin.Hoster, link string) (plugin.Folder, bool) {
+	f, ok := h.(plugin.Folder)
+	if !ok {
+		return nil, false
+	}
+	u, err := url.Parse(link)
+	if err != nil || !f.IsFolder(u) {
+		return nil, false
+	}
+	return f, true
+}
+
+// list opens a folder with the carrier's premium account if there is one, otherwise without.
+func (r *Resolver) list(ctx context.Context, h plugin.Hoster, f plugin.Folder, link, password string) (plugin.Listing, error) {
+	if u := r.acc.HosterAccount(ctx, h.Name()); u != nil {
+		l, err := f.List(ctx, link, password, &u.Account)
+		k := plugin.KindOf(err)
+		if err == nil || k != plugin.ErrAuth && k != plugin.ErrQuota {
+			return l, err
+		}
+		r.acc.Report(ctx, u.ID, err)
+	}
+	return f.List(ctx, link, password, nil)
+}
+
+// CheckResult is the availability of a link before departure (waybill).
 type CheckResult struct {
 	URL    string              `json:"url"`
 	Hoster string              `json:"hoster"`
@@ -123,12 +163,36 @@ type CheckResult struct {
 	Size   int64               `json:"size"`
 	Online plugin.Availability `json:"online"`
 	Note   string              `json:"note"`
+	Folder int                 `json:"folder,omitempty"` // folder link: number of files inside
 }
 
-// Check vérifie un lien : page du transporteur s'il a un plugin, sinon sonde HTTP.
+// Check checks a link: carrier page if it has a plugin, otherwise an HTTP probe.
 func (r *Resolver) Check(ctx context.Context, link string) CheckResult {
 	res := CheckResult{URL: link, Hoster: r.HosterOf(link), Size: -1, Online: plugin.Unknown}
 	if h := r.reg.HosterFor(link); h != nil {
+		if f, ok := folderOf(h, link); ok {
+			l, err := r.list(ctx, h, f, link, "")
+			switch {
+			case plugin.KindOf(err) == plugin.ErrOffline:
+				res.Online, res.Note = plugin.Offline, err.Error()
+			case err != nil:
+				res.Note = err.Error()
+			default:
+				res.Name, res.Online, res.Folder = l.Name, plugin.Online, len(l.Files)
+				if len(l.Files) == 0 {
+					res.Online = plugin.Offline
+				}
+				res.Size = 0
+				for _, e := range l.Files {
+					if e.Size < 0 {
+						res.Size = -1
+						break
+					}
+					res.Size += e.Size
+				}
+			}
+			return res
+		}
 		info, err := h.Check(ctx, link)
 		if err != nil {
 			res.Note = err.Error()
@@ -137,11 +201,11 @@ func (r *Resolver) Check(ctx context.Context, link string) CheckResult {
 		res.Name, res.Size, res.Online = info.Name, info.Size, info.Online
 		return res
 	}
-	info, err := r.client.Probe(ctx, link)
+	info, err := r.client.Probe(ctx, link, nil)
 	switch {
 	case err == nil && strings.HasPrefix(strings.ToLower(info.ContentType), "text/html"):
 		if len(r.acc.DebridsFor(ctx, hostname(link))) == 0 {
-			res.Note = "page web : aucun transporteur ni transitaire pour ce lien"
+			res.Note = "web page: no carrier or forwarder for this link"
 		}
 	case err == nil:
 		res.Name, res.Size, res.Online = info.Filename, info.Size, plugin.Online

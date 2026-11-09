@@ -1,5 +1,5 @@
-// Package auth gère le mot de passe unique de Fret, les sessions du navigateur et les jetons d'API.
-// Les jetons ne sont jamais stockés en clair : la base ne contient que leur hash SHA-256.
+// Package auth manages Fret's single password, browser sessions and API tokens.
+// Tokens are never stored in clear: the database only holds their SHA-256 hash.
 package auth
 
 import (
@@ -26,25 +26,25 @@ const (
 )
 
 var (
-	ErrAlreadySetUp   = errors.New("le mot de passe est déjà défini")
-	ErrNotSetUp       = errors.New("aucun mot de passe défini")
-	ErrWeakPassword   = errors.New("le mot de passe doit faire au moins 8 caractères")
-	ErrBadCredentials = errors.New("mot de passe incorrect")
-	ErrNotFound       = errors.New("introuvable")
+	ErrAlreadySetUp   = errors.New("the password is already set")
+	ErrNotSetUp       = errors.New("no password set")
+	ErrWeakPassword   = errors.New("the password must be at least 8 characters long")
+	ErrBadCredentials = errors.New("wrong password")
+	ErrNotFound       = errors.New("not found")
 )
 
-// Service regroupe les opérations d'authentification.
+// Service groups the authentication operations.
 type Service struct {
 	store *store.Store
 	now   func() time.Time
 }
 
-// New crée le service.
+// New creates the service.
 func New(s *store.Store) *Service {
 	return &Service{store: s, now: time.Now}
 }
 
-// SetupRequired indique si aucun mot de passe n'a encore été défini (premier lancement).
+// SetupRequired reports whether no password has been set yet (first run).
 func (s *Service) SetupRequired(ctx context.Context) (bool, error) {
 	_, err := s.passwordHash(ctx)
 	if errors.Is(err, ErrNotSetUp) {
@@ -53,7 +53,7 @@ func (s *Service) SetupRequired(ctx context.Context) (bool, error) {
 	return false, err
 }
 
-// Setup définit le mot de passe au premier lancement et ouvre une session.
+// Setup sets the password on first run and opens a session.
 func (s *Service) Setup(ctx context.Context, password, userAgent string) (Session, error) {
 	if err := checkPassword(password); err != nil {
 		return Session{}, err
@@ -63,7 +63,7 @@ func (s *Service) Setup(ctx context.Context, password, userAgent string) (Sessio
 		return Session{}, err
 	}
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		// Vérifié dans la transaction : deux assistants ouverts en même temps ne peuvent pas tous deux réussir.
+		// Checked inside the transaction: two setup wizards open at once cannot both succeed.
 		if _, err := q.GetSetting(ctx, passwordKey); err == nil {
 			return ErrAlreadySetUp
 		} else if !errors.Is(err, sql.ErrNoRows) {
@@ -77,7 +77,7 @@ func (s *Service) Setup(ctx context.Context, password, userAgent string) (Sessio
 	return s.newSession(ctx, userAgent)
 }
 
-// Login vérifie le mot de passe et ouvre une session.
+// Login checks the password and opens a session.
 func (s *Service) Login(ctx context.Context, password, userAgent string) (Session, error) {
 	hash, err := s.passwordHash(ctx)
 	if err != nil {
@@ -93,7 +93,7 @@ func (s *Service) Login(ctx context.Context, password, userAgent string) (Sessio
 	return s.newSession(ctx, userAgent)
 }
 
-// ChangePassword remplace le mot de passe et ferme toutes les sessions ouvertes.
+// ChangePassword replaces the password and closes every open session.
 func (s *Service) ChangePassword(ctx context.Context, current, next string) error {
 	hash, err := s.passwordHash(ctx)
 	if err != nil {
@@ -119,7 +119,7 @@ func (s *Service) ChangePassword(ctx context.Context, current, next string) erro
 	})
 }
 
-// Session est une session de navigateur. Token n'est connu qu'à la création.
+// Session is a browser session. Token is only known at creation.
 type Session struct {
 	Token     string
 	ExpiresAt time.Time
@@ -144,8 +144,8 @@ func (s *Service) newSession(ctx context.Context, userAgent string) (Session, er
 	return Session{Token: token, ExpiresAt: expires}, nil
 }
 
-// CheckSession valide un jeton de session. Une session utilisée dans la seconde moitié de sa vie est prolongée ;
-// la nouvelle échéance est alors renvoyée (zéro sinon) pour que l'appelant renouvelle le cookie.
+// CheckSession validates a session token. A session used in the second half of its lifetime is extended;
+// the new expiry is then returned (zero otherwise) so the caller can renew the cookie.
 func (s *Service) CheckSession(ctx context.Context, token string) (renewed time.Time, err error) {
 	if token == "" {
 		return time.Time{}, ErrNotFound
@@ -168,17 +168,17 @@ func (s *Service) CheckSession(ctx context.Context, token string) (renewed time.
 	return renewed, nil
 }
 
-// Logout ferme une session.
+// Logout closes a session.
 func (s *Service) Logout(ctx context.Context, token string) error {
 	return s.store.DeleteSession(ctx, hashToken(token))
 }
 
-// PurgeExpired supprime les sessions expirées.
+// PurgeExpired deletes expired sessions.
 func (s *Service) PurgeExpired(ctx context.Context) error {
 	return s.store.DeleteExpiredSessions(ctx, s.now().Unix())
 }
 
-// APIToken décrit un jeton d'API, sans sa valeur secrète.
+// APIToken describes an API token, without its secret value.
 type APIToken struct {
 	ID         int64      `json:"id"`
 	Name       string     `json:"name"`
@@ -196,11 +196,11 @@ func toAPIToken(id int64, name, prefix string, created, lastUsed int64) APIToken
 	return t
 }
 
-// CreateAPIToken crée un jeton et renvoie sa valeur en clair, qui ne sera plus jamais affichée.
+// CreateAPIToken creates a token and returns its clear value, which will never be shown again.
 func (s *Service) CreateAPIToken(ctx context.Context, name string) (APIToken, string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > 60 {
-		return APIToken{}, "", errors.New("le nom du jeton doit faire entre 1 et 60 caractères")
+		return APIToken{}, "", errors.New("the token name must be 1 to 60 characters long")
 	}
 	token, hash, err := newToken(tokenPrefix)
 	if err != nil {
@@ -215,7 +215,7 @@ func (s *Service) CreateAPIToken(ctx context.Context, name string) (APIToken, st
 	return toAPIToken(row.ID, row.Name, row.Prefix, row.CreatedAt, row.LastUsedAt), token, nil
 }
 
-// CheckAPIToken valide un jeton d'API et note sa dernière utilisation.
+// CheckAPIToken validates an API token and records its last use.
 func (s *Service) CheckAPIToken(ctx context.Context, token string) error {
 	if !strings.HasPrefix(token, tokenPrefix) {
 		return ErrNotFound
@@ -228,13 +228,13 @@ func (s *Service) CheckAPIToken(ctx context.Context, token string) error {
 		return err
 	}
 	now := s.now().Unix()
-	if now-row.LastUsedAt >= 60 { // éviter une écriture par requête
+	if now-row.LastUsedAt >= 60 { // avoid one write per request
 		return s.store.TouchAPIToken(ctx, db.TouchAPITokenParams{LastUsedAt: now, ID: row.ID})
 	}
 	return nil
 }
 
-// ListAPITokens liste les jetons d'API.
+// ListAPITokens lists the API tokens.
 func (s *Service) ListAPITokens(ctx context.Context) ([]APIToken, error) {
 	rows, err := s.store.ListAPITokens(ctx)
 	if err != nil {
@@ -247,7 +247,7 @@ func (s *Service) ListAPITokens(ctx context.Context) ([]APIToken, error) {
 	return out, nil
 }
 
-// DeleteAPIToken révoque un jeton.
+// DeleteAPIToken revokes a token.
 func (s *Service) DeleteAPIToken(ctx context.Context, id int64) error {
 	n, err := s.store.DeleteAPIToken(ctx, id)
 	if err != nil {
@@ -289,7 +289,7 @@ func checkPassword(p string) error {
 	return nil
 }
 
-// newToken génère 32 octets aléatoires encodés en base64 URL, préfixés, et leur hash.
+// newToken generates 32 random bytes encoded as URL-safe base64, with a prefix, and their hash.
 func newToken(prefix string) (token string, hash []byte, err error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

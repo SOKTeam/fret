@@ -1,8 +1,8 @@
-// Package clicknload est la collecte : un serveur compatible Click'n'Load (port 9666) qui reçoit
-// les liens envoyés par les sites et extensions de navigateur, comme JDownloader ou pyLoad.
+// Package clicknload is the collection service: a Click'n'Load compatible server (port 9666) that receives
+// links sent by websites and browser extensions, like JDownloader or pyLoad.
 //
-// Points d'entrée : GET /jdcheck.js (détection), POST /flash/add (liens en clair),
-// POST /flash/addcrypted2 (liens chiffrés AES-128-CBC, clé fournie par une fonction JavaScript « jk »).
+// Endpoints: GET /jdcheck.js (detection), POST /flash/add (plain links),
+// POST /flash/addcrypted2 (AES-128-CBC encrypted links, key given by a JavaScript "jk" function).
 package clicknload
 
 import (
@@ -26,23 +26,23 @@ import (
 	"github.com/laidwin/fret/internal/store"
 )
 
-const settingsKey = "collecte.settings"
+const settingsKey = "collect.settings"
 
-// Settings règlent la collecte.
+// Settings configure the collection.
 type Settings struct {
-	Enabled bool `json:"enabled"` // la collecte répond aux sites
-	Confirm bool `json:"confirm"` // les envois collectés attendent une confirmation avant de partir
+	Enabled bool `json:"enabled"` // collection answers websites
+	Confirm bool `json:"confirm"` // collected packages wait for confirmation before leaving
 }
 
-// DefaultSettings : collecte active, confirmation demandée (n'importe quelle page web peut envoyer des liens).
+// DefaultSettings: collection on, confirmation required (any web page can send links).
 var DefaultSettings = Settings{Enabled: true, Confirm: true}
 
-// Adder crée un envoi (le quai).
+// Adder creates a package (the queue).
 type Adder interface {
 	AddPackage(ctx context.Context, in queue.NewPackage) (queue.PackageView, error)
 }
 
-// Server est la collecte.
+// Server is the collection service.
 type Server struct {
 	st  *store.Store
 	q   Adder
@@ -52,7 +52,7 @@ type Server struct {
 	settings Settings
 }
 
-// New crée la collecte et charge ses réglages.
+// New creates the collection service and loads its settings.
 func New(ctx context.Context, st *store.Store, q Adder, log *slog.Logger) (*Server, error) {
 	s := &Server{st: st, q: q, log: log, settings: DefaultSettings}
 	if _, err := st.LoadJSON(ctx, settingsKey, &s.settings); err != nil {
@@ -61,14 +61,14 @@ func New(ctx context.Context, st *store.Store, q Adder, log *slog.Logger) (*Serv
 	return s, nil
 }
 
-// Settings renvoie les réglages.
+// Settings returns the settings.
 func (s *Server) Settings() Settings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.settings
 }
 
-// UpdateSettings enregistre les réglages ; ils s'appliquent à la requête suivante.
+// UpdateSettings stores the settings; they apply from the next request.
 func (s *Server) UpdateSettings(ctx context.Context, in Settings) (Settings, error) {
 	if err := s.st.SaveJSON(ctx, settingsKey, in); err != nil {
 		return Settings{}, err
@@ -79,7 +79,7 @@ func (s *Server) UpdateSettings(ctx context.Context, in Settings) (Settings, err
 	return in, nil
 }
 
-// Run écoute sur addr jusqu'à l'annulation de ctx. Une adresse vide désactive la collecte.
+// Run listens on addr until ctx is cancelled. An empty address disables the collection.
 func (s *Server) Run(ctx context.Context, addr string) error {
 	if addr == "" {
 		return nil
@@ -87,7 +87,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
-		return fmt.Errorf("collecte : écoute sur %s : %w", addr, err)
+		return fmt.Errorf("collection: listening on %s: %w", addr, err)
 	}
 	srv := &http.Server{
 		Handler:           s.Handler(),
@@ -95,7 +95,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 	}
-	s.log.Info("collecte Click'n'Load à l'écoute", "addr", ln.Addr().String())
+	s.log.Info("Click'n'Load collection listening", "addr", ln.Addr().String())
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -108,7 +108,7 @@ func (s *Server) Run(ctx context.Context, addr string) error {
 	return nil
 }
 
-// Handler renvoie le routeur de la collecte.
+// Handler returns the collection router.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/jdcheck.js", s.jdcheck)
@@ -127,7 +127,7 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-// jdcheck permet aux sites de détecter un gestionnaire compatible.
+// jdcheck lets websites detect a compatible download manager.
 func (s *Server) jdcheck(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	_, _ = w.Write([]byte("jdownloader=true;\nvar version='fret';\n"))
@@ -164,47 +164,47 @@ func (s *Server) addCrypted(w http.ResponseWriter, r *http.Request) {
 	}
 	links, err := Decrypt(r.Form.Get("jk"), r.Form.Get("crypted"))
 	if err != nil {
-		s.log.Warn("collecte : liens chiffrés illisibles", "err", err)
+		s.log.Warn("collection: unreadable encrypted links", "err", err)
 		http.Error(w, "failed "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	s.collect(w, r, links)
 }
 
-// collect crée l'envoi, bloqué jusqu'à confirmation si le réglage le demande.
+// collect creates the package, held until confirmation if the setting asks for it.
 func (s *Server) collect(w http.ResponseWriter, r *http.Request, links []string) {
 	source := strings.TrimSpace(r.Form.Get("source"))
 	name := strings.TrimSpace(r.Form.Get("package"))
 	if name == "" {
-		name = "Collecte"
+		name = "Collection"
 		if u, err := url.Parse(source); err == nil && u.Hostname() != "" {
-			name = "Collecte depuis " + strings.TrimPrefix(u.Hostname(), "www.")
+			name = "Collected from " + strings.TrimPrefix(u.Hostname(), "www.")
 		}
 	}
 	password := strings.TrimSpace(strings.SplitN(r.Form.Get("passwords"), "\n", 2)[0])
 
 	p, err := s.q.AddPackage(r.Context(), queue.NewPackage{
 		Name: name, Links: links, Password: password,
-		Hold: s.Settings().Confirm, Source: "collecte",
+		Hold: s.Settings().Confirm, Source: "collect",
 	})
 	if err != nil {
-		s.log.Warn("collecte refusée", "source", source, "err", err)
+		s.log.Warn("collection refused", "source", source, "err", err)
 		http.Error(w, "failed "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	s.log.Info("envoi collecté", "package", p.ID, "name", p.Name, "files", len(p.Files), "source", source)
+	s.log.Info("package collected", "package", p.ID, "name", p.Name, "files", len(p.Files), "source", source)
 	_, _ = w.Write([]byte("success\r\n"))
 }
 
-// jkKeyRe extrait la clé de la fonction « jk » : function f(){ return '31323334…'; }.
+// jkKeyRe extracts the key from the "jk" function: function f(){ return '31323334…'; }.
 var jkKeyRe = regexp.MustCompile(`['"]([0-9a-fA-F]{32})['"]`)
 
-// Decrypt déchiffre les liens d'un « addcrypted2 » : clé AES-128 tirée de jk (sans exécuter de JavaScript),
-// vecteur d'initialisation égal à la clé, liens séparés par des retours à la ligne.
+// Decrypt decrypts the links of an "addcrypted2": AES-128 key taken from jk (without running JavaScript),
+// initialisation vector equal to the key, links separated by line breaks.
 func Decrypt(jk, crypted string) ([]string, error) {
 	m := jkKeyRe.FindStringSubmatch(jk)
 	if m == nil {
-		return nil, errors.New("clé introuvable dans jk")
+		return nil, errors.New("key not found in jk")
 	}
 	key, err := hex.DecodeString(m[1])
 	if err != nil {
@@ -212,17 +212,17 @@ func Decrypt(jk, crypted string) ([]string, error) {
 	}
 	data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(strings.ReplaceAll(crypted, " ", "+")))
 	if err != nil {
-		return nil, fmt.Errorf("données chiffrées illisibles : %w", err)
+		return nil, fmt.Errorf("unreadable encrypted data: %w", err)
 	}
 	if len(data) == 0 || len(data)%aes.BlockSize != 0 {
-		return nil, errors.New("taille des données chiffrées invalide")
+		return nil, errors.New("invalid encrypted data size")
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
 	}
 	plain := make([]byte, len(data))
-	cipher.NewCBCDecrypter(block, key).CryptBlocks(plain, data) //nolint:gosec // IV = clé : imposé par le protocole Click'n'Load
+	cipher.NewCBCDecrypter(block, key).CryptBlocks(plain, data) //nolint:gosec // IV = key: imposed by the Click'n'Load protocol
 	text := strings.TrimRight(string(plain), "\x00")
 	var links []string
 	for _, l := range strings.FieldsFunc(text, func(r rune) bool { return r == '\n' || r == '\r' }) {
@@ -231,7 +231,7 @@ func Decrypt(jk, crypted string) ([]string, error) {
 		}
 	}
 	if len(links) == 0 {
-		return nil, errors.New("aucun lien après déchiffrement")
+		return nil, errors.New("no link after decryption")
 	}
 	return links, nil
 }

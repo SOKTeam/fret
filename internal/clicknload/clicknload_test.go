@@ -18,7 +18,7 @@ import (
 	"github.com/laidwin/fret/internal/store"
 )
 
-// encrypt produit des données « addcrypted2 » comme le ferait un site.
+// encrypt produces "addcrypted2" data the way a website would.
 func encrypt(t *testing.T, keyHex string, links string) string {
 	t.Helper()
 	key, _ := hex.DecodeString(keyHex)
@@ -40,13 +40,13 @@ func TestDecrypt(t *testing.T) {
 	if err != nil || len(links) != 2 || links[1] != "https://1fichier.com/?bbbb" {
 		t.Fatalf("Decrypt = %v, %v", links, err)
 	}
-	// Certains sites envoient le base64 dans un formulaire : les « + » deviennent des espaces.
+	// Some websites send the base64 in a form: "+" become spaces.
 	if _, err := Decrypt(jk, strings.ReplaceAll(crypted, "+", " ")); err != nil {
-		t.Errorf("base64 avec espaces : %v", err)
+		t.Errorf("base64 with spaces: %v", err)
 	}
-	for _, bad := range [][2]string{{"function f(){return 1;}", crypted}, {jk, "pas du base64 !"}, {jk, "YWJj"}} {
+	for _, bad := range [][2]string{{"function f(){return 1;}", crypted}, {jk, "not base64 !"}, {jk, "YWJj"}} {
 		if _, err := Decrypt(bad[0], bad[1]); err == nil {
-			t.Errorf("Decrypt(%q, %q) aurait dû échouer", bad[0], bad[1])
+			t.Errorf("Decrypt(%q, %q) should have failed", bad[0], bad[1])
 		}
 	}
 }
@@ -57,7 +57,7 @@ func (f *fakeQueue) AddPackage(_ context.Context, in queue.NewPackage) (queue.Pa
 	f.got = append(f.got, in)
 	links, _ := queue.ParseLinks(in.Links)
 	if len(links) == 0 {
-		return queue.PackageView{}, &queue.InputError{Msg: "aucun lien"}
+		return queue.PackageView{}, &queue.InputError{Msg: "no link"}
 	}
 	return queue.PackageView{ID: 1, Name: in.Name}, nil
 }
@@ -104,32 +104,32 @@ func TestCollectFlow(t *testing.T) {
 	}
 
 	code, body := post(t, srv.URL+"/flash/add", url.Values{
-		"urls": {"https://exemple.fr/a.zip\nhttps://exemple.fr/b.zip"}, "source": {"https://www.site.example/page"},
-		"passwords": {"motdepasse\nautre"},
+		"urls": {"https://example.com/a.zip\nhttps://example.com/b.zip"}, "source": {"https://www.site.example/page"},
+		"passwords": {"pass-one\nother"},
 	})
 	if code != 200 || body != "success\r\n" {
 		t.Fatalf("flash/add = %d %q", code, body)
 	}
 	got := fq.got[0]
-	if got.Name != "Collecte depuis site.example" || got.Password != "motdepasse" || !got.Hold || got.Source != "collecte" {
-		t.Errorf("envoi collecté = %+v", got)
+	if got.Name != "Collected from site.example" || got.Password != "pass-one" || !got.Hold || got.Source != "collect" {
+		t.Errorf("collected package = %+v", got)
 	}
 
 	const key = "000102030405060708090a0b0c0d0e0f"
 	code, _ = post(t, srv.URL+"/flash/addcrypted2", url.Values{
 		"jk":      {"function f(){ return '" + key + "';}"},
-		"crypted": {encrypt(t, key, "https://exemple.fr/c.rar")},
-		"package": {"Mon envoi"},
+		"crypted": {encrypt(t, key, "https://example.com/c.rar")},
+		"package": {"My shipment"},
 	})
-	if code != 200 || fq.got[1].Name != "Mon envoi" || fq.got[1].Links[0] != "https://exemple.fr/c.rar" {
+	if code != 200 || fq.got[1].Name != "My shipment" || fq.got[1].Links[0] != "https://example.com/c.rar" {
 		t.Errorf("addcrypted2 = %d %+v", code, fq.got[1])
 	}
 
-	if code, _ := post(t, srv.URL+"/flash/add", url.Values{"urls": {"rien"}}); code != 400 {
-		t.Errorf("liens invalides = %d", code)
+	if code, _ := post(t, srv.URL+"/flash/add", url.Values{"urls": {"nothing"}}); code != 400 {
+		t.Errorf("invalid links = %d", code)
 	}
 
-	// Collecte coupée : invisible pour les sites.
+	// Collection turned off: invisible to websites.
 	if _, err := s.UpdateSettings(context.Background(), Settings{Enabled: false}); err != nil {
 		t.Fatal(err)
 	}
@@ -139,6 +139,6 @@ func TestCollectFlow(t *testing.T) {
 	}
 	resp.Body.Close()
 	if resp.StatusCode != 404 {
-		t.Errorf("collecte désactivée : jdcheck = %d", resp.StatusCode)
+		t.Errorf("collection disabled: jdcheck = %d", resp.StatusCode)
 	}
 }

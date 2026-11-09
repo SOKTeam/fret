@@ -3,8 +3,12 @@ package transfer
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"errors"
+	"io"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,7 +30,7 @@ func payload(t *testing.T, n int) []byte {
 	return b
 }
 
-// rangeServer sert data avec support des plages (http.ServeContent).
+// rangeServer serves data with range support (http.ServeContent).
 func rangeServer(t *testing.T, data []byte, hits *atomic.Int64) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +44,7 @@ func rangeServer(t *testing.T, data []byte, hits *atomic.Int64) *httptest.Server
 	return srv
 }
 
-// plainServer sert data sans plages ni taille annoncée.
+// plainServer serves data without ranges or announced size.
 func plainServer(t *testing.T, data []byte) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -65,20 +69,20 @@ func TestProbe(t *testing.T) {
 	data := payload(t, 1000)
 	c := NewClient("fret-test")
 
-	info, err := c.Probe(context.Background(), rangeServer(t, data, nil).URL+"/chemin/archive.part1.rar")
+	info, err := c.Probe(context.Background(), rangeServer(t, data, nil).URL+"/path/archive.part1.rar", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !info.AcceptRanges || info.Size != 1000 || info.Filename != "film.mkv" {
-		t.Errorf("sonde avec plages = %+v", info)
+		t.Errorf("probe with ranges = %+v", info)
 	}
 
-	info, err = c.Probe(context.Background(), plainServer(t, data).URL+"/dossier/video.mp4")
+	info, err = c.Probe(context.Background(), plainServer(t, data).URL+"/folder/video.mp4", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if info.AcceptRanges || info.Filename != "video.mp4" {
-		t.Errorf("sonde sans plages = %+v", info)
+		t.Errorf("probe without ranges = %+v", info)
 	}
 }
 
@@ -94,16 +98,16 @@ func TestProbeErrors(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(code)
 		}))
-		_, err := NewClient("").Probe(context.Background(), srv.URL)
+		_, err := NewClient("").Probe(context.Background(), srv.URL, nil)
 		srv.Close()
 		if err == nil || KindOf(err) != want {
-			t.Errorf("HTTP %d : erreur %v, classe %d, attendu %d", code, err, KindOf(err), want)
+			t.Errorf("HTTP %d: error %v, kind %d, want %d", code, err, KindOf(err), want)
 		}
 	}
 
-	_, err := NewClient("").Probe(context.Background(), "http://127.0.0.1:1/injoignable")
+	_, err := NewClient("").Probe(context.Background(), "http://127.0.0.1:1/unreachable", nil)
 	if KindOf(err) != KindTemporary {
-		t.Errorf("serveur injoignable : %v", err)
+		t.Errorf("server unreachable: %v", err)
 	}
 }
 
@@ -114,17 +118,17 @@ func TestPlan(t *testing.T) {
 	}
 	for i := 1; i < len(segs); i++ {
 		if segs[i].Start != segs[i-1].End+1 {
-			t.Errorf("trou ou chevauchement entre les segments %d et %d", i-1, i)
+			t.Errorf("gap or overlap between segments %d and %d", i-1, i)
 		}
 	}
 	if n := len(Plan(100, true, 4, 60)); n != 1 {
-		t.Errorf("petit fichier découpé en %d segments", n)
+		t.Errorf("small file split into %d segments", n)
 	}
 	if n := len(Plan(100, false, 4, 10)); n != 1 {
-		t.Errorf("fichier sans plages découpé en %d segments", n)
+		t.Errorf("file without ranges split into %d segments", n)
 	}
 	if s := Plan(-1, true, 4, 10); len(s) != 1 || s[0].End != -1 {
-		t.Errorf("taille inconnue : %+v", s)
+		t.Errorf("unknown size: %+v", s)
 	}
 }
 
@@ -139,10 +143,10 @@ func TestDownloadSegmented(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(readFile(t, path), data) {
-		t.Fatal("contenu différent")
+		t.Fatal("content differs")
 	}
 	if hits.Load() != 4 {
-		t.Errorf("%d requêtes, attendu 4 segments", hits.Load())
+		t.Errorf("%d requests, want 4 segments", hits.Load())
 	}
 	if job.Received() != int64(len(data)) {
 		t.Errorf("Received = %d", job.Received())
@@ -154,7 +158,7 @@ func TestDownloadResume(t *testing.T) {
 	srv := rangeServer(t, data, nil)
 	path := filepath.Join(t.TempDir(), "a.fret")
 
-	// Première moitié du 1er segment déjà reçue lors d'une session précédente.
+	// First half of the first segment already received during an earlier session.
 	if err := os.WriteFile(path, append(append([]byte{}, data[:50_000]...), make([]byte, 150_000)...), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +168,7 @@ func TestDownloadResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(readFile(t, path), data) {
-		t.Fatal("contenu différent après reprise")
+		t.Fatal("content differs after resume")
 	}
 }
 
@@ -176,7 +180,7 @@ func TestDownloadStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(readFile(t, path), data) {
-		t.Fatal("contenu différent")
+		t.Fatal("content differs")
 	}
 }
 
@@ -186,7 +190,7 @@ func TestDownloadCutThenResume(t *testing.T) {
 	cut.Store(true)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if cut.Load() && r.Header.Get("Range") == "" {
-			// Annonce tout le fichier mais coupe la connexion après 80 000 octets.
+			// Announces the whole file but cuts the connection after 80,000 bytes.
 			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(data[:80_000])
@@ -200,10 +204,10 @@ func TestDownloadCutThenResume(t *testing.T) {
 	job := &Job{URL: srv.URL, Path: path, Size: 200_000, Segments: Plan(200_000, true, 1, 1)}
 	err := NewClient("").Download(context.Background(), job)
 	if err == nil || KindOf(err) != KindTemporary {
-		t.Fatalf("coupure : erreur %v", err)
+		t.Fatalf("cut: error %v", err)
 	}
 	if got := job.Received(); got != 80_000 {
-		t.Fatalf("progression après coupure = %d", got)
+		t.Fatalf("progress after cut = %d", got)
 	}
 
 	cut.Store(false)
@@ -211,7 +215,7 @@ func TestDownloadCutThenResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(readFile(t, path), data) {
-		t.Fatal("contenu différent après reprise")
+		t.Fatal("content differs after resume")
 	}
 }
 
@@ -221,7 +225,7 @@ func TestDownloadRangeIgnored(t *testing.T) {
 	job := &Job{URL: plainServer(t, data).URL, Path: path, Size: 100_000, Segments: []*Segment{NewSegment(0, 99_999, 10_000)}}
 	err := NewClient("").Download(context.Background(), job)
 	if KindOf(err) != KindRange {
-		t.Fatalf("serveur sans plages pendant une reprise : %v", err)
+		t.Fatalf("server without ranges during a resume: %v", err)
 	}
 }
 
@@ -230,7 +234,7 @@ func TestDownloadStall(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", "1000")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("début"))
+		_, _ = w.Write([]byte("start"))
 		w.(http.Flusher).Flush()
 		<-block
 	}))
@@ -243,7 +247,7 @@ func TestDownloadStall(t *testing.T) {
 	start := time.Now()
 	err := c.Download(context.Background(), job)
 	if KindOf(err) != KindTemporary || time.Since(start) > 5*time.Second {
-		t.Fatalf("transfert bloqué : %v après %s", err, time.Since(start))
+		t.Fatalf("stalled transfer: %v after %s", err, time.Since(start))
 	}
 }
 
@@ -251,16 +255,16 @@ func TestDownloadCancel(t *testing.T) {
 	data := payload(t, 500_000)
 	srv := rangeServer(t, data, nil)
 	ctx, cancel := context.WithCancel(context.Background())
-	// Gabarit très bas : le transfert dure, l'annulation doit l'interrompre net.
+	// Very low gauge: the transfer lasts, cancelling must stop it at once.
 	lim := rate.NewLimiter(rate.Limit(100_000), LimiterBurst)
 	job := &Job{URL: srv.URL, Path: filepath.Join(t.TempDir(), "k.fret"), Size: 500_000, Segments: Plan(500_000, true, 2, 1), Limiter: lim}
 	time.AfterFunc(300*time.Millisecond, cancel)
 	err := NewClient("").Download(ctx, job)
 	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("annulation : %v", err)
+		t.Fatalf("annulation: %v", err)
 	}
 	if r := job.Received(); r == 0 || r >= 500_000 {
-		t.Errorf("progression après annulation = %d", r)
+		t.Errorf("progress after cancel = %d", r)
 	}
 }
 
@@ -273,9 +277,9 @@ func TestDownloadRateLimit(t *testing.T) {
 	if err := NewClient("").Download(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
-	// 600 Ko à 1 Mo/s avec 256 Kio de rafale initiale : au moins ~0,3 s.
+	// 600 kB at 1 MB/s with a 256 KiB initial burst: at least ~0.3 s.
 	if d := time.Since(start); d < 250*time.Millisecond {
-		t.Errorf("gabarit non respecté : %s", d)
+		t.Errorf("gauge not respected: %s", d)
 	}
 }
 
@@ -285,7 +289,7 @@ func TestParseContentRange(t *testing.T) {
 		"bytes 10-19/*":     {10, 19, -1, 1},
 		"bytes 5-4/10":      {0, 0, 0, 0},
 		"bytes 0-10/10":     {0, 0, 0, 0},
-		"octets 0-1/2":      {0, 0, 0, 0},
+		"items 0-1/2":       {0, 0, 0, 0}, // wrong unit
 		"bytes abc-def/100": {0, 0, 0, 0},
 	}
 	for in, want := range cases {
@@ -295,7 +299,79 @@ func TestParseContentRange(t *testing.T) {
 			got[3] = 1
 		}
 		if got != want {
-			t.Errorf("parseContentRange(%q) = %v, attendu %v", in, got, want)
+			t.Errorf("parseContentRange(%q) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+// ctrAt returns an AES-CTR keystream positioned at offset (big-endian 128-bit counter).
+func ctrAt(t *testing.T, key, iv []byte) func(int64) cipher.Stream {
+	t.Helper()
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(off int64) cipher.Stream {
+		ctr := new(big.Int).SetBytes(iv)
+		ctr.Add(ctr, big.NewInt(off/aes.BlockSize))
+		b := ctr.FillBytes(make([]byte, aes.BlockSize))
+		s := cipher.NewCTR(block, b)
+		skip := make([]byte, off%aes.BlockSize)
+		s.XORKeyStream(skip, skip)
+		return s
+	}
+}
+
+func TestDownloadDecryptsSegmentsWithHeaders(t *testing.T) {
+	plain := payload(t, 300_001) // segment boundaries fall inside AES blocks
+	key, iv := payload(t, 16), payload(t, 16)
+	sealed := make([]byte, len(plain))
+	ctrAt(t, key, iv)(0).XORKeyStream(sealed, plain)
+
+	var refused atomic.Int64
+	inner := rangeServer(t, sealed, nil)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("accountToken"); err != nil || c.Value != "tok" {
+			refused.Add(1)
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		r.URL.Host, r.URL.Scheme, r.RequestURI = inner.Listener.Addr().String(), "http", ""
+		resp, err := http.DefaultTransport.RoundTrip(r)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer resp.Body.Close()
+		for k, v := range resp.Header {
+			w.Header()[k] = v
+		}
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.Copy(w, resp.Body)
+	}))
+	t.Cleanup(srv.Close)
+
+	header := http.Header{"Cookie": {"accountToken=tok"}}
+	c := NewClient("")
+	info, err := c.Probe(context.Background(), srv.URL, header)
+	if err != nil || !info.AcceptRanges || info.Size != int64(len(plain)) {
+		t.Fatalf("Probe = %+v, %v", info, err)
+	}
+	path := filepath.Join(t.TempDir(), "secret.bin.fret")
+	// A first segment half received: decryption must resume in the middle of a block.
+	if err := os.WriteFile(path, plain[:33_333], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	segs := Plan(int64(len(plain)), true, 4, 50_000)
+	segs[0] = NewSegment(segs[0].Start, segs[0].End, 33_333)
+	job := &Job{URL: srv.URL, Path: path, Size: int64(len(plain)), Segments: segs, Header: header, Decrypt: ctrAt(t, key, iv)}
+	if err := c.Download(context.Background(), job); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(readFile(t, path), plain) {
+		t.Fatal("decrypted content differs")
+	}
+	if refused.Load() != 0 {
+		t.Errorf("%d requests sent without the expected cookie", refused.Load())
 	}
 }

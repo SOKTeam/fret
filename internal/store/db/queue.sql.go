@@ -12,22 +12,26 @@ import (
 
 const addFileEvent = `-- name: AddFileEvent :exec
 
-INSERT INTO file_events (file_id, status, message, created_at) VALUES (?, ?, ?, ?)
+INSERT INTO file_events (file_id, status, message, code, args, created_at) VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type AddFileEventParams struct {
 	FileID    int64
 	Status    string
 	Message   string
+	Code      string
+	Args      string
 	CreatedAt int64
 }
 
-// ---------- Tracking history (suivi) ----------
+// ---------- Tracking history ----------
 func (q *Queries) AddFileEvent(ctx context.Context, arg AddFileEventParams) error {
 	_, err := q.db.ExecContext(ctx, addFileEvent,
 		arg.FileID,
 		arg.Status,
 		arg.Message,
+		arg.Code,
+		arg.Args,
 		arg.CreatedAt,
 	)
 	return err
@@ -44,15 +48,16 @@ func (q *Queries) ClearPackageUnpackErrors(ctx context.Context, packageID int64)
 
 const createFile = `-- name: CreateFile :one
 
-INSERT INTO files (package_id, url, name, status, error, position, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error
+INSERT INTO files (package_id, url, name, subdir, status, error, position, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir
 `
 
 type CreateFileParams struct {
 	PackageID int64
 	Url       string
 	Name      string
+	Subdir    string
 	Status    string
 	Error     string
 	Position  int64
@@ -60,12 +65,13 @@ type CreateFileParams struct {
 	UpdatedAt int64
 }
 
-// ---------- Files (colis) ----------
+// ---------- Files (parcels) ----------
 func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, error) {
 	row := q.db.QueryRowContext(ctx, createFile,
 		arg.PackageID,
 		arg.Url,
 		arg.Name,
+		arg.Subdir,
 		arg.Status,
 		arg.Error,
 		arg.Position,
@@ -93,6 +99,7 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 		&i.UpdatedAt,
 		&i.Unpacked,
 		&i.UnpackError,
+		&i.Subdir,
 	)
 	return i, err
 }
@@ -115,7 +122,7 @@ type CreatePackageParams struct {
 }
 
 // Note: keep this file ASCII-only, sqlc miscomputes query offsets with multi-byte characters.
-// ---------- Packages (envois) ----------
+// ---------- Packages (shipments) ----------
 func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (Package, error) {
 	row := q.db.QueryRowContext(ctx, createPackage,
 		arg.Name,
@@ -183,7 +190,7 @@ func (q *Queries) FindActiveFileByURL(ctx context.Context, url string) (int64, e
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files WHERE id = ?
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files WHERE id = ?
 `
 
 func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
@@ -209,6 +216,7 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 		&i.UpdatedAt,
 		&i.Unpacked,
 		&i.UnpackError,
+		&i.Subdir,
 	)
 	return i, err
 }
@@ -258,7 +266,7 @@ func (q *Queries) InsertSegment(ctx context.Context, arg InsertSegmentParams) er
 }
 
 const listFileEvents = `-- name: ListFileEvents :many
-SELECT id, file_id, status, message, created_at FROM file_events WHERE file_id = ? ORDER BY id
+SELECT id, file_id, status, message, created_at, code, args FROM file_events WHERE file_id = ? ORDER BY id
 `
 
 func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent, error) {
@@ -276,6 +284,8 @@ func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent
 			&i.Status,
 			&i.Message,
 			&i.CreatedAt,
+			&i.Code,
+			&i.Args,
 		); err != nil {
 			return nil, err
 		}
@@ -291,7 +301,7 @@ func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent
 }
 
 const listFiles = `-- name: ListFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files ORDER BY package_id, position, id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files ORDER BY package_id, position, id
 `
 
 func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
@@ -323,6 +333,7 @@ func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
 			&i.UpdatedAt,
 			&i.Unpacked,
 			&i.UnpackError,
+			&i.Subdir,
 		); err != nil {
 			return nil, err
 		}
@@ -338,7 +349,7 @@ func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
 }
 
 const listFilesByStatus = `-- name: ListFilesByStatus :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files WHERE status IN (/*SLICE:statuses*/?) ORDER BY id
 `
 
 func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]File, error) {
@@ -380,6 +391,7 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 			&i.UpdatedAt,
 			&i.Unpacked,
 			&i.UnpackError,
+			&i.Subdir,
 		); err != nil {
 			return nil, err
 		}
@@ -395,7 +407,7 @@ func (q *Queries) ListFilesByStatus(ctx context.Context, statuses []string) ([]F
 }
 
 const listPackageFiles = `-- name: ListPackageFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error FROM files WHERE package_id = ? ORDER BY position, id
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files WHERE package_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File, error) {
@@ -427,6 +439,7 @@ func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File
 			&i.UpdatedAt,
 			&i.Unpacked,
 			&i.UnpackError,
+			&i.Subdir,
 		); err != nil {
 			return nil, err
 		}
@@ -543,17 +556,23 @@ func (q *Queries) ListUnpackCandidates(ctx context.Context) ([]int64, error) {
 }
 
 const nextQueuedFiles = `-- name: NextQueuedFiles :many
-SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at, f.unpacked, f.unpack_error FROM files f
+SELECT f.id, f.package_id, f.url, f.name, f.size, f.received, f.hoster, f.debrid, f.status, f.error, f.checksum, f.resolved_url, f.attempts, f.wait_until, f.position, f.created_at, f.updated_at, f.unpacked, f.unpack_error, f.subdir FROM files f
 JOIN packages p ON p.id = f.package_id
-WHERE f.status = 'queued'
+WHERE f.status = 'queued' AND p.held = 0
+  AND (p.priority != 'night' OR ?1 = 1)
 ORDER BY CASE p.priority WHEN 'express' THEN 0 WHEN 'standard' THEN 1 ELSE 2 END,
          p.position, f.position, f.id
-LIMIT ?
+LIMIT ?2
 `
 
+type NextQueuedFilesParams struct {
+	AllowNight interface{}
+	MaxFiles   int64
+}
+
 // Next departures: package priority (express, standard, night), then queue order, then order in package.
-func (q *Queries) NextQueuedFiles(ctx context.Context, limit int64) ([]File, error) {
-	rows, err := q.db.QueryContext(ctx, nextQueuedFiles, limit)
+func (q *Queries) NextQueuedFiles(ctx context.Context, arg NextQueuedFilesParams) ([]File, error) {
+	rows, err := q.db.QueryContext(ctx, nextQueuedFiles, arg.AllowNight, arg.MaxFiles)
 	if err != nil {
 		return nil, err
 	}
@@ -581,6 +600,7 @@ func (q *Queries) NextQueuedFiles(ctx context.Context, limit int64) ([]File, err
 			&i.UpdatedAt,
 			&i.Unpacked,
 			&i.UnpackError,
+			&i.Subdir,
 		); err != nil {
 			return nil, err
 		}
@@ -709,7 +729,7 @@ type SetFileUnpackParams struct {
 	ID          int64
 }
 
-// ---------- Unpacking (deballage) ----------
+// ---------- Unpacking ----------
 func (q *Queries) SetFileUnpack(ctx context.Context, arg SetFileUnpackParams) error {
 	_, err := q.db.ExecContext(ctx, setFileUnpack,
 		arg.Unpacked,

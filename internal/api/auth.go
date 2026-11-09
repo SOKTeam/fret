@@ -17,7 +17,7 @@ import (
 
 const sessionCookie = "fret_session"
 
-// requireAuth laisse passer une session valide (cookie) ou un jeton d'API (Authorization: Bearer).
+// requireAuth lets through a valid session (cookie) or an API token (Authorization: Bearer).
 func (s *Server) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.AuthMode == config.AuthNone {
@@ -57,7 +57,7 @@ func (s *Server) authFailure(w http.ResponseWriter, r *http.Request, err error) 
 	s.writeError(w, r, err)
 }
 
-// authenticated indique si la requête porte une session ou un jeton valide, sans rien modifier.
+// authenticated reports whether the request carries a valid session or token, without changing anything.
 func (s *Server) authenticated(r *http.Request) bool {
 	if s.AuthMode == config.AuthNone {
 		return true
@@ -82,9 +82,9 @@ func bearerToken(r *http.Request) (string, bool) {
 	return strings.TrimSpace(token), true
 }
 
-// Secure dépend de la connexion : Fret est souvent servi en HTTP sur le réseau local.
+// Secure depends on the connection: Fret is often served over HTTP on the local network.
 func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {
-	http.SetCookie(w, &http.Cookie{ //nolint:gosec // Secure est activé dès que la requête arrive en HTTPS
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // Secure is enabled as soon as the request arrives over HTTPS
 		Name:     sessionCookie,
 		Value:    token,
 		Path:     "/",
@@ -97,12 +97,12 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, expi
 }
 
 func clearSessionCookie(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{ //nolint:gosec // cookie d'effacement, sans valeur
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // clearing cookie, without a value
 		Name: sessionCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: isHTTPS(r), SameSite: http.SameSiteLaxMode,
 	})
 }
 
-// isHTTPS reconnaît une connexion TLS directe ou derrière un reverse proxy.
+// isHTTPS recognises a direct TLS connection or one behind a reverse proxy.
 func isHTTPS(r *http.Request) bool {
 	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
@@ -133,7 +133,7 @@ type passwordRequest struct {
 
 func (s *Server) authSetup(w http.ResponseWriter, r *http.Request) error {
 	if s.AuthMode == config.AuthNone {
-		return errorf(http.StatusConflict, "auth_disabled", "l'authentification est désactivée (FRET_AUTH=none)")
+		return errorf(http.StatusConflict, "auth_disabled", "authentication is disabled (FRET_AUTH=none)")
 	}
 	var req passwordRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -142,14 +142,14 @@ func (s *Server) authSetup(w http.ResponseWriter, r *http.Request) error {
 	sess, err := s.Auth.Setup(r.Context(), req.Password, r.UserAgent())
 	switch {
 	case errors.Is(err, auth.ErrAlreadySetUp):
-		return errorf(http.StatusConflict, "already_set_up", "le mot de passe est déjà défini")
+		return errorf(http.StatusConflict, "already_set_up", "the password is already set")
 	case errors.Is(err, auth.ErrWeakPassword):
-		return errorf(http.StatusBadRequest, "weak_password", "le mot de passe doit faire au moins %d caractères", auth.MinPasswordLen)
+		return errorf(http.StatusBadRequest, "weak_password", "the password must be at least %d characters long", auth.MinPasswordLen)
 	case err != nil:
 		return err
 	}
 	setSessionCookie(w, r, sess.Token, sess.ExpiresAt)
-	s.log.Info("mot de passe défini au premier lancement")
+	s.log.Info("password set on first run")
 	writeJSON(w, http.StatusCreated, authStateResponse{Mode: s.AuthMode, Authenticated: true})
 	return nil
 }
@@ -162,7 +162,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) error {
 	ip := clientIP(r)
 	if !s.limiter.allow(ip) {
 		w.Header().Set("Retry-After", "60")
-		return errorf(http.StatusTooManyRequests, "too_many_attempts", "trop de tentatives, réessaie dans une minute")
+		return errorf(http.StatusTooManyRequests, "too_many_attempts", "too many attempts, try again in a minute")
 	}
 	var req passwordRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -171,10 +171,10 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) error {
 	sess, err := s.Auth.Login(r.Context(), req.Password, r.UserAgent())
 	switch {
 	case errors.Is(err, auth.ErrNotSetUp):
-		return errorf(http.StatusConflict, "setup_required", "aucun mot de passe défini : termine d'abord le premier lancement")
+		return errorf(http.StatusConflict, "setup_required", "no password set: finish the first run first")
 	case errors.Is(err, auth.ErrBadCredentials):
-		s.log.Warn("échec de connexion", "ip", ip)
-		return errorf(http.StatusUnauthorized, "bad_credentials", "mot de passe incorrect")
+		s.log.Warn("failed sign-in", "ip", ip)
+		return errorf(http.StatusUnauthorized, "bad_credentials", "wrong password")
 	case err != nil:
 		return err
 	}
@@ -196,7 +196,7 @@ func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) error {
 	if s.AuthMode == config.AuthNone {
-		return errorf(http.StatusConflict, "auth_disabled", "l'authentification est désactivée (FRET_AUTH=none)")
+		return errorf(http.StatusConflict, "auth_disabled", "authentication is disabled (FRET_AUTH=none)")
 	}
 	var req struct {
 		Current string `json:"current"`
@@ -208,13 +208,13 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) erro
 	err := s.Auth.ChangePassword(r.Context(), req.Current, req.Next)
 	switch {
 	case errors.Is(err, auth.ErrBadCredentials):
-		return errorf(http.StatusUnauthorized, "bad_credentials", "mot de passe actuel incorrect")
+		return errorf(http.StatusUnauthorized, "bad_credentials", "wrong current password")
 	case errors.Is(err, auth.ErrWeakPassword):
-		return errorf(http.StatusBadRequest, "weak_password", "le mot de passe doit faire au moins %d caractères", auth.MinPasswordLen)
+		return errorf(http.StatusBadRequest, "weak_password", "the password must be at least %d characters long", auth.MinPasswordLen)
 	case err != nil:
 		return err
 	}
-	// Toutes les sessions sont fermées, y compris celle-ci.
+	// Every session is closed, this one included.
 	clearSessionCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
@@ -258,7 +258,7 @@ func (s *Server) deleteToken(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// loginLimiter limite les tentatives de connexion par adresse IP : 5 d'affilée, puis 1 par minute.
+// loginLimiter limits sign-in attempts per IP address: 5 in a row, then 1 per minute.
 type loginLimiter struct {
 	mu       sync.Mutex
 	limiters map[string]*limiterEntry
@@ -285,7 +285,7 @@ func (l *loginLimiter) allow(ip string) bool {
 	return e.lim.Allow()
 }
 
-// cleanup oublie les adresses inactives depuis plus d'une heure.
+// cleanup forgets addresses inactive for more than an hour.
 func (l *loginLimiter) cleanup() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -296,8 +296,8 @@ func (l *loginLimiter) cleanup() {
 	}
 }
 
-// clientIP renvoie l'adresse de la connexion. X-Forwarded-For n'est pas pris en compte :
-// il est falsifiable par le client si aucun proxy de confiance ne le réécrit.
+// clientIP returns the connection address. X-Forwarded-For is ignored:
+// clients can forge it when no trusted proxy rewrites it.
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

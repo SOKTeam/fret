@@ -18,14 +18,14 @@ func TestLoadOrCreateIsStable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if info.Mode().Perm() != 0o600 {
-		t.Errorf("permissions de la clé : %v", info.Mode().Perm())
+		t.Errorf("key file permissions: %v", info.Mode().Perm())
 	}
 
 	sealed, err := a.Seal([]byte("api-key-alldebrid"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Un redémarrage relit la même clé et sait déchiffrer.
+	// A restart reads the same key back and can decrypt.
 	b, err := LoadOrCreate(path)
 	if err != nil {
 		t.Fatal(err)
@@ -44,19 +44,19 @@ func TestTamperingDetected(t *testing.T) {
 	sealed, _ := box.Seal([]byte("secret"))
 	sealed[len(sealed)-1] ^= 1
 	if _, err := box.Open(sealed); err == nil {
-		t.Error("message altéré accepté")
+		t.Error("tampered message accepted")
 	}
 	if _, err := box.Open([]byte{1, 2}); err == nil {
-		t.Error("message tronqué accepté")
+		t.Error("truncated message accepted")
 	}
 }
 
 func TestBadKeyFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "secret.key")
-	if err := os.WriteFile(path, []byte("trop court"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("too short"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := LoadOrCreate(path); err == nil {
-		t.Error("clé de mauvaise taille acceptée")
+		t.Error("key of the wrong size accepted")
 	}
 }

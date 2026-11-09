@@ -1,8 +1,8 @@
-// Package queue est le quai : il fait partir les colis par les portes de quai, suit leur transport,
-// les remet au quai en cas de souci et publie leur progression.
+// Package queue is the dock: it sends files through the dock doors, follows their transport,
+// sends them back to the queue when something goes wrong and publishes their progress.
 //
-// L'état de référence est en base. Le gestionnaire garde en mémoire les transferts en cours (jobs)
-// et sérialise tous les changements de statut pour respecter la machine à états de core.
+// The database holds the reference state. The manager keeps running transfers (jobs) in memory
+// and serialises every status change to follow core's state machine.
 package queue
 
 import (
@@ -27,7 +27,7 @@ import (
 	"github.com/laidwin/fret/internal/transfer"
 )
 
-// Types d'événements publiés sur le bus.
+// Event types published on the bus.
 const (
 	EventPackageUpdated = "package.updated" // PackageView
 	EventPackageRemoved = "package.removed" // {id}
@@ -35,43 +35,43 @@ const (
 	EventFileRemoved    = "file.removed"    // {id, packageId}
 	EventState          = "queue.state"     // State
 	EventProgress       = "progress"        // ProgressEvent
-	EventReordered      = "queue.reordered" // {} : l'ordre des envois a changé, recharger le quai
+	EventReordered      = "queue.reordered" // {}: package order changed, reload the queue
 )
 
-// Raisons d'arrêt d'un transfert, transmises par context.Cause.
+// Reasons a transfer stops, passed through context.Cause.
 var (
-	errPaused   = errors.New("mis de côté")
-	errClosed   = errors.New("quai fermé")
-	errShutdown = errors.New("arrêt de Fret")
-	errDeleted  = errors.New("colis supprimé")
+	errPaused   = errors.New("put aside")
+	errClosed   = errors.New("dock closed")
+	errShutdown = errors.New("shutting down")
+	errDeleted  = errors.New("file deleted")
 )
 
-// Erreurs renvoyées à l'API.
+// Errors returned to the API.
 var (
-	ErrNotFound      = errors.New("introuvable")
-	ErrInvalidAction = errors.New("action impossible dans cet état")
+	ErrNotFound      = errors.New("not found")
+	ErrInvalidAction = errors.New("action not possible in this state")
 )
 
-// Options configure le gestionnaire.
+// Options configures the manager.
 type Options struct {
 	Store       *store.Store
 	Bus         *events.Bus
 	Log         *slog.Logger
 	Client      *transfer.Client
-	Resolver    Resolver // plugins et comptes ; liens directs si nil
-	DownloadDir string   // racine de l'entrepôt
+	Resolver    Resolver // plugins and accounts; direct links if nil
+	DownloadDir string   // warehouse root
 
-	MinSegmentSize   int64         // taille minimale d'un segment (défaut 8 Mio)
-	MaxAttempts      int64         // tentatives avant abandon (défaut 5)
-	RetryBase        time.Duration // premier délai avant nouvel essai, doublé ensuite (défaut 10 s)
-	RetryMax         time.Duration // délai maximal (défaut 10 min)
-	MinWait          time.Duration // douane : attente minimale avant une nouvelle présentation (défaut 30 s)
-	ProgressInterval time.Duration // fréquence des événements de progression (défaut 250 ms)
-	PersistInterval  time.Duration // fréquence de sauvegarde de la progression (défaut 3 s)
+	MinSegmentSize   int64         // minimum segment size (default 8 MiB)
+	MaxAttempts      int64         // attempts before giving up (default 5)
+	RetryBase        time.Duration // first delay before a retry, then doubled (default 10 s)
+	RetryMax         time.Duration // maximum delay (default 10 min)
+	MinWait          time.Duration // customs: minimum wait before presenting again (default 30 s)
+	ProgressInterval time.Duration // progress event frequency (default 250 ms)
+	PersistInterval  time.Duration // progress save frequency (default 3 s)
 	Now              func() time.Time
 }
 
-// Manager est le quai.
+// Manager is the dock.
 type Manager struct {
 	opts     Options
 	resolver Resolver
@@ -84,20 +84,21 @@ type Manager struct {
 	wake    chan struct{}
 	wg      sync.WaitGroup
 
-	statusMu sync.Mutex // sérialise lecture-vérification-écriture des statuts
+	statusMu sync.Mutex // serialises status read-check-write
 
 	unpackQueue chan unpackRequest
 
 	mu             sync.Mutex
 	settings       Settings
+	effective      Effective // settings once the dock hours are applied
 	unpackSettings UnpackSettings
 	jobs           map[int64]*job
-	reserved       map[string]int64 // chemins finaux réservés par un transfert en cours
+	reserved       map[string]int64 // final paths reserved by a running transfer
 	stopping       bool
 	speed          int64
 }
 
-// job est un colis qui occupe une porte de quai.
+// job is a file occupying a dock door.
 type job struct {
 	fileID int64
 	hoster string
@@ -105,12 +106,12 @@ type job struct {
 	done   chan struct{}
 	dl     atomic.Pointer[transfer.Job]
 
-	// progression, mise à jour par la boucle principale uniquement
+	// progress, updated by the main loop only
 	lastReceived int64
 	speed        float64
 }
 
-// New crée le quai et charge ses réglages.
+// New creates the dock and loads its settings.
 func New(ctx context.Context, o Options) (*Manager, error) {
 	if o.MinSegmentSize <= 0 {
 		o.MinSegmentSize = 8 << 20
@@ -163,7 +164,8 @@ func New(ctx context.Context, o Options) (*Manager, error) {
 	if m.resolver == nil {
 		m.resolver = directResolver{}
 	}
-	m.applyLimit(s.SpeedLimit)
+	m.effective = s.Evaluate(m.now())
+	m.applyLimit(m.effective.SpeedLimit)
 	return m, nil
 }
 
@@ -178,7 +180,7 @@ func (m *Manager) applyLimit(limit int64) {
 	m.limiter.SetBurst(int(max(limit/4, transfer.LimiterBurst)))
 }
 
-// Wake demande à l'ordonnanceur de regarder s'il peut faire partir des colis.
+// Wake asks the scheduler to check whether files can leave.
 func (m *Manager) Wake() {
 	select {
 	case m.wake <- struct{}{}:
@@ -186,16 +188,16 @@ func (m *Manager) Wake() {
 	}
 }
 
-// Run fait tourner le quai jusqu'à l'annulation de ctx, puis arrête proprement les transferts.
+// Run runs the dock until ctx is cancelled, then stops the transfers cleanly.
 func (m *Manager) Run(ctx context.Context) error {
 	if err := m.recoverState(ctx); err != nil {
 		if ctx.Err() != nil {
-			return nil // arrêt demandé pendant le démarrage
+			return nil // stop requested during startup
 		}
-		return fmt.Errorf("reprise de l'état du quai : %w", err)
+		return fmt.Errorf("recovering the queue state: %w", err)
 	}
 
-	// Déballeur : une archive à la fois, à côté des transferts. Il s'arrête avec le quai.
+	// Unpacker: one archive at a time, next to the transfers. It stops with the dock.
 	unpackCtx, stopUnpack := context.WithCancel(ctx)
 	unpackDone := make(chan struct{})
 	go func() {
@@ -224,6 +226,7 @@ func (m *Manager) Run(ctx context.Context) error {
 		case <-m.wake:
 			m.schedule(ctx)
 		case <-tick.C:
+			m.applySchedule()
 			m.releaseRetries(ctx)
 			m.schedule(ctx)
 		case <-progress.C:
@@ -234,7 +237,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 }
 
-// recoverState remet au quai ce qui était en cours lors d'un arrêt ou d'un plantage.
+// recoverState sends back to the queue what was running when Fret stopped or crashed.
 func (m *Manager) recoverState(ctx context.Context) error {
 	files, err := m.st.ListFilesByStatus(ctx, []string{
 		string(core.StatusResolving), string(core.StatusWaiting), string(core.StatusDownloading),
@@ -247,47 +250,52 @@ func (m *Manager) recoverState(ctx context.Context) error {
 		switch core.Status(f.Status) {
 		case core.StatusVerifying, core.StatusExtracting:
 			if final, err := m.finalPath(ctx, f); err == nil && fileExists(final) {
-				m.forceStatus(ctx, f, core.StatusFinished, "Livré (contrôle terminé après redémarrage)")
+				m.forceStatus(ctx, f, core.StatusFinished, msg("recovered_delivered", "Delivered (inspection completed after restart)"))
 				continue
 			}
 		}
-		m.forceStatus(ctx, f, core.StatusQueued, "Remis au quai après l'arrêt de Fret")
+		m.forceStatus(ctx, f, core.StatusQueued, msg("requeued_restart", "Back at the dock after Fret stopped"))
 	}
 	if len(files) > 0 {
-		m.log.Info("colis remis au quai après redémarrage", "count", len(files))
+		m.log.Info("files sent back to the queue after restart", "count", len(files))
 	}
 	return nil
 }
 
-// forceStatus écrit un statut sans vérifier la transition : réservé à la reprise au démarrage.
-func (m *Manager) forceStatus(ctx context.Context, f db.File, to core.Status, msg string) {
+// forceStatus writes a status without checking the transition: reserved for startup recovery.
+func (m *Manager) forceStatus(ctx context.Context, f db.File, to core.Status, ev Msg) {
 	now := m.now().Unix()
 	if err := m.st.SetFileStatus(ctx, db.SetFileStatusParams{
 		Status: string(to), Error: "", Attempts: f.Attempts, WaitUntil: 0, UpdatedAt: now, ID: f.ID,
 	}); err != nil {
-		m.log.Error("reprise d'un colis", "file", f.ID, "err", err)
+		m.log.Error("recovering a file", "file", f.ID, "err", err)
 		return
 	}
-	_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{FileID: f.ID, Status: string(to), Message: msg, CreatedAt: now})
+	_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{FileID: f.ID, Status: string(to), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: now})
 }
 
-// schedule fait partir les colis à quai tant qu'il reste des portes libres.
-// Appelée uniquement depuis la boucle de Run : un seul ordonnancement à la fois.
-// Règle de verrouillage : ne jamais appeler transition en tenant m.mu (elle le reprend pour publier).
+// schedule sends queued files off while dock doors are free.
+// Only called from Run's loop: a single scheduling pass at a time.
+// Locking rule: never call transition while holding m.mu (it takes it again to publish).
 func (m *Manager) schedule(ctx context.Context) {
 	m.mu.Lock()
 	free := m.settings.Slots - len(m.jobs)
-	if m.stopping || !m.settings.Open || free <= 0 {
+	eff := m.effective
+	if m.stopping || !eff.Open || free <= 0 {
 		m.mu.Unlock()
 		return
 	}
 	m.mu.Unlock()
 
-	// Plus de candidats que de portes libres : certains transporteurs limitent les départs simultanés
-	// (1fichier sans abonnement : un seul), leurs colis attendent alors leur tour sans bloquer les autres.
-	files, err := m.st.NextQueuedFiles(ctx, int64(free*4+20))
+	// More candidates than free doors: some carriers limit simultaneous departures
+	// (1fichier without a subscription: one), their files then wait their turn without blocking the others.
+	allowNight := int64(0)
+	if eff.Night {
+		allowNight = 1
+	}
+	files, err := m.st.NextQueuedFiles(ctx, db.NextQueuedFilesParams{AllowNight: allowNight, MaxFiles: int64(free*4 + 20)})
 	if err != nil {
-		m.log.Error("lecture du quai", "err", err)
+		m.log.Error("reading the queue", "err", err)
 		return
 	}
 	m.mu.Lock()
@@ -311,16 +319,16 @@ func (m *Manager) schedule(ctx context.Context) {
 			continue
 		}
 		perHoster[f.Hoster]++
-		// Le transfert est enregistré avant le changement de statut : une pause demandée entre les deux
-		// annule son contexte, et le worker la traite dès son démarrage.
+		// The transfer is registered before the status changes: a pause requested in between
+		// cancels its context, and the worker handles it as soon as it starts.
 		jctx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
 		j := &job{fileID: f.ID, hoster: f.Hoster, cancel: cancel, done: make(chan struct{}), lastReceived: f.Received}
 		m.mu.Lock()
 		m.jobs[f.ID] = j
 		m.mu.Unlock()
 
-		if err := m.transition(ctx, f.ID, core.StatusResolving, "Pris en charge", update{}); err != nil {
-			m.log.Warn("départ d'un colis", "file", f.ID, "err", err)
+		if err := m.transition(ctx, f.ID, core.StatusResolving, msg("taken", "Picked up"), update{}); err != nil {
+			m.log.Warn("file departure", "file", f.ID, "err", err)
 			m.mu.Lock()
 			delete(m.jobs, f.ID)
 			m.mu.Unlock()
@@ -338,21 +346,22 @@ func (m *Manager) schedule(ctx context.Context) {
 	}
 }
 
-// releaseRetries remet au quai les avis de passage arrivés à échéance.
+// releaseRetries sends retries and customs waits that are due back to the queue.
 func (m *Manager) releaseRetries(ctx context.Context) {
 	now := m.now().Unix()
 	ids, err := m.st.ReleaseDueRetries(ctx, db.ReleaseDueRetriesParams{UpdatedAt: now, WaitUntil: now})
 	if err != nil {
-		m.log.Error("avis de passage", "err", err)
+		m.log.Error("releasing retries", "err", err)
 		return
 	}
 	for _, id := range ids {
-		_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{FileID: id, Status: string(core.StatusQueued), Message: "Nouvelle présentation", CreatedAt: now})
+		ev := msg("presented_again", "Presented again")
+		_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{FileID: id, Status: string(core.StatusQueued), Message: ev.Text, Code: ev.Code, CreatedAt: now})
 		m.publishFile(ctx, id)
 	}
 }
 
-// shutdown arrête tous les transferts ; ils sauvegardent leur progression et repassent à quai.
+// shutdown stops every transfer; they save their progress and go back to the queue.
 func (m *Manager) shutdown() {
 	m.mu.Lock()
 	m.stopping = true
@@ -363,16 +372,16 @@ func (m *Manager) shutdown() {
 	m.wg.Wait()
 }
 
-// update regroupe les champs modifiés avec un statut.
+// update groups the fields changed along with a status.
 type update struct {
 	Error     string
 	Attempts  *int64
 	WaitUntil int64
 }
 
-// transition change le statut d'un colis si la machine à états l'autorise, note l'étape dans
-// l'historique et publie le colis à jour.
-func (m *Manager) transition(ctx context.Context, id int64, to core.Status, msg string, u update) error {
+// transition changes a file's status if the state machine allows it, records the step in
+// the history and publishes the updated file.
+func (m *Manager) transition(ctx context.Context, id int64, to core.Status, ev Msg, u update) error {
 	m.statusMu.Lock()
 	defer m.statusMu.Unlock()
 
@@ -397,7 +406,7 @@ func (m *Manager) transition(ctx context.Context, id int64, to core.Status, msg 
 		}); err != nil {
 			return err
 		}
-		return q.AddFileEvent(ctx, db.AddFileEventParams{FileID: id, Status: string(to), Message: msg, CreatedAt: now})
+		return q.AddFileEvent(ctx, db.AddFileEventParams{FileID: id, Status: string(to), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: now})
 	})
 	if err != nil {
 		return err
@@ -406,7 +415,7 @@ func (m *Manager) transition(ctx context.Context, id int64, to core.Status, msg 
 	return nil
 }
 
-// publishFile publie l'état courant d'un colis, avec sa progression en mémoire s'il est en transit.
+// publishFile publishes a file's current state, with its in-memory progress while in transit.
 func (m *Manager) publishFile(ctx context.Context, id int64) {
 	f, err := m.st.GetFile(ctx, id)
 	if err != nil {
@@ -429,10 +438,32 @@ func (m *Manager) liveFileView(f db.File) FileView {
 }
 
 func (m *Manager) publishStateLocked() {
-	m.bus.Publish(EventState, State{Settings: m.settings, Active: len(m.jobs), Speed: m.speed})
+	m.bus.Publish(EventState, State{Settings: m.settings, Effective: m.effective, Active: len(m.jobs), Speed: m.speed})
 }
 
-// publishProgress calcule le débit de chaque transfert (moyenne glissante) et publie la progression.
+// applySchedule re-evaluates the dock hours: closing (running transfers go back to the queue),
+// slot gauge, night slot. Does nothing if nothing changed.
+func (m *Manager) applySchedule() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.settings.Evaluate(m.now())
+	if e == m.effective {
+		return
+	}
+	if m.effective.Open && !e.Open {
+		for _, j := range m.jobs {
+			j.cancel(errClosed)
+		}
+	}
+	if e.SpeedLimit != m.effective.SpeedLimit {
+		m.applyLimit(e.SpeedLimit)
+	}
+	m.effective = e
+	m.publishStateLocked()
+	m.Wake()
+}
+
+// publishProgress computes each transfer's speed (moving average) and publishes progress.
 func (m *Manager) publishProgress() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -466,7 +497,7 @@ func (m *Manager) publishProgress() {
 	}
 }
 
-// persistAll sauvegarde la progression de tous les transferts en cours.
+// persistAll saves the progress of every running transfer.
 func (m *Manager) persistAll(ctx context.Context) {
 	m.mu.Lock()
 	jobs := make([]*job, 0, len(m.jobs))
@@ -494,22 +525,22 @@ func (m *Manager) persist(ctx context.Context, j *job) {
 		return q.SetFileReceived(ctx, db.SetFileReceivedParams{Received: dl.Received(), UpdatedAt: now, ID: j.fileID})
 	})
 	if err != nil && !errors.Is(err, context.Canceled) {
-		m.log.Warn("sauvegarde de la progression", "file", j.fileID, "err", err)
+		m.log.Warn("saving progress", "file", j.fileID, "err", err)
 	}
 }
 
-// finalPath renvoie le chemin de livraison d'un colis dans l'entrepôt.
+// finalPath returns a file's delivery path in the warehouse.
 func (m *Manager) finalPath(ctx context.Context, f db.File) (string, error) {
 	if f.Name == "" {
-		return "", errors.New("nom inconnu")
+		return "", errors.New("unknown name")
 	}
 	p, err := m.st.GetPackage(ctx, f.PackageID)
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(m.root, filepath.FromSlash(p.DestDir), f.Name)
+	path := filepath.Join(m.root, filepath.FromSlash(p.DestDir), filepath.FromSlash(f.Subdir), f.Name)
 	if !within(m.root, path) {
-		return "", errors.New("chemin hors de l'entrepôt")
+		return "", errors.New("path outside the warehouse")
 	}
 	return path, nil
 }

@@ -17,24 +17,24 @@ import (
 	"github.com/nwaples/rardecode/v2"
 )
 
-// Erreurs classées du déballage.
+// Classified unpacking errors.
 var (
-	ErrPassword      = errors.New("mot de passe manquant ou incorrect")
-	ErrCorrupt       = errors.New("archive endommagée")
-	ErrMissingVolume = errors.New("volume manquant")
-	ErrUnsupported   = errors.New("archive non prise en charge")
+	ErrPassword      = errors.New("missing or wrong password")
+	ErrCorrupt       = errors.New("damaged archive")
+	ErrMissingVolume = errors.New("missing volume")
+	ErrUnsupported   = errors.New("unsupported archive")
 )
 
-// Result résume un déballage réussi.
+// Result summarises a successful unpacking.
 type Result struct {
 	Files int
 	Bytes int64
 }
 
-// Progress reçoit l'avancement en octets décompressés (total -1 s'il est inconnu).
+// Progress receives progress in decompressed bytes (total -1 if unknown).
 type Progress func(done, total int64)
 
-// entry est un fichier d'archive, quel que soit le format.
+// entry is an archive file, whatever the format.
 type entry struct {
 	name    string
 	dir     bool
@@ -42,19 +42,19 @@ type entry struct {
 	open    func() (io.ReadCloser, error)
 }
 
-// Extract déballe l'archive set (volumes dans dir) dans dest.
-// Le contenu est d'abord écrit dans un dossier temporaire de dest, puis déplacé : en cas d'échec,
-// rien n'est laissé à moitié. Un fichier existant n'est jamais écrasé (suffixe « (2) »…).
+// Extract unpacks the archive set (volumes in dir) into dest.
+// Content is first written to a temporary directory inside dest, then moved: on failure,
+// nothing is left half done. An existing file is never overwritten (suffix "(2)"…).
 func Extract(ctx context.Context, set Set, dir, dest, password string, progress Progress) (Result, error) {
 	for _, v := range set.Volumes {
 		if _, err := os.Stat(filepath.Join(dir, v)); err != nil {
-			return Result{}, fmt.Errorf("%w : %s", ErrMissingVolume, v)
+			return Result{}, fmt.Errorf("%w: %s", ErrMissingVolume, v)
 		}
 	}
 	if err := os.MkdirAll(dest, 0o750); err != nil {
 		return Result{}, err
 	}
-	tmp := filepath.Join(dest, ".fret-deballage-"+randomSuffix())
+	tmp := filepath.Join(dest, ".fret-unpacking-"+randomSuffix())
 	if err := os.Mkdir(tmp, 0o750); err != nil {
 		return Result{}, err
 	}
@@ -90,8 +90,8 @@ func randomSuffix() string {
 	return hex.EncodeToString(b)
 }
 
-// safeJoin rattache un chemin d'archive au dossier root, ou renvoie false s'il tente d'en sortir
-// (« zip slip » : chemin absolu, « .. », lecteur Windows).
+// safeJoin attaches an archive path to the root directory, or returns false if it tries to escape
+// ("zip slip": absolute path, "..", Windows drive).
 func safeJoin(root, name string) (string, bool) {
 	name = strings.ReplaceAll(name, `\`, "/")
 	if name == "" || strings.HasPrefix(name, "/") || filepath.VolumeName(name) != "" || strings.Contains(name, ":") {
@@ -111,7 +111,7 @@ func safeJoin(root, name string) (string, bool) {
 	return filepath.Join(root, clean), true
 }
 
-// writeEntries écrit les entrées dans root, en contrôlant chemins, liens et annulation.
+// writeEntries writes the entries into root, checking paths, links and cancellation.
 func writeEntries(ctx context.Context, root string, entries func(yield func(entry) error) error, total int64, progress Progress) (Result, error) {
 	var res Result
 	var done int64
@@ -121,11 +121,11 @@ func writeEntries(ctx context.Context, root string, entries func(yield func(entr
 			return err
 		}
 		if e.symlink {
-			return nil // jamais de lien symbolique : il pourrait pointer hors de l'entrepôt
+			return nil // never a symbolic link: it could point outside the warehouse
 		}
 		path, ok := safeJoin(root, e.name)
 		if !ok {
-			return fmt.Errorf("%w : chemin dangereux dans l'archive (%q)", ErrCorrupt, e.name)
+			return fmt.Errorf("%w: dangerous path in the archive (%q)", ErrCorrupt, e.name)
 		}
 		if e.dir {
 			return os.MkdirAll(path, 0o750)
@@ -138,7 +138,7 @@ func writeEntries(ctx context.Context, root string, entries func(yield func(entr
 			return err
 		}
 		defer rc.Close()
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640) //nolint:gosec // chemin contrôlé par safeJoin
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640) //nolint:gosec // path checked by safeJoin
 		if err != nil {
 			return err
 		}
@@ -178,15 +178,15 @@ func writeEntries(ctx context.Context, root string, entries func(yield func(entr
 func extractZIP(ctx context.Context, path, root string, progress Progress) (Result, error) {
 	r, err := zip.OpenReader(path)
 	if err != nil {
-		return Result{}, fmt.Errorf("%w : %w", ErrCorrupt, err)
+		return Result{}, fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}
 	defer r.Close()
 	var total int64
 	for _, f := range r.File {
 		if f.Flags&0x1 != 0 {
-			return Result{}, fmt.Errorf("%w : ZIP chiffré (utiliser 7z ou RAR pour les archives protégées)", ErrUnsupported)
+			return Result{}, fmt.Errorf("%w: encrypted ZIP (use 7z or RAR for protected archives)", ErrUnsupported)
 		}
-		total += int64(f.UncompressedSize64) //nolint:gosec // taille annoncée, seulement pour la progression
+		total += int64(f.UncompressedSize64) //nolint:gosec // announced size, only for progress
 	}
 	res, err := writeEntries(ctx, root, func(yield func(entry) error) error {
 		for _, f := range r.File {
@@ -200,7 +200,7 @@ func extractZIP(ctx context.Context, path, root string, progress Progress) (Resu
 		return nil
 	}, total, progress)
 	if errors.Is(err, zip.ErrChecksum) || errors.Is(err, zip.ErrFormat) {
-		return Result{}, fmt.Errorf("%w : %w", ErrCorrupt, err)
+		return Result{}, fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}
 	return res, err
 }
@@ -246,11 +246,11 @@ func rarError(err error) error {
 		errors.Is(err, rardecode.ErrArchivedFileEncrypted):
 		return ErrPassword
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, rardecode.ErrMultiVolume), errors.Is(err, rardecode.ErrBadVolumeNumber):
-		return fmt.Errorf("%w : %w", ErrMissingVolume, err)
+		return fmt.Errorf("%w: %w", ErrMissingVolume, err)
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
 	case strings.HasPrefix(err.Error(), "rardecode:"):
-		return fmt.Errorf("%w : %w", ErrCorrupt, err)
+		return fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}
 	return err
 }
@@ -265,7 +265,7 @@ func extract7z(ctx context.Context, path, root, password string, progress Progre
 	defer r.Close()
 	var total int64
 	for _, f := range r.File {
-		total += int64(f.UncompressedSize) //nolint:gosec // taille annoncée, seulement pour la progression
+		total += int64(f.UncompressedSize) //nolint:gosec // announced size, only for progress
 	}
 	res, err := writeEntries(ctx, root, func(yield func(entry) error) error {
 		for _, f := range r.File {
@@ -293,22 +293,22 @@ func sevenError(err error, password string) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("%w : %w", ErrMissingVolume, err)
+		return fmt.Errorf("%w: %w", ErrMissingVolume, err)
 	case strings.Contains(err.Error(), "sevenzip:"):
-		// Un mot de passe faux donne des données incohérentes, et des en-têtes chiffrés lus sans mot de
-		// passe échouent dès l'ouverture (« error initialising ») sans indiquer le chiffrement. L'archive
-		// ayant passé le contrôle de poids à réception, le mot de passe est l'explication la plus probable.
+		// A wrong password yields inconsistent data, and encrypted headers read without a password
+		// fail at opening ("error initialising") without mentioning encryption. Since the archive
+		// passed the size check on arrival, the password is the most likely explanation.
 		if password != "" || strings.Contains(err.Error(), "initialising") {
 			return ErrPassword
 		}
-		return fmt.Errorf("%w : %w", ErrCorrupt, err)
+		return fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}
 	return err
 }
 
-// ---------- Déplacement final ----------
+// ---------- Final move ----------
 
-// moveAll déplace le contenu de tmp dans dest, sans écraser : un nom pris devient « nom (2).ext ».
+// moveAll moves the content of tmp into dest without overwriting: a taken name becomes "name (2).ext".
 func moveAll(tmp, dest string) error {
 	items, err := os.ReadDir(tmp)
 	if err != nil {

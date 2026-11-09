@@ -19,7 +19,7 @@ import (
 	"github.com/laidwin/fret/internal/queue"
 )
 
-// apiClient parle à un Fret en marche : FRET_URL (défaut http://localhost:8080) et FRET_TOKEN (jeton d'API).
+// apiClient talks to a running Fret: FRET_URL (default http://localhost:8080) and FRET_TOKEN (API token).
 type apiClient struct {
 	base  string
 	token string
@@ -55,7 +55,7 @@ func (c *apiClient) do(method, path string, body, out any) error {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("aucune réponse de Fret sur %s (FRET_URL) : %w", c.base, err)
+		return fmt.Errorf("no answer from Fret at %s (FRET_URL): %w", c.base, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
@@ -64,12 +64,12 @@ func (c *apiClient) do(method, path string, body, out any) error {
 		}
 		_ = json.NewDecoder(resp.Body).Decode(&e)
 		if resp.StatusCode == http.StatusUnauthorized {
-			return errors.New("accès refusé : crée un jeton dans Réglages › Jetons d'API puis exporte FRET_TOKEN")
+			return errors.New("access denied: create a token in Settings › API tokens, then export FRET_TOKEN")
 		}
 		if e.Error.Message != "" {
 			return errors.New(e.Error.Message)
 		}
-		return fmt.Errorf("erreur %s", resp.Status)
+		return fmt.Errorf("error %s", resp.Status)
 	}
 	if out != nil {
 		return json.NewDecoder(resp.Body).Decode(out)
@@ -77,15 +77,15 @@ func (c *apiClient) do(method, path string, body, out any) error {
 	return nil
 }
 
-// cmdAdd : fret add [options] <lien>… (ou « - » pour lire les liens sur l'entrée standard).
+// cmdAdd: fret add [options] <link>… (or "-" to read links from standard input).
 func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	name := fs.String("name", "", "nom de l'envoi")
-	dir := fs.String("dir", "", "sous-dossier de l'entrepôt")
-	priority := fs.String("priority", "standard", "priorité : express | standard | night")
+	name := fs.String("name", "", "shipment name")
+	dir := fs.String("dir", "", "warehouse subfolder")
+	priority := fs.String("priority", "standard", "priority: express | standard | night")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage : fret add [options] <lien>…   (« - » lit les liens sur l'entrée standard)")
+		fmt.Fprintln(stderr, "Usage: fret add [options] <link>…   (\"-\" reads links from standard input)")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -117,9 +117,9 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	fmt.Fprintf(stdout, "Envoi « %s » : %d colis\n", pkg.Name, len(pkg.Files))
+	fmt.Fprintf(stdout, "Shipment \"%s\": %d parcels\n", pkg.Name, len(pkg.Files))
 	for _, f := range pkg.Files {
-		note := "à quai"
+		note := "at the dock"
 		if f.Status == core.StatusDuplicate {
 			note = strings.ToLower(f.Error)
 		}
@@ -128,23 +128,23 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// statusLabels reprend les libellés de docs/brand/DIRECTION.md.
+// statusLabels uses the English wording of docs/brand/DIRECTION.md.
 var statusLabels = map[core.Status]string{
-	core.StatusQueued:      "À quai",
-	core.StatusResolving:   "Chez le transitaire",
-	core.StatusWaiting:     "Retenu en douane",
-	core.StatusDownloading: "En transit",
-	core.StatusRetrying:    "Avis de passage",
-	core.StatusPaused:      "Bloqué au quai",
-	core.StatusVerifying:   "Contrôle à réception",
-	core.StatusExtracting:  "Déballage",
-	core.StatusFinished:    "Livré",
-	core.StatusOffline:     "Retour expéditeur",
-	core.StatusCorrupted:   "Colis endommagé",
-	core.StatusDuplicate:   "Déjà en entrepôt",
+	core.StatusQueued:      "At the dock",
+	core.StatusResolving:   "Picked up",
+	core.StatusWaiting:     "Held at customs",
+	core.StatusDownloading: "In transit",
+	core.StatusRetrying:    "Missed delivery",
+	core.StatusPaused:      "Held at the dock",
+	core.StatusVerifying:   "Inspection on arrival",
+	core.StatusExtracting:  "Unpacking",
+	core.StatusFinished:    "Delivered",
+	core.StatusOffline:     "Return to sender",
+	core.StatusCorrupted:   "Damaged parcel",
+	core.StatusDuplicate:   "Already in the warehouse",
 }
 
-// cmdStatus : fret status - état du quai et des colis.
+// cmdStatus: fret status, state of the dock and its parcels.
 func cmdStatus(stdout, stderr io.Writer) int {
 	var snap queue.Snapshot
 	if err := newAPIClient().do(http.MethodGet, "/queue", nil, &snap); err != nil {
@@ -152,22 +152,22 @@ func cmdStatus(stdout, stderr io.Writer) int {
 		return 1
 	}
 	st := snap.State
-	open := "OUVERT"
-	if !st.Settings.Open {
-		open = "FERMÉ"
+	open := "OPEN"
+	if !st.Effective.Open {
+		open = "CLOSED"
 	}
-	limit := "illimité"
-	if st.Settings.SpeedLimit > 0 {
-		limit = humanBytes(st.Settings.SpeedLimit) + "/s"
+	limit := "unlimited"
+	if st.Effective.SpeedLimit > 0 {
+		limit = humanBytes(st.Effective.SpeedLimit) + "/s"
 	}
-	fmt.Fprintf(stdout, "QUAI %s · portes %d/%d · %s/s · gabarit %s\n\n",
+	fmt.Fprintf(stdout, "DOCK %s · doors %d/%d · %s/s · gauge %s\n\n",
 		open, st.Active, st.Settings.Slots, humanBytes(st.Speed), limit)
 
 	if len(snap.Packages) == 0 {
-		fmt.Fprintln(stdout, "Quai vide.")
+		fmt.Fprintln(stdout, "Empty dock.")
 		return 0
 	}
-	// Largeurs calculées en caractères (et non en octets) pour que les accents n'en décalent pas.
+	// Widths computed in characters (not bytes) so accents do not shift them.
 	type row struct{ number, status, progress, size, name string }
 	var rows [][]row
 	w := row{}
@@ -176,7 +176,7 @@ func cmdStatus(stdout, stderr io.Writer) int {
 		for _, f := range p.Files {
 			progress := "-"
 			if f.Size > 0 {
-				progress = fmt.Sprintf("%.0f %%", float64(f.Received)*100/float64(f.Size))
+				progress = fmt.Sprintf("%.0f%%", float64(f.Received)*100/float64(f.Size))
 			}
 			r := row{f.Number, statusLabels[f.Status], progress, sizeLabel(f.Size), f.Name}
 			w.number = longest(w.number, r.number)
@@ -219,9 +219,9 @@ func sizeLabel(n int64) string {
 	return humanBytes(n)
 }
 
-// humanBytes formate une taille en unités décimales françaises : « 1,4 Go ».
+// humanBytes formats a size in decimal units: "1.4 GB".
 func humanBytes(n int64) string {
-	units := []string{"o", "Ko", "Mo", "Go", "To"}
+	units := []string{"B", "kB", "MB", "GB", "TB"}
 	v := float64(n)
 	i := 0
 	for v >= 1000 && i < len(units)-1 {
@@ -231,5 +231,5 @@ func humanBytes(n int64) string {
 	if i == 0 {
 		return fmt.Sprintf("%d %s", n, units[0])
 	}
-	return strings.Replace(fmt.Sprintf("%.1f %s", v, units[i]), ".", ",", 1)
+	return fmt.Sprintf("%.1f %s", v, units[i])
 }

@@ -17,7 +17,7 @@ type route struct {
 func fake(t *testing.T, routes map[string]route) *Debrid {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/hosts/domains" && r.Header.Get("Authorization") != "Bearer jeton" {
+		if r.URL.Path != "/hosts/domains" && r.Header.Get("Authorization") != "Bearer token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"error":"bad_token","error_code":8}`))
 			return
@@ -45,7 +45,7 @@ func fake(t *testing.T, routes map[string]route) *Debrid {
 	return d
 }
 
-var acc = plugin.Account{APIKey: "jeton"}
+var acc = plugin.Account{APIKey: "token"}
 
 func TestUnrestrict(t *testing.T) {
 	d := fake(t, map[string]route{
@@ -78,13 +78,13 @@ func TestErrors(t *testing.T) {
 		})
 		_, err := d.Unrestrict(context.Background(), "https://h.example/a", "", acc)
 		if plugin.KindOf(err) != c.want {
-			t.Errorf("code %s : classe %d, attendu %d (%v)", c.code, plugin.KindOf(err), c.want, err)
+			t.Errorf("code %s: kind %d, want %d (%v)", c.code, plugin.KindOf(err), c.want, err)
 		}
 	}
 
-	_, err := fake(t, nil).Unrestrict(context.Background(), "https://h.example/a", "", plugin.Account{APIKey: "faux"})
+	_, err := fake(t, nil).Unrestrict(context.Background(), "https://h.example/a", "", plugin.Account{APIKey: "wrong"})
 	if plugin.KindOf(err) != plugin.ErrAuth {
-		t.Errorf("mauvais jeton : %v", err)
+		t.Errorf("bad token: %v", err)
 	}
 }
 

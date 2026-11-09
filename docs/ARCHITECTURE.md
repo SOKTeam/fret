@@ -184,7 +184,7 @@ v1 :
 - Nom de l'envoi : paramètre `package`, sinon « Collecte depuis <site> » ; premier mot de passe de `passwords`.
 - **Confirmation** (par défaut) : n'importe quelle page web visitée peut envoyer des liens, donc l'envoi
   arrive « bloqué » avec un bandeau Expédier / Refuser sur le quai.
-- Adresse : `127.0.0.1:9666` par défaut (binaire), `:9666` dans l'image Docker, `FRET_COLLECTE_ADDR=off`
+- Adresse : `127.0.0.1:9666` par défaut (binaire), `:9666` dans l'image Docker, `FRET_COLLECT_ADDR=off`
   pour couper. Port déjà pris (JDownloader, pyLoad) : Fret démarre sans la collecte.
 
 ## Contrôle à réception

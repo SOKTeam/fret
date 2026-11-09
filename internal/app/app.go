@@ -1,4 +1,4 @@
-// Package app assemble les composants de Fret et gère leur cycle de vie.
+// Package app wires Fret's components together and manages their lifecycle.
 package app
 
 import (
@@ -32,15 +32,15 @@ import (
 
 const shutdownTimeout = 10 * time.Second
 
-// Run démarre Fret et bloque jusqu'à l'annulation de ctx, puis s'arrête proprement.
+// Run starts Fret and blocks until ctx is cancelled, then stops cleanly.
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version string, web fs.FS) error {
 	for _, dir := range []string{cfg.DataDir, cfg.DownloadDir} {
 		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return fmt.Errorf("création de %s : %w", dir, err)
+			return fmt.Errorf("creating %s: %w", dir, err)
 		}
 	}
 
-	// Clé de chiffrement des identifiants de comptes : créée au premier démarrage.
+	// Encryption key for account credentials: created on first start.
 	box, err := secret.LoadOrCreate(filepath.Join(cfg.DataDir, "secret.key"))
 	if err != nil {
 		return err
@@ -59,13 +59,13 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		[]plugin.Hoster{onefichier.New(pluginWeb)},
 		[]plugin.Debrid{alldebrid.New(pluginWeb), realdebrid.New(pluginWeb)},
 	)
-	accs := accounts.New(st, box, registry, log.With("component", "comptes"))
+	accs := accounts.New(st, box, registry, log.With("component", "accounts"))
 	client := transfer.NewClient(ua)
-	resolver := carriers.New(registry, accs, client, log.With("component", "transporteurs"))
+	resolver := carriers.New(registry, accs, client, log.With("component", "carriers"))
 	q, err := queue.New(ctx, queue.Options{
 		Store:       st,
 		Bus:         bus,
-		Log:         log.With("component", "quai"),
+		Log:         log.With("component", "queue"),
 		Client:      client,
 		Resolver:    resolver,
 		DownloadDir: cfg.DownloadDir,
@@ -73,23 +73,23 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	if err != nil {
 		return err
 	}
-	collecte, err := clicknload.New(ctx, st, q, log.With("component", "collecte"))
+	collect, err := clicknload.New(ctx, st, q, log.With("component", "collection"))
 	if err != nil {
 		return err
 	}
 	srv := api.New(api.Deps{
-		Collecte:     collecte,
-		CollecteAddr: cfg.CollecteAddr,
-		Queue:        q,
-		Accounts:     accs,
-		Carriers:     resolver,
-		Auth:         auth.New(st),
-		AuthMode:     cfg.Auth,
-		Bus:          bus,
-		Log:          log,
-		Version:      version,
-		Web:          web,
-		DevCORS:      cfg.DevCORS,
+		Collect:     collect,
+		CollectAddr: cfg.CollectAddr,
+		Queue:       q,
+		Accounts:    accs,
+		Carriers:    resolver,
+		Auth:        auth.New(st),
+		AuthMode:    cfg.Auth,
+		Bus:         bus,
+		Log:         log,
+		Version:     version,
+		Web:         web,
+		DevCORS:     cfg.DevCORS,
 	})
 
 	httpSrv := &http.Server{
@@ -97,14 +97,14 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		Handler:           srv,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
-		WriteTimeout:      60 * time.Second, // le flux SSE lève cette limite pour lui-même
+		WriteTimeout:      60 * time.Second, // the SSE stream lifts this limit for itself
 		IdleTimeout:       120 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
-		return fmt.Errorf("écoute sur %s : %w", cfg.Addr, err)
+		return fmt.Errorf("listening on %s: %w", cfg.Addr, err)
 	}
 
 	purgeCtx, stopPurge := context.WithCancel(ctx)
@@ -112,28 +112,28 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	go srv.RunPurge(purgeCtx)
 	go accs.Run(purgeCtx)
 	go func() {
-		if err := collecte.Run(purgeCtx, cfg.CollecteAddr); err != nil {
-			// Port pris (JDownloader, pyLoad…) : Fret fonctionne sans la collecte.
-			log.Warn("collecte indisponible", "err", err)
+		if err := collect.Run(purgeCtx, cfg.CollectAddr); err != nil {
+			// Port taken (JDownloader, pyLoad…): Fret runs without collection.
+			log.Warn("collection unavailable", "err", err)
 		}
 	}()
 
-	// Le quai a son propre contexte : il s'arrête après le serveur HTTP, pour finir proprement
-	// les transferts et sauvegarder leur progression.
+	// The queue has its own context: it stops after the HTTP server, to finish transfers
+	// cleanly and save their progress.
 	queueCtx, stopQueue := context.WithCancel(context.WithoutCancel(ctx))
 	queueDone := make(chan error, 1)
 	go func() { queueDone <- q.Run(queueCtx) }()
 	defer func() {
 		stopQueue()
 		if err := <-queueDone; err != nil {
-			log.Error("arrêt du quai", "err", err)
+			log.Error("stopping the queue", "err", err)
 		}
 	}()
 
 	if cfg.Auth == config.AuthNone {
-		log.Warn("authentification désactivée (FRET_AUTH=none) : ne pas exposer Fret sans protection devant")
+		log.Warn("authentication disabled (FRET_AUTH=none): do not expose Fret without protection in front")
 	}
-	log.Info("Fret ouvre le quai", "version", version, "addr", displayAddr(ln.Addr()), "data", cfg.DataDir, "entrepot", cfg.DownloadDir)
+	log.Info("Fret is opening the dock", "version", version, "addr", displayAddr(ln.Addr()), "data", cfg.DataDir, "warehouse", cfg.DownloadDir)
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- httpSrv.Serve(ln) }()
@@ -144,17 +144,17 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	case <-ctx.Done():
 	}
 
-	log.Info("fermeture du quai…")
-	bus.Close() // termine les flux SSE en cours, sinon Shutdown les attendrait
+	log.Info("closing the dock…")
+	bus.Close() // ends running SSE streams, otherwise Shutdown would wait for them
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("arrêt du serveur HTTP : %w", err)
+		return fmt.Errorf("stopping the HTTP server: %w", err)
 	}
 	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
-	log.Info("quai fermé")
+	log.Info("dock closed")
 	return nil
 }
 

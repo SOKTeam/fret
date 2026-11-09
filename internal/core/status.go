@@ -1,5 +1,5 @@
-// Package core contient le modèle de domaine de Fret : statuts, priorités, numéros de colis.
-// Le code utilise les termes techniques anglais ; le lexique Fret n'apparaît que dans l'interface.
+// Package core holds Fret's domain model: statuses, priorities, parcel numbers.
+// Code uses technical English terms; the Fret lexicon only appears in the user interface.
 package core
 
 import (
@@ -7,32 +7,32 @@ import (
 	"slices"
 )
 
-// Status est l'état d'un fichier (colis) dans le moteur.
-// Correspondance avec l'interface : docs/brand/DIRECTION.md, section « Statuts ».
+// Status is the state of a file (parcel) in the engine.
+// UI wording: docs/brand/DIRECTION.md, section "Statuses".
 type Status string
 
 const (
-	StatusQueued      Status = "queued"      // À quai
-	StatusResolving   Status = "resolving"   // Chez le transitaire
-	StatusWaiting     Status = "waiting"     // Retenu en douane
-	StatusDownloading Status = "downloading" // En transit
-	StatusRetrying    Status = "retrying"    // Avis de passage
-	StatusPaused      Status = "paused"      // Bloqué au quai
-	StatusVerifying   Status = "verifying"   // Contrôle à réception
-	StatusExtracting  Status = "extracting"  // Déballage
-	StatusFinished    Status = "finished"    // Livré · déballé
-	StatusOffline     Status = "offline"     // Retour expéditeur
-	StatusCorrupted   Status = "corrupted"   // Colis endommagé
-	StatusDuplicate   Status = "duplicate"   // Déjà en entrepôt
+	StatusQueued      Status = "queued"      // At the dock
+	StatusResolving   Status = "resolving"   // Picked up (or at the forwarder)
+	StatusWaiting     Status = "waiting"     // Held at customs
+	StatusDownloading Status = "downloading" // In transit
+	StatusRetrying    Status = "retrying"    // Missed delivery (retry later)
+	StatusPaused      Status = "paused"      // Held at the dock
+	StatusVerifying   Status = "verifying"   // Inspection on arrival
+	StatusExtracting  Status = "extracting"  // Unpacking
+	StatusFinished    Status = "finished"    // Delivered (and unpacked)
+	StatusOffline     Status = "offline"     // Return to sender
+	StatusCorrupted   Status = "corrupted"   // Damaged parcel
+	StatusDuplicate   Status = "duplicate"   // Already in the warehouse
 )
 
-// Statuses liste tous les statuts, dans l'ordre du parcours d'un colis.
+// Statuses lists every status, in the order of a parcel's journey.
 var Statuses = []Status{
 	StatusQueued, StatusResolving, StatusWaiting, StatusDownloading, StatusRetrying, StatusPaused,
 	StatusVerifying, StatusExtracting, StatusFinished, StatusOffline, StatusCorrupted, StatusDuplicate,
 }
 
-// transitions décrit les passages autorisés. Tout passage absent est refusé.
+// transitions describes the allowed moves. Any move not listed is refused.
 var transitions = map[Status][]Status{
 	StatusQueued:      {StatusResolving, StatusPaused, StatusDuplicate},
 	StatusResolving:   {StatusDownloading, StatusWaiting, StatusRetrying, StatusOffline, StatusPaused, StatusQueued, StatusDuplicate},
@@ -42,26 +42,26 @@ var transitions = map[Status][]Status{
 	StatusPaused:      {StatusQueued},
 	StatusVerifying:   {StatusExtracting, StatusFinished, StatusCorrupted, StatusDuplicate},
 	StatusExtracting:  {StatusFinished, StatusCorrupted},
-	// États finaux : seul un renvoi manuel (retour au quai) est possible, sauf le déballage d'un livré.
-	// Livré : renvoi manuel, ou déballage dès que tous les volumes de l'archive sont arrivés.
+	// Terminal states: only a manual resend (back to the queue) is possible, except unpacking a delivered file.
+	// Delivered: manual resend, or unpacking once every volume of the archive has arrived.
 	StatusFinished:  {StatusQueued, StatusExtracting},
 	StatusOffline:   {StatusQueued},
 	StatusCorrupted: {StatusQueued},
 	StatusDuplicate: {StatusQueued},
 }
 
-// Valid indique si s est un statut connu.
+// Valid reports whether s is a known status.
 func (s Status) Valid() bool {
 	_, ok := transitions[s]
 	return ok
 }
 
-// CanTransition indique si le passage de s vers next est autorisé.
+// CanTransition reports whether moving from s to next is allowed.
 func (s Status) CanTransition(next Status) bool {
 	return slices.Contains(transitions[s], next)
 }
 
-// Terminal indique si le colis a fini son parcours (avec ou sans succès).
+// Terminal reports whether the file has finished its journey (successfully or not).
 func (s Status) Terminal() bool {
 	switch s {
 	case StatusFinished, StatusOffline, StatusCorrupted, StatusDuplicate:
@@ -70,7 +70,7 @@ func (s Status) Terminal() bool {
 	return false
 }
 
-// Active indique si le colis occupe une porte de quai.
+// Active reports whether the file occupies a dock door.
 func (s Status) Active() bool {
 	switch s {
 	case StatusResolving, StatusWaiting, StatusDownloading:
@@ -79,16 +79,16 @@ func (s Status) Active() bool {
 	return false
 }
 
-// TransitionError signale un passage d'état interdit.
+// TransitionError reports a forbidden state change.
 type TransitionError struct {
 	From, To Status
 }
 
 func (e *TransitionError) Error() string {
-	return fmt.Sprintf("transition interdite : %s → %s", e.From, e.To)
+	return fmt.Sprintf("forbidden transition: %s → %s", e.From, e.To)
 }
 
-// Transition renvoie une erreur si le passage de from vers to est interdit.
+// Transition returns an error if moving from from to to is forbidden.
 func Transition(from, to Status) error {
 	if !from.Valid() || !to.Valid() || !from.CanTransition(to) {
 		return &TransitionError{From: from, To: to}

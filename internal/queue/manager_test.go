@@ -19,15 +19,16 @@ import (
 	"github.com/laidwin/fret/internal/events"
 	"github.com/laidwin/fret/internal/plugin"
 	"github.com/laidwin/fret/internal/store"
+	"github.com/laidwin/fret/internal/store/db"
 	"github.com/laidwin/fret/internal/transfer"
 )
 
-// origin est un faux serveur de fichiers : /f/<nom> sert un contenu aléatoire de taille fixe.
+// origin is a fake file server: /f/<name> serves random content of a fixed size.
 type origin struct {
 	srv      *httptest.Server
 	data     []byte
-	slow     atomic.Bool  // ralentit fortement l'envoi
-	failures atomic.Int64 // nombre de prochaines requêtes à faire échouer en 503
+	slow     atomic.Bool  // slows sending down heavily
+	failures atomic.Int64 // number of upcoming requests to fail with 503
 }
 
 func newOrigin(t *testing.T, size int) *origin {
@@ -36,12 +37,12 @@ func newOrigin(t *testing.T, size int) *origin {
 	_, _ = rand.Read(o.data)
 	o.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case strings.HasPrefix(r.URL.Path, "/mort/"):
+		case strings.HasPrefix(r.URL.Path, "/dead/"):
 			http.NotFound(w, r)
 			return
 		case o.failures.Load() > 0:
 			o.failures.Add(-1)
-			http.Error(w, "occupé", http.StatusServiceUnavailable)
+			http.Error(w, "busy", http.StatusServiceUnavailable)
 			return
 		}
 		var body io.ReadSeeker = bytes.NewReader(o.data)
@@ -56,7 +57,7 @@ func newOrigin(t *testing.T, size int) *origin {
 
 func (o *origin) url(name string) string { return o.srv.URL + "/f/" + name }
 
-// slowReader livre 4 Ko toutes les 20 ms (~200 Ko/s).
+// slowReader delivers 4 kB every 20 ms (~200 kB/s).
 type slowReader struct{ r *bytes.Reader }
 
 func (s *slowReader) Read(p []byte) (int, error) {
@@ -117,7 +118,7 @@ func (h *harness) stop() {
 	}
 	h.cancel()
 	if err := <-h.done; err != nil {
-		h.t.Errorf("arrêt du quai : %v", err)
+		h.t.Errorf("stopping the queue: %v", err)
 	}
 	h.cancel = nil
 	h.bus.Close()
@@ -150,7 +151,7 @@ func (h *harness) waitStatus(id int64, want core.Status) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	f, _ := h.st.GetFile(context.Background(), id)
-	h.t.Fatalf("colis %d : statut %s (%s), attendu %s", id, f.Status, f.Error, want)
+	h.t.Fatalf("file %d: status %s (%s), want %s", id, f.Status, f.Error, want)
 }
 
 func (h *harness) waitReceived(id int64, atLeast int64) {
@@ -162,7 +163,7 @@ func (h *harness) waitReceived(id int64, atLeast int64) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	h.t.Fatalf("colis %d : moins de %d octets reçus", id, atLeast)
+	h.t.Fatalf("file %d: fewer than %d bytes received", id, atLeast)
 }
 
 func (h *harness) history(id int64) []string {
@@ -184,60 +185,60 @@ func assertFile(t *testing.T, path string, want []byte) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Fatalf("%s : contenu différent (%d octets au lieu de %d)", path, len(got), len(want))
+		t.Fatalf("%s: content differs (%d bytes instead of %d)", path, len(got), len(want))
 	}
 }
 
 func TestDeliverPackage(t *testing.T) {
 	o := newOrigin(t, 300_000)
 	h := newHarness(t, nil, "")
-	p := h.add("séries/doc", o.url("a.mkv")+"\n"+o.url("b.mkv")+"  pas-un-lien")
-	if len(p.Files) != 2 || p.Dir != "séries/doc" || p.Name != "Envoi de 2 colis" {
-		t.Fatalf("envoi créé : %+v", p)
+	p := h.add("series/doc", o.url("a.mkv")+"\n"+o.url("b.mkv")+"  not-a-link")
+	if len(p.Files) != 2 || p.Dir != "series/doc" || p.Name != "Shipment of 2 parcels" {
+		t.Fatalf("package created: %+v", p)
 	}
 	for _, f := range p.Files {
 		h.waitStatus(f.ID, core.StatusFinished)
 	}
-	assertFile(t, filepath.Join(h.root, "séries", "doc", "a.mkv"), o.data)
-	assertFile(t, filepath.Join(h.root, "séries", "doc", "b.mkv"), o.data)
-	if _, err := os.Stat(filepath.Join(h.root, "séries", "doc", "a.mkv.fret")); !os.IsNotExist(err) {
-		t.Error("le fichier de transport devrait avoir disparu")
+	assertFile(t, filepath.Join(h.root, "series", "doc", "a.mkv"), o.data)
+	assertFile(t, filepath.Join(h.root, "series", "doc", "b.mkv"), o.data)
+	if _, err := os.Stat(filepath.Join(h.root, "series", "doc", "a.mkv.fret")); !os.IsNotExist(err) {
+		t.Error("the in-transit file should be gone")
 	}
 
 	want := "queued resolving downloading verifying finished"
 	if got := strings.Join(h.history(p.Files[0].ID), " "); got != want {
-		t.Errorf("historique = %s", got)
+		t.Errorf("history = %s", got)
 	}
 
-	// Le même lien renvoyé : doublon immédiat.
+	// The same link sent again: immediate duplicate.
 	again := h.add("", o.url("a.mkv"))
 	if again.Files[0].Status != core.StatusDuplicate {
-		t.Errorf("lien déjà livré : statut %s", again.Files[0].Status)
+		t.Errorf("link already delivered: status %s", again.Files[0].Status)
 	}
 }
 
 func TestDuplicateOnDisk(t *testing.T) {
 	o := newOrigin(t, 1000)
 	h := newHarness(t, nil, "")
-	if err := os.WriteFile(filepath.Join(h.root, "x.bin"), []byte("déjà là"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(h.root, "x.bin"), []byte("already here"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	p := h.add("", o.url("x.bin"))
 	h.waitStatus(p.Files[0].ID, core.StatusDuplicate)
 	b, _ := os.ReadFile(filepath.Join(h.root, "x.bin"))
-	if string(b) != "déjà là" {
-		t.Error("un fichier existant de l'entrepôt a été écrasé")
+	if string(b) != "already here" {
+		t.Error("an existing warehouse file was overwritten")
 	}
 }
 
 func TestOffline(t *testing.T) {
 	o := newOrigin(t, 1000)
 	h := newHarness(t, nil, "")
-	p := h.add("", o.srv.URL+"/mort/fichier.zip")
+	p := h.add("", o.srv.URL+"/dead/file.zip")
 	h.waitStatus(p.Files[0].ID, core.StatusOffline)
 	d, _ := h.m.Detail(context.Background(), p.Files[0].ID)
 	if !strings.Contains(d.File.Error, "404") {
-		t.Errorf("erreur = %q", d.File.Error)
+		t.Errorf("error = %q", d.File.Error)
 	}
 }
 
@@ -250,7 +251,7 @@ func TestRetryThenDeliver(t *testing.T) {
 	h.waitStatus(id, core.StatusFinished)
 	hist := strings.Join(h.history(id), " ")
 	if strings.Count(hist, "retrying") != 2 {
-		t.Errorf("deux avis de passage attendus : %s", hist)
+		t.Errorf("two missed deliveries expected: %s", hist)
 	}
 	assertFile(t, filepath.Join(h.root, "r.bin"), o.data)
 }
@@ -269,7 +270,7 @@ func TestPauseResume(t *testing.T) {
 	h.waitStatus(id, core.StatusPaused)
 	paused, _ := h.m.Detail(context.Background(), id)
 	if paused.File.Received == 0 || len(paused.Segments) == 0 {
-		t.Fatalf("progression non sauvegardée : %+v", paused.File)
+		t.Fatalf("progress not saved: %+v", paused.File)
 	}
 
 	o.slow.Store(false)
@@ -293,14 +294,14 @@ func TestRestartResumes(t *testing.T) {
 	h := newHarness(t, st, root)
 	id := h.add("", o.url("long.bin")).Files[0].ID
 	h.waitReceived(id, 60_000)
-	h.stop() // arrêt de Fret en plein transit
+	h.stop() // Fret stops in the middle of a transfer
 
 	if s := h.status(id); s != core.StatusQueued {
-		t.Fatalf("après l'arrêt : statut %s, attendu queued", s)
+		t.Fatalf("after stopping: status %s, want queued", s)
 	}
 	f, _ := st.GetFile(context.Background(), id)
 	if f.Received < 60_000 {
-		t.Fatalf("progression perdue à l'arrêt : %d", f.Received)
+		t.Fatalf("progress lost when stopping: %d", f.Received)
 	}
 
 	o.slow.Store(false)
@@ -310,7 +311,7 @@ func TestRestartResumes(t *testing.T) {
 }
 
 func TestCrashRecovery(t *testing.T) {
-	// Un colis resté « downloading » (plantage) repasse à quai au démarrage.
+	// A file left "downloading" (crash) goes back to the queue at startup.
 	o := newOrigin(t, 10_000)
 	st, err := store.Open(context.Background(), t.TempDir())
 	if err != nil {
@@ -320,7 +321,7 @@ func TestCrashRecovery(t *testing.T) {
 	root := t.TempDir()
 	h := newHarness(t, st, root)
 	h.m.mu.Lock()
-	h.m.settings.Open = false // rien ne part
+	h.m.settings.Open = false // nothing leaves
 	h.m.mu.Unlock()
 	id := h.add("", o.url("c.bin")).Files[0].ID
 	h.stop()
@@ -347,7 +348,7 @@ func TestCloseAndOpenQueue(t *testing.T) {
 	h.waitStatus(id, core.StatusQueued)
 	time.Sleep(200 * time.Millisecond)
 	if st := h.status(id); st != core.StatusQueued {
-		t.Fatalf("quai fermé mais le colis est reparti : %s", st)
+		t.Fatalf("dock closed but the file left again: %s", st)
 	}
 
 	o.slow.Store(false)
@@ -371,10 +372,10 @@ func TestDeleteDuringTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(h.root, "d.bin.fret")); !os.IsNotExist(err) {
-		t.Error("le fichier de transport n'a pas été supprimé")
+		t.Error("the in-transit file was not deleted")
 	}
 	if _, err := h.st.GetPackage(context.Background(), p.ID); err == nil {
-		t.Error("l'envoi vidé aurait dû être supprimé")
+		t.Error("the emptied package should have been deleted")
 	}
 }
 
@@ -393,13 +394,13 @@ func TestSlotsLimit(t *testing.T) {
 	p := h.add("", o.url("1.bin"), o.url("2.bin"), o.url("3.bin"))
 	time.Sleep(300 * time.Millisecond)
 	if a := h.m.State().Active; a != 1 {
-		t.Fatalf("portes occupées = %d, attendu 1", a)
+		t.Fatalf("busy doors = %d, want 1", a)
 	}
 	o.slow.Store(false)
 	for _, f := range p.Files {
 		h.waitStatus(f.ID, core.StatusFinished)
 	}
-	// Ordre de départ respecté : 1, 2, 3.
+	// Departure order respected: 1, 2, 3.
 	var order []int64
 	for {
 		select {
@@ -413,7 +414,7 @@ func TestSlotsLimit(t *testing.T) {
 		break
 	}
 	if len(order) != 3 || order[0] != p.Files[0].ID || order[2] != p.Files[2].ID {
-		t.Errorf("ordre de départ = %v", order)
+		t.Errorf("departure order = %v", order)
 	}
 }
 
@@ -429,37 +430,37 @@ func TestPriorityExpressFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, err := h.st.NextQueuedFiles(context.Background(), 2)
+	next, err := h.st.NextQueuedFiles(context.Background(), db.NextQueuedFilesParams{AllowNight: int64(1), MaxFiles: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(next) != 2 || next[0].ID != exp.Files[0].ID || next[1].ID != std.Files[0].ID {
-		t.Errorf("l'express doit partir en premier : %+v", next)
+		t.Errorf("express must leave first: %+v", next)
 	}
 }
 
 func TestAddPackageValidation(t *testing.T) {
 	h := newHarness(t, nil, "")
 	cases := []NewPackage{
-		{Links: []string{"rien d'utile ici", "ftp://exemple.fr/a"}},
-		{Links: []string{"https://exemple.fr/a"}, Dir: "../hors"},
-		{Links: []string{"https://exemple.fr/a"}, Priority: "urgent"},
+		{Links: []string{"nothing useful here", "ftp://example.com/a"}},
+		{Links: []string{"https://example.com/a"}, Dir: "../outside"},
+		{Links: []string{"https://example.com/a"}, Priority: "urgent"},
 	}
 	for _, c := range cases {
 		if _, err := h.m.AddPackage(context.Background(), c); err == nil {
-			t.Errorf("envoi invalide accepté : %+v", c)
+			t.Errorf("invalid package accepted: %+v", c)
 		}
 	}
 }
 
 func TestParseLinks(t *testing.T) {
-	links, ignored := ParseLinks([]string{"https://a.fr/x https://a.fr/x\nhttp://b.fr/y#ancre  javascript:alert(1)  bonjour"})
-	if len(links) != 2 || links[1] != "http://b.fr/y" || ignored != 2 {
-		t.Errorf("ParseLinks = %v, %d ignorés", links, ignored)
+	links, ignored := ParseLinks([]string{"https://a.fr/x https://a.fr/x\nhttp://b.fr/y#anchor  javascript:alert(1)  hello"})
+	if len(links) != 2 || links[1] != "http://b.fr/y#anchor" || ignored != 2 {
+		t.Errorf("ParseLinks = %v, %d ignored", links, ignored)
 	}
 }
 
-// fakeResolver simule plugins et comptes.
+// fakeResolver simulates plugins and accounts.
 type fakeResolver struct {
 	resolve func(link string) (Resolution, error)
 	hoster  func(link string) string
@@ -482,26 +483,26 @@ func TestCustomsThenDeliver(t *testing.T) {
 	var calls atomic.Int64
 	res := &fakeResolver{resolve: func(link string) (Resolution, error) {
 		if calls.Add(1) == 1 {
-			return Resolution{}, plugin.WaitFor(time.Second, "attente imposée")
+			return Resolution{}, plugin.WaitFor(time.Second, "imposed wait")
 		}
-		return Resolution{URL: o.url("vrai-nom.bin"), Filename: "nom du service.bin", Size: -1, Via: "AllDebrid"}, nil
+		return Resolution{URL: o.url("real-name.bin"), Filename: "service name.bin", Size: -1, Via: "AllDebrid"}, nil
 	}}
 	h := newHarnessWith(t, nil, "", res)
-	id := h.add("", "https://hebergeur.example/fichier").Files[0].ID
+	id := h.add("", "https://hoster.example/file").Files[0].ID
 
 	h.waitStatus(id, core.StatusWaiting)
 	d, _ := h.m.Detail(context.Background(), id)
 	if d.File.WaitUntil == nil {
-		t.Error("échéance de douane absente")
+		t.Error("customs deadline missing")
 	}
 	h.waitStatus(id, core.StatusFinished)
-	assertFile(t, filepath.Join(h.root, "nom du service.bin"), o.data)
+	assertFile(t, filepath.Join(h.root, "service name.bin"), o.data)
 	d, _ = h.m.Detail(context.Background(), id)
 	if d.File.Debrid != "AllDebrid" || d.File.Attempts != 0 {
-		t.Errorf("colis livré : %+v", d.File)
+		t.Errorf("delivered file: %+v", d.File)
 	}
 	if hist := strings.Join(h.history(id), " "); !strings.Contains(hist, "waiting") {
-		t.Errorf("historique sans douane : %s", hist)
+		t.Errorf("history without customs: %s", hist)
 	}
 }
 
@@ -513,15 +514,15 @@ func TestHosterSlotLimit(t *testing.T) {
 			return Resolution{URL: o.url(filepath.Base(link)), Size: -1}, nil
 		},
 		hoster: func(link string) string {
-			if strings.Contains(link, "gratuit") {
-				return "gratuit"
+			if strings.Contains(link, "free") {
+				return "free"
 			}
-			return "autre"
+			return "other"
 		},
-		limit: map[string]int{"gratuit": 1},
+		limit: map[string]int{"free": 1},
 	}
 	h := newHarnessWith(t, nil, "", res)
-	h.add("", "https://gratuit.example/a.bin", "https://gratuit.example/b.bin", "https://autre.example/c.bin")
+	h.add("", "https://free.example/a.bin", "https://free.example/b.bin", "https://other.example/c.bin")
 	time.Sleep(400 * time.Millisecond)
 
 	h.m.mu.Lock()
@@ -530,40 +531,40 @@ func TestHosterSlotLimit(t *testing.T) {
 		per[j.hoster]++
 	}
 	h.m.mu.Unlock()
-	if per["gratuit"] != 1 || per["autre"] != 1 {
-		t.Errorf("portes par transporteur = %v, attendu gratuit:1 autre:1", per)
+	if per["free"] != 1 || per["other"] != 1 {
+		t.Errorf("doors per carrier = %v, want free:1 other:1", per)
 	}
 }
 
 func TestDirectHTMLPageRefused(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte("<html>page d'hébergeur</html>"))
+		_, _ = w.Write([]byte("<html>hoster page</html>"))
 	}))
 	defer srv.Close()
 	h := newHarness(t, nil, "")
-	id := h.add("", srv.URL+"/fichier").Files[0].ID
+	id := h.add("", srv.URL+"/file").Files[0].ID
 	h.waitStatus(id, core.StatusPaused)
 	d, _ := h.m.Detail(context.Background(), id)
-	if !strings.Contains(d.File.Error, "page web") {
+	if !strings.Contains(d.File.Error, "web page") {
 		t.Errorf("motif = %q", d.File.Error)
 	}
 }
 
 func TestPluginOfflineAndPassword(t *testing.T) {
 	res := &fakeResolver{resolve: func(link string) (Resolution, error) {
-		if strings.Contains(link, "mort") {
-			return Resolution{}, plugin.Errorf(plugin.ErrOffline, "fichier supprimé")
+		if strings.Contains(link, "dead") {
+			return Resolution{}, plugin.Errorf(plugin.ErrOffline, "file deleted")
 		}
-		return Resolution{}, plugin.Errorf(plugin.ErrPassword, "mot de passe requis")
+		return Resolution{}, plugin.Errorf(plugin.ErrPassword, "password required")
 	}}
 	h := newHarnessWith(t, nil, "", res)
-	p := h.add("", "https://h.example/mort", "https://h.example/protege")
+	p := h.add("", "https://h.example/dead", "https://h.example/protected")
 	h.waitStatus(p.Files[0].ID, core.StatusOffline)
 	h.waitStatus(p.Files[1].ID, core.StatusPaused)
 }
 
-// fixtures sert les archives d'essai du déballage.
+// fixtures serves the unpacking test archives.
 func fixtures(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.FileServer(http.Dir("../unpack/testdata")))
@@ -582,7 +583,7 @@ func (h *harness) waitUnpacked(id int64) FileView {
 		time.Sleep(20 * time.Millisecond)
 	}
 	d, _ := h.m.Detail(context.Background(), id)
-	h.t.Fatalf("colis %d jamais déballé : %+v", id, d.File)
+	h.t.Fatalf("file %d never unpacked: %+v", id, d.File)
 	return FileView{}
 }
 
@@ -592,32 +593,32 @@ func TestUnpackVolumes(t *testing.T) {
 	p := h.add("archives", srv.URL+"/volumes.7z.001", srv.URL+"/volumes.7z.002", srv.URL+"/README.md")
 	for _, f := range p.Files[:2] {
 		if fv := h.waitUnpacked(f.ID); !fv.Unpacked {
-			t.Fatalf("volume non déballé : %+v", fv)
+			t.Fatalf("volume not unpacked: %+v", fv)
 		}
 	}
 	b, err := os.ReadFile(filepath.Join(h.root, "archives", "b.txt"))
-	if err != nil || string(b) != "contenu B\n" {
-		t.Errorf("contenu déballé = %q, %v", b, err)
+	if err != nil || string(b) != "content B\n" {
+		t.Errorf("unpacked content = %q, %v", b, err)
 	}
 	if _, err := os.Stat(filepath.Join(h.root, "archives", "volumes.7z.001")); err != nil {
-		t.Error("les cartons ne doivent pas être jetés par défaut")
+		t.Error("boxes must not be discarded by default")
 	}
 	if hist := strings.Join(h.history(p.Files[0].ID), " "); !strings.Contains(hist, "extracting finished") {
-		t.Errorf("historique = %s", hist)
+		t.Errorf("history = %s", hist)
 	}
 }
 
 func TestUnpackPasswordThenRetry(t *testing.T) {
 	srv := fixtures(t)
 	h := newHarness(t, nil, "")
-	if _, err := h.m.UpdateUnpackSettings(context.Background(), UnpackSettings{Auto: true, DeleteArchives: true, Passwords: []string{"autre"}}); err != nil {
+	if _, err := h.m.UpdateUnpackSettings(context.Background(), UnpackSettings{Auto: true, DeleteArchives: true, Passwords: []string{"other"}}); err != nil {
 		t.Fatal(err)
 	}
-	p := h.add("", srv.URL+"/protege.7z")
+	p := h.add("", srv.URL+"/protected.7z")
 	id := p.Files[0].ID
 	fv := h.waitUnpacked(id)
-	if fv.Unpacked || !strings.Contains(fv.UnpackError, "mot de passe") {
-		t.Fatalf("sans le bon mot de passe : %+v", fv)
+	if fv.Unpacked || !strings.Contains(fv.UnpackError, "password") {
+		t.Fatalf("without the right password: %+v", fv)
 	}
 
 	pw := "secret"
@@ -631,30 +632,108 @@ func TestUnpackPasswordThenRetry(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if b, err := os.ReadFile(filepath.Join(h.root, "dossier", "a.txt")); err != nil || string(b) != "contenu A\n" {
-		t.Fatalf("relance avec mot de passe : %q, %v", b, err)
+	if b, err := os.ReadFile(filepath.Join(h.root, "folder", "a.txt")); err != nil || string(b) != "content A\n" {
+		t.Fatalf("retry with password: %q, %v", b, err)
 	}
-	if _, err := os.Stat(filepath.Join(h.root, "protege.7z")); !os.IsNotExist(err) {
-		t.Error("« Jeter les cartons » : l'archive aurait dû être supprimée")
+	if _, err := os.Stat(filepath.Join(h.root, "protected.7z")); !os.IsNotExist(err) {
+		t.Error("\"Discard the boxes\": the archive should have been deleted")
 	}
 }
 
 func TestHeldPackage(t *testing.T) {
 	o := newOrigin(t, 5000)
 	h := newHarness(t, nil, "")
-	p, err := h.m.AddPackage(context.Background(), NewPackage{Links: []string{o.url("c.bin")}, Hold: true, Source: "collecte"})
+	p, err := h.m.AddPackage(context.Background(), NewPackage{Links: []string{o.url("c.bin")}, Hold: true, Source: "collect"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !p.Held || p.Files[0].Status != core.StatusPaused {
-		t.Fatalf("envoi collecté : %+v", p)
+		t.Fatalf("collected package: %+v", p)
 	}
 	time.Sleep(200 * time.Millisecond)
 	if h.status(p.Files[0].ID) != core.StatusPaused {
-		t.Fatal("un envoi collecté ne doit pas partir sans confirmation")
+		t.Fatal("a collected package must not leave without confirmation")
 	}
 	if err := h.m.ConfirmPackage(context.Background(), p.ID); err != nil {
 		t.Fatal(err)
 	}
 	h.waitStatus(p.Files[0].ID, core.StatusFinished)
+}
+
+func TestScheduleClosesQueue(t *testing.T) {
+	o := newOrigin(t, 5000)
+	h := newHarness(t, nil, "")
+	now := time.Now()
+	allDay := Window{Days: []int{1, 2, 3, 4, 5, 6, 7}, Start: "00:00", End: "00:00", Action: ActionClose}
+	s := h.m.Settings()
+	s.Schedule = []Window{allDay}
+	if _, err := h.m.UpdateSettings(context.Background(), s); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.m.State(); st.Effective.Open || !st.Effective.Scheduled {
+		t.Fatalf("state under dock hours = %+v (at %s)", st.Effective, now.Format("15:04"))
+	}
+	id := h.add("", o.url("h.bin")).Files[0].ID
+	time.Sleep(300 * time.Millisecond)
+	if h.status(id) != core.StatusQueued {
+		t.Fatal("a file left during a closing window")
+	}
+	s.Schedule = nil
+	if _, err := h.m.UpdateSettings(context.Background(), s); err != nil {
+		t.Fatal(err)
+	}
+	h.waitStatus(id, core.StatusFinished)
+}
+
+func TestNightPackagesWaitForNightWindow(t *testing.T) {
+	o := newOrigin(t, 5000)
+	h := newHarness(t, nil, "")
+	// Night slot that is never running (no minute): Overnight packages wait.
+	other := isoDay(time.Now().AddDate(0, 0, 2))
+	s := h.m.Settings()
+	s.Schedule = []Window{{Days: []int{other}, Start: "03:00", End: "04:00", Action: ActionNight}}
+	if _, err := h.m.UpdateSettings(context.Background(), s); err != nil {
+		t.Fatal(err)
+	}
+	night, err := h.m.AddPackage(context.Background(), NewPackage{Links: []string{o.url("night.bin")}, Priority: core.PriorityNight})
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := h.add("", o.url("day.bin"))
+	h.waitStatus(day.Files[0].ID, core.StatusFinished)
+	if h.status(night.Files[0].ID) != core.StatusQueued {
+		t.Fatal("an Overnight package left outside the night slot")
+	}
+}
+
+func TestWindowActive(t *testing.T) {
+	loc := time.UTC
+	mon := time.Date(2026, 11, 2, 0, 0, 0, 0, loc) // Monday
+	at := func(day, h, m int) time.Time {
+		return mon.AddDate(0, 0, day).Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute)
+	}
+
+	office := Window{Days: []int{1, 2, 3, 4, 5}, Start: "09:00", End: "18:00", Action: ActionLimit, SpeedLimit: 1 << 20}
+	if !office.active(at(0, 9, 0)) || office.active(at(0, 18, 0)) || office.active(at(5, 12, 0)) {
+		t.Error("office-hours window badly evaluated")
+	}
+	night := Window{Days: []int{5}, Start: "23:00", End: "07:00", Action: ActionNight} // Friday evening → Saturday morning
+	if !night.active(at(4, 23, 30)) || !night.active(at(5, 6, 59)) || night.active(at(5, 7, 0)) || night.active(at(3, 23, 30)) {
+		t.Error("window past midnight badly evaluated")
+	}
+
+	s := Settings{Open: true, SpeedLimit: 10 << 20, Schedule: []Window{office, night}}
+	if e := s.Evaluate(at(0, 10, 0)); e.SpeedLimit != 1<<20 || e.Night || !e.Scheduled {
+		t.Errorf("Monday 10:00 = %+v", e)
+	}
+	if e := s.Evaluate(at(5, 2, 0)); !e.Night || e.SpeedLimit != 10<<20 {
+		t.Errorf("Saturday 02:00 = %+v", e)
+	}
+	if e := (Settings{Open: true}).Evaluate(at(0, 2, 0)); !e.Night {
+		t.Error("without a night slot, Overnight packages may leave")
+	}
+	bad := Settings{Slots: 1, Segments: 1, Schedule: []Window{{Days: []int{8}, Start: "1:00", End: "2:00", Action: ActionClose}}}
+	if bad.Validate() == nil {
+		t.Error("invalid window accepted")
+	}
 }

@@ -12,33 +12,41 @@ import (
 
 const settingsKey = "queue.settings"
 
-// Settings sont les réglages du quai, modifiables à chaud depuis l'interface.
+// Settings are the dock settings, editable at runtime from the UI.
 type Settings struct {
-	Open       bool  `json:"open"`       // quai ouvert : les colis partent
-	Slots      int   `json:"slots"`      // portes de quai : transferts simultanés
-	SpeedLimit int64 `json:"speedLimit"` // gabarit en octets/s, 0 = illimité
-	Segments   int   `json:"segments"`   // segments parallèles maximum par colis
+	Open       bool     `json:"open"`       // dock open: files leave
+	Slots      int      `json:"slots"`      // dock doors: simultaneous transfers
+	SpeedLimit int64    `json:"speedLimit"` // gauge in bytes/s, 0 = unlimited
+	Segments   int      `json:"segments"`   // maximum parallel segments per file
+	Schedule   []Window `json:"schedule"`   // dock hours
 }
 
-// DefaultSettings sont les réglages d'un quai neuf.
-var DefaultSettings = Settings{Open: true, Slots: 3, SpeedLimit: 0, Segments: 4}
+// DefaultSettings are the settings of a new dock.
+var DefaultSettings = Settings{Open: true, Slots: 3, SpeedLimit: 0, Segments: 4, Schedule: []Window{}}
 
-// SettingsError signale un réglage hors limites.
+// SettingsError reports an out-of-bounds setting.
 type SettingsError struct{ Msg string }
 
 func (e *SettingsError) Error() string { return e.Msg }
 
-// Validate vérifie les bornes des réglages.
+// Validate checks the setting bounds.
 func (s Settings) Validate() error {
 	switch {
 	case s.Slots < 1 || s.Slots > 20:
-		return &SettingsError{"le nombre de portes de quai doit être entre 1 et 20"}
+		return &SettingsError{"the number of dock doors must be between 1 and 20"}
 	case s.Segments < 1 || s.Segments > 16:
-		return &SettingsError{"le nombre de segments doit être entre 1 et 16"}
+		return &SettingsError{"the number of segments must be between 1 and 16"}
 	case s.SpeedLimit < 0:
-		return &SettingsError{"le gabarit ne peut pas être négatif"}
+		return &SettingsError{"the gauge cannot be negative"}
 	case s.SpeedLimit > 0 && s.SpeedLimit < 64<<10:
-		return &SettingsError{"le gabarit doit être d'au moins 64 Ko/s (ou 0 pour illimité)"}
+		return &SettingsError{"the gauge must be at least 64 kB/s (or 0 for unlimited)"}
+	case len(s.Schedule) > 50:
+		return &SettingsError{"50 schedule windows at most"}
+	}
+	for _, w := range s.Schedule {
+		if err := w.validate(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -53,10 +61,13 @@ func loadSettings(ctx context.Context, q *db.Queries) (Settings, error) {
 	}
 	s := DefaultSettings
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
-		return Settings{}, fmt.Errorf("réglages du quai illisibles : %w", err)
+		return Settings{}, fmt.Errorf("unreadable dock settings: %w", err)
+	}
+	if s.Schedule == nil {
+		s.Schedule = []Window{}
 	}
 	if err := s.Validate(); err != nil {
-		return DefaultSettings, nil //nolint:nilerr // réglages corrompus : on repart des valeurs par défaut
+		return DefaultSettings, nil //nolint:nilerr // corrupted settings: start again from the defaults
 	}
 	return s, nil
 }

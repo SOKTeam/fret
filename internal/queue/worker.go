@@ -15,9 +15,9 @@ import (
 	"github.com/laidwin/fret/internal/transfer"
 )
 
-const workSuffix = ".fret" // fichier en cours de transport, renommé à la livraison
+const workSuffix = ".fret" // file being carried, renamed on delivery
 
-// work transporte un colis : sonde, préparation, transfert, contrôle à réception, livraison.
+// work carries a file: probe, preparation, transfer, inspection on arrival, delivery.
 func (m *Manager) work(ctx context.Context, j *job) {
 	var final string
 	defer func() {
@@ -46,34 +46,39 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		return
 	}
 
-	// 1. Résolution : transitaire, compte premium, mode gratuit ou lien direct.
+	// 1. Resolution: forwarder, premium account, free mode or direct link.
 	res, err := m.resolver.Resolve(ctx, f.Url, pkg.Password)
 	if err != nil {
 		fail(err)
 		return
 	}
+	if res.Folder != nil {
+		m.unfold(ctx, j, f, pkg, res.Folder)
+		return
+	}
 	if res.Via != "" {
+		ev := msg("debrided", "Unlocked by "+res.Via, "via", res.Via)
 		_ = m.st.AddFileEvent(ctx, db.AddFileEventParams{
-			FileID: f.ID, Status: string(core.StatusResolving), Message: "Débridé par " + res.Via, CreatedAt: m.now().Unix(),
+			FileID: f.ID, Status: string(core.StatusResolving), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: m.now().Unix(),
 		})
 	}
 
-	// 2. Sonde : taille, support des plages, nom proposé.
-	info, err := m.opts.Client.Probe(ctx, res.URL)
+	// 2. Probe: size, range support, suggested name.
+	info, err := m.opts.Client.Probe(ctx, res.URL, res.Header)
 	if err != nil {
 		fail(err)
 		return
 	}
 	if res.Direct && strings.HasPrefix(strings.ToLower(info.ContentType), "text/html") {
-		// Un lien d'hébergeur sans plugin renvoie sa page web : la télécharger n'aurait pas de sens.
-		fail(plugin.Errorf(plugin.ErrUnsupported, "ce lien mène à une page web, pas à un fichier : aucun transporteur ni transitaire ne le prend en charge"))
+		// A hoster link without a plugin returns its web page: downloading it would make no sense.
+		fail(plugin.Errorf(plugin.ErrUnsupported, "this link leads to a web page, not a file: no carrier or forwarder supports it"))
 		return
 	}
 	if info.Size < 0 && res.Size > 0 {
 		info.Size = res.Size
 	}
 
-	// 3. Nom et chemin de livraison : le nom du service d'abord, puis celui du serveur, puis celui du lien.
+	// 3. Name and delivery path: the service name first, then the server's, then the link's.
 	name := SafeName(res.Filename)
 	if name == "" {
 		name = SafeName(info.Filename)
@@ -82,7 +87,7 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		name = f.Name
 	}
 	if name == "" {
-		name = "colis-" + core.ParcelNumber(f.ID)
+		name = "parcel-" + core.ParcelNumber(f.ID)
 	}
 	f.Name = name
 	final, err = m.finalPath(ctx, f)
@@ -91,16 +96,17 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(final), 0o750); err != nil {
-		fail(transferPermanent(fmt.Errorf("création du dossier de l'entrepôt : %w", err)))
+		fail(transferPermanent(fmt.Errorf("creating the warehouse folder: %w", err)))
 		return
 	}
 	if dup := m.reserve(final, j.fileID); dup != 0 {
 		final = ""
-		m.finish(ctx, j, status, core.StatusDuplicate, fmt.Sprintf("Déjà en transit sous %s", core.ParcelNumber(dup)), "")
+		n := core.ParcelNumber(dup)
+		m.finish(ctx, j, status, core.StatusDuplicate, msg("duplicate_transit", "Already in transit as "+n, "number", n), "")
 		return
 	}
 	if fileExists(final) {
-		m.finish(ctx, j, status, core.StatusDuplicate, "Déjà en entrepôt : "+name, "")
+		m.finish(ctx, j, status, core.StatusDuplicate, msg("duplicate_disk", "Already in the warehouse: "+name, "name", name), "")
 		return
 	}
 	now := m.now().Unix()
@@ -111,7 +117,7 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		return
 	}
 
-	// 4. Segments : reprise si l'état sauvegardé correspond encore au fichier distant.
+	// 4. Segments: resume if the saved state still matches the remote file.
 	work := final + workSuffix
 	segs, err := m.prepareSegments(ctx, f, info, work, res.MaxSegments)
 	if err != nil {
@@ -120,18 +126,21 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	}
 
 	// 5. Transport.
-	if err := m.transition(ctx, f.ID, core.StatusDownloading, "En transit", update{}); err != nil {
+	if err := m.transition(ctx, f.ID, core.StatusDownloading, msg("transit", "In transit"), update{}); err != nil {
 		fail(err)
 		return
 	}
 	status = core.StatusDownloading
-	dl := &transfer.Job{URL: info.URL, Path: work, Size: info.Size, Segments: segs, Limiter: m.limiter}
+	dl := &transfer.Job{
+		URL: info.URL, Path: work, Size: info.Size, Segments: segs, Limiter: m.limiter,
+		Header: res.Header, Decrypt: res.Decrypt,
+	}
 	j.dl.Store(dl)
 	err = m.opts.Client.Download(ctx, dl)
 	m.persist(context.WithoutCancel(ctx), j)
 	if err != nil {
 		if transfer.KindOf(err) == transfer.KindRange && context.Cause(ctx) == nil {
-			// Le serveur ne permet plus la reprise : on repartira de zéro.
+			// The server no longer allows resuming: start over from zero.
 			_ = m.st.DeleteSegments(ctx, f.ID)
 			_ = os.Remove(work)
 		}
@@ -139,8 +148,8 @@ func (m *Manager) work(ctx context.Context, j *job) {
 		return
 	}
 
-	// 6. Contrôle à réception, puis livraison dans l'entrepôt.
-	if err := m.transition(ctx, f.ID, core.StatusVerifying, "Contrôle à réception", update{}); err != nil {
+	// 6. Inspection on arrival, then delivery into the warehouse.
+	if err := m.transition(ctx, f.ID, core.StatusVerifying, msg("verifying", "Inspection on arrival"), update{}); err != nil {
 		fail(err)
 		return
 	}
@@ -148,19 +157,19 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	stat, err := os.Stat(work)
 	switch {
 	case err != nil:
-		m.finish(ctx, j, status, core.StatusCorrupted, "Colis introuvable à réception", err.Error())
+		m.finish(ctx, j, status, core.StatusCorrupted, msg("missing_at_reception", "Parcel missing on arrival"), err.Error())
 		return
 	case info.Size >= 0 && stat.Size() != info.Size:
-		msg := fmt.Sprintf("Poids incorrect : %d octets reçus sur %d", stat.Size(), info.Size)
-		m.finish(ctx, j, status, core.StatusCorrupted, "Colis endommagé", msg)
+		sizeMsg := fmt.Sprintf("Wrong weight: %d bytes received out of %d", stat.Size(), info.Size)
+		m.finish(ctx, j, status, core.StatusCorrupted, msg("damaged", "Damaged parcel"), sizeMsg)
 		return
 	}
 	if fileExists(final) {
-		m.finish(ctx, j, status, core.StatusDuplicate, "Déjà en entrepôt : "+name, "")
+		m.finish(ctx, j, status, core.StatusDuplicate, msg("duplicate_disk", "Already in the warehouse: "+name, "name", name), "")
 		return
 	}
 	if err := os.Rename(work, final); err != nil {
-		m.finish(ctx, j, status, core.StatusCorrupted, "Livraison impossible", err.Error())
+		m.finish(ctx, j, status, core.StatusCorrupted, msg("delivery_failed", "Delivery failed"), err.Error())
 		return
 	}
 	bg := context.WithoutCancel(ctx)
@@ -169,12 +178,12 @@ func (m *Manager) work(ctx context.Context, j *job) {
 	if info.Size < 0 {
 		_ = m.st.SetFileInfo(bg, db.SetFileInfoParams{Name: name, Size: stat.Size(), Hoster: f.Hoster, Debrid: res.Via, ResolvedUrl: info.URL, UpdatedAt: m.now().Unix(), ID: f.ID})
 	}
-	m.finish(ctx, j, status, core.StatusFinished, "Livré dans l'entrepôt", "")
-	m.log.Info("colis livré", "file", core.ParcelNumber(f.ID), "name", name, "size", stat.Size())
+	m.finish(ctx, j, status, core.StatusFinished, msg("delivered", "Delivered to the warehouse"), "")
+	m.log.Info("file delivered", "file", core.ParcelNumber(f.ID), "name", name, "size", stat.Size())
 	m.signalUnpack(f.PackageID)
 }
 
-// reserve réserve un chemin de livraison ; renvoie le colis qui l'occupe déjà, ou 0.
+// reserve reserves a delivery path; it returns the file already holding it, or 0.
 func (m *Manager) reserve(path string, id int64) int64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -185,7 +194,7 @@ func (m *Manager) reserve(path string, id int64) int64 {
 	return 0
 }
 
-// prepareSegments reprend les segments sauvegardés s'ils sont encore valables, sinon en crée de nouveaux.
+// prepareSegments resumes the saved segments if they are still valid, otherwise creates new ones.
 func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.Info, work string, maxByService int) ([]*transfer.Segment, error) {
 	saved, err := m.st.ListSegments(ctx, f.ID)
 	if err != nil {
@@ -221,67 +230,68 @@ func (m *Manager) prepareSegments(ctx context.Context, f db.File, info transfer.
 	return segs, err
 }
 
-// handleFailure décide de la suite après une interruption : pause, retour au quai, retour expéditeur
-// ou nouvel essai plus tard (avis de passage).
+// handleFailure decides what happens after an interruption: pause, back to the queue, return to sender
+// or a new attempt later (missed delivery).
 func (m *Manager) handleFailure(ctx context.Context, j *job, from core.Status, err error) {
 	bg := context.WithoutCancel(ctx)
 	switch cause := context.Cause(ctx); {
 	case errors.Is(cause, errDeleted):
 		return
 	case errors.Is(cause, errPaused):
-		m.finish(ctx, j, from, core.StatusPaused, "Bloqué au quai", "")
+		m.finish(ctx, j, from, core.StatusPaused, msg("paused", "Held at the dock"), "")
 		return
 	case errors.Is(cause, errClosed):
-		m.finish(ctx, j, from, core.StatusQueued, "Remis au quai : quai fermé", "")
+		m.finish(ctx, j, from, core.StatusQueued, msg("requeued_closed", "Back at the dock: dock closed"), "")
 		return
 	case errors.Is(cause, errShutdown):
-		m.finish(ctx, j, from, core.StatusQueued, "Remis au quai : arrêt de Fret", "")
+		m.finish(ctx, j, from, core.StatusQueued, msg("requeued_shutdown", "Back at the dock: Fret shutting down"), "")
 		return
 	}
 
 	f, gerr := m.st.GetFile(bg, j.fileID)
 	if gerr != nil {
-		m.log.Error("échec d'un colis", "file", j.fileID, "err", err)
+		m.log.Error("file failure", "file", j.fileID, "err", err)
 		return
 	}
 
-	// Erreurs des transporteurs et transitaires.
+	// Carrier and forwarder errors.
 	var perr *plugin.Error
 	if errors.As(err, &perr) {
 		switch perr.Kind {
 		case plugin.ErrOffline:
-			m.finish(ctx, j, from, core.StatusOffline, "Retour expéditeur", err.Error())
+			m.finish(ctx, j, from, core.StatusOffline, msg("returned", "Return to sender"), err.Error())
 			return
 		case plugin.ErrWait:
 			at := m.now().Add(max(perr.Wait, m.opts.MinWait))
-			msg := fmt.Sprintf("Retenu en douane jusqu'à %s", at.Local().Format("15:04"))
-			if terr := m.transition(bg, j.fileID, core.StatusWaiting, msg, update{Error: err.Error(), WaitUntil: at.Unix()}); terr != nil {
-				m.log.Error("douane", "file", j.fileID, "err", terr)
+			ev := msg("customs", fmt.Sprintf("Held at customs until %s", at.Local().Format("15:04")), "until", isoTime(at))
+			if terr := m.transition(bg, j.fileID, core.StatusWaiting, ev, update{Error: err.Error(), WaitUntil: at.Unix()}); terr != nil {
+				m.log.Error("customs", "file", j.fileID, "err", terr)
 			}
 			return
 		case plugin.ErrPassword:
-			m.finish(ctx, j, from, core.StatusPaused, "Bloqué : mot de passe requis", err.Error())
+			m.finish(ctx, j, from, core.StatusPaused, msg("password_required", "Held: password required"), err.Error())
 			return
 		case plugin.ErrPremium:
-			m.finish(ctx, j, from, core.StatusPaused, "Bloqué : réservé aux abonnés", err.Error()+". Ajoute un compte premium ou un transitaire, puis débloque le colis.")
+			m.finish(ctx, j, from, core.StatusPaused, msg("premium_only", "Held: subscribers only"), err.Error()+". Add a premium account or a forwarder, then release the parcel.")
 			return
 		case plugin.ErrUnsupported, plugin.ErrPermanent, plugin.ErrAuth, plugin.ErrQuota:
-			m.finish(ctx, j, from, core.StatusPaused, "Bloqué : intervention nécessaire", err.Error())
+			m.finish(ctx, j, from, core.StatusPaused, msg("blocked", "Held: action needed"), err.Error())
 			return
 		}
 	}
 
 	switch transfer.KindOf(err) {
 	case transfer.KindOffline:
-		m.finish(ctx, j, from, core.StatusOffline, "Retour expéditeur", err.Error())
+		m.finish(ctx, j, from, core.StatusOffline, msg("returned", "Return to sender"), err.Error())
 	case transfer.KindPermanent:
-		m.finish(ctx, j, from, core.StatusPaused, "Bloqué : intervention nécessaire", err.Error())
+		m.finish(ctx, j, from, core.StatusPaused, msg("blocked", "Held: action needed"), err.Error())
 	default:
 		attempts := f.Attempts + 1
 		if attempts >= m.opts.MaxAttempts {
-			msg := fmt.Sprintf("Abandon après %d tentatives", attempts)
-			if terr := m.transition(bg, j.fileID, core.StatusPaused, msg, update{Error: err.Error(), Attempts: &attempts}); terr != nil {
-				m.log.Error("abandon d'un colis", "file", j.fileID, "err", terr)
+			n := fmt.Sprint(attempts)
+			ev := msg("abandoned", "Given up after "+n+" attempts", "count", n)
+			if terr := m.transition(bg, j.fileID, core.StatusPaused, ev, update{Error: err.Error(), Attempts: &attempts}); terr != nil {
+				m.log.Error("giving up a file", "file", j.fileID, "err", terr)
 			}
 			return
 		}
@@ -289,30 +299,30 @@ func (m *Manager) handleFailure(ctx context.Context, j *job, from core.Status, e
 		if delay <= 0 || delay > m.opts.RetryMax {
 			delay = m.opts.RetryMax
 		}
-		delay = max(delay, plugin.WaitOf(err)) // un service qui demande de ralentir est écouté
+		delay = max(delay, plugin.WaitOf(err)) // a service asking to slow down is listened to
 		at := m.now().Add(delay)
-		msg := fmt.Sprintf("Avis de passage : nouvel essai à %s", at.Local().Format("15:04:05"))
-		if terr := m.transition(bg, j.fileID, core.StatusRetrying, msg, update{Error: err.Error(), Attempts: &attempts, WaitUntil: at.Unix()}); terr != nil {
-			m.log.Error("nouvel essai d'un colis", "file", j.fileID, "err", terr)
+		ev := msg("retry", fmt.Sprintf("Missed delivery: next attempt at %s", at.Local().Format("15:04:05")), "at", isoTime(at))
+		if terr := m.transition(bg, j.fileID, core.StatusRetrying, ev, update{Error: err.Error(), Attempts: &attempts, WaitUntil: at.Unix()}); terr != nil {
+			m.log.Error("retrying a file", "file", j.fileID, "err", terr)
 		}
-		m.log.Info("avis de passage", "file", core.ParcelNumber(j.fileID), "attempt", attempts, "retry_in", delay.Round(time.Second), "err", err)
+		m.log.Info("missed delivery", "file", core.ParcelNumber(j.fileID), "attempt", attempts, "retry_in", delay.Round(time.Second), "err", err)
 	}
 }
 
-// finish applique un statut de fin de parcours (ou d'interruption) depuis le statut from.
-func (m *Manager) finish(ctx context.Context, j *job, from, to core.Status, msg, errMsg string) {
+// finish applies an end-of-journey (or interruption) status from status from.
+func (m *Manager) finish(ctx context.Context, j *job, from, to core.Status, ev Msg, errMsg string) {
 	bg := context.WithoutCancel(ctx)
 	u := update{Error: errMsg}
 	if to == core.StatusQueued || to == core.StatusFinished {
 		zero := int64(0)
 		u.Attempts = &zero
 	}
-	// Verifying ne peut pas repasser à quai : une interruption pendant le contrôle le refera au redémarrage.
+	// Verifying cannot go back to the queue: an interruption during inspection redoes it at restart.
 	if from == core.StatusVerifying && (to == core.StatusQueued || to == core.StatusPaused) {
 		return
 	}
-	if err := m.transition(bg, j.fileID, to, msg, u); err != nil && !errors.Is(err, ErrNotFound) {
-		m.log.Error("changement de statut", "file", j.fileID, "from", from, "to", to, "err", err)
+	if err := m.transition(bg, j.fileID, to, ev, u); err != nil && !errors.Is(err, ErrNotFound) {
+		m.log.Error("status change", "file", j.fileID, "from", from, "to", to, "err", err)
 	}
 }
 

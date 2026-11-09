@@ -31,11 +31,11 @@ func accountError(err error) error {
 	case errors.Is(err, accounts.ErrNotFound):
 		return errNotFound
 	case errors.Is(err, accounts.ErrUnknownPlugin):
-		return errorf(http.StatusBadRequest, "unknown_plugin", "service inconnu")
+		return errorf(http.StatusBadRequest, "unknown_plugin", "unknown service")
 	case errors.Is(err, accounts.ErrBadInput):
 		msg := err.Error()
 		if i := len(accounts.ErrBadInput.Error()) + 1; len(msg) > i {
-			msg = msg[i:] // message détaillé, sans le préfixe générique
+			msg = msg[i:] // detailed message, without the generic prefix
 		}
 		return errorf(http.StatusBadRequest, "invalid_input", "%s", msg)
 	}
@@ -43,12 +43,15 @@ func accountError(err error) error {
 }
 
 type carrierView struct {
-	Name      string          `json:"name"`
-	Title     string          `json:"title"`
-	Domains   []string        `json:"domains,omitempty"`
-	FreeSlots int             `json:"freeSlots,omitempty"`
-	Hosts     int             `json:"hosts,omitempty"` // transitaire : domaines pris en charge connus
-	Accounts  []accounts.View `json:"accounts"`
+	Name      string   `json:"name"`
+	Title     string   `json:"title"`
+	Domains   []string `json:"domains,omitempty"`
+	FreeSlots int      `json:"freeSlots,omitempty"`
+	Hosts     int      `json:"hosts,omitempty"` // forwarder: known supported domains
+	// Credentials: what an account is made of (key, login_password, login_key), or none.
+	Credentials plugin.Credentials `json:"credentials"`
+	Folders     bool               `json:"folders,omitempty"` // carrier: also opens folder links
+	Accounts    []accounts.View    `json:"accounts"`
 }
 
 func (s *Server) listCarriers(w http.ResponseWriter, r *http.Request) error {
@@ -66,14 +69,21 @@ func (s *Server) listCarriers(w http.ResponseWriter, r *http.Request) error {
 		Hosters []carrierView `json:"hosters"`
 	}{Debrids: []carrierView{}, Hosters: []carrierView{}}
 	for _, d := range reg.Debrids() {
-		v := carrierView{Name: d.Name(), Title: d.Title(), Hosts: s.Accounts.HostsCount(d.Name()), Accounts: byPlugin[d.Name()]}
+		v := carrierView{
+			Name: d.Name(), Title: d.Title(), Hosts: s.Accounts.HostsCount(d.Name()),
+			Credentials: plugin.CredentialsOf(d), Accounts: byPlugin[d.Name()],
+		}
 		if v.Accounts == nil {
 			v.Accounts = []accounts.View{}
 		}
 		out.Debrids = append(out.Debrids, v)
 	}
 	for _, h := range reg.Hosters() {
-		v := carrierView{Name: h.Name(), Title: h.Title(), Domains: h.Domains(), FreeSlots: h.FreeSlots(), Accounts: byPlugin[h.Name()]}
+		_, folders := h.(plugin.Folder)
+		v := carrierView{
+			Name: h.Name(), Title: h.Title(), Domains: h.Domains(), FreeSlots: h.FreeSlots(),
+			Credentials: plugin.CredentialsOf(h), Folders: folders, Accounts: byPlugin[h.Name()],
+		}
 		if v.Accounts == nil {
 			v.Accounts = []accounts.View{}
 		}
@@ -87,16 +97,17 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Plugin string `json:"plugin"`
 		Label  string `json:"label"`
+		Login  string `json:"login"`
 		APIKey string `json:"apiKey"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	v, err := s.Accounts.Create(r.Context(), in.Plugin, in.Label, in.APIKey)
+	v, err := s.Accounts.Create(r.Context(), in.Plugin, in.Label, in.Login, in.APIKey)
 	if err != nil {
 		return accountError(err)
 	}
-	s.Queue.Wake() // un nouveau compte peut débloquer des colis à quai
+	s.Queue.Wake() // a new account may release queued files
 	writeJSON(w, http.StatusCreated, v)
 	return nil
 }
@@ -109,12 +120,13 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Label   *string `json:"label"`
 		Enabled *bool   `json:"enabled"`
+		Login   *string `json:"login"`
 		APIKey  *string `json:"apiKey"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	v, err := s.Accounts.Update(r.Context(), id, in.Label, in.Enabled, in.APIKey)
+	v, err := s.Accounts.Update(r.Context(), id, in.Label, in.Enabled, in.Login, in.APIKey)
 	if err != nil {
 		return accountError(err)
 	}
@@ -149,7 +161,7 @@ func (s *Server) checkAccount(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// checkLinks vérifie la disponibilité des liens d'un bordereau, 4 à la fois, 15 s maximum par lien.
+// checkLinks checks the availability of a waybill's links, 4 at a time, at most 15 s per link.
 func (s *Server) checkLinks(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Links []string `json:"links"`

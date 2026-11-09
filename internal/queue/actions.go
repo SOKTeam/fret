@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -14,27 +15,28 @@ import (
 	"github.com/laidwin/fret/internal/transfer"
 )
 
-// MaxLinks est le nombre maximal de liens dans un envoi.
+// MaxLinks is the maximum number of links in a package.
 const MaxLinks = 1000
 
-// InputError signale une saisie invalide (lien, dossier, priorité…).
+// InputError reports invalid input (link, folder, priority…).
 type InputError struct{ Msg string }
 
 func (e *InputError) Error() string { return e.Msg }
 
-// NewPackage décrit un nouvel envoi.
+// NewPackage describes a new package (shipment).
 type NewPackage struct {
 	Name     string        `json:"name"`
-	Links    []string      `json:"links"` // une entrée peut contenir plusieurs liens séparés par des espaces ou des retours à la ligne
+	Links    []string      `json:"links"` // an entry may hold several links separated by spaces or line breaks
 	Dir      string        `json:"dir"`
 	Priority core.Priority `json:"priority"`
-	Password string        `json:"password"` // mot de passe des liens protégés et des archives
-	Hold     bool          `json:"-"`        // collecte : colis bloqués jusqu'à confirmation
-	Source   string        `json:"-"`        // origine de l'envoi ("collecte"…)
+	Password string        `json:"password"` // password of protected links and archives
+	Hold     bool          `json:"-"`        // collection: files held until confirmation
+	Source   string        `json:"-"`        // package origin ("collect"…)
 }
 
-// ParseLinks extrait les liens http(s) d'un texte collé, sans doublons, dans l'ordre.
-// Renvoie aussi le nombre de fragments ignorés (pas des liens http/https).
+// ParseLinks extracts the http(s) links of pasted text, without duplicates, in order.
+// It also returns the number of ignored fragments (not http/https links).
+// The #fragment is kept: some carriers put the decryption key there (MEGA).
 func ParseLinks(inputs []string) (links []string, ignored int) {
 	seen := map[string]bool{}
 	for _, in := range inputs {
@@ -44,7 +46,6 @@ func ParseLinks(inputs []string) (links []string, ignored int) {
 				ignored++
 				continue
 			}
-			u.Fragment = ""
 			s := u.String()
 			if !seen[s] {
 				seen[s] = true
@@ -55,35 +56,35 @@ func ParseLinks(inputs []string) (links []string, ignored int) {
 	return links, ignored
 }
 
-// AddPackage crée un envoi et ses colis, puis réveille le quai.
-// Un lien déjà au quai ou déjà livré devient un colis « Déjà en entrepôt ».
+// AddPackage creates a package and its files, then wakes the queue up.
+// A link already queued or delivered becomes an "Already in the warehouse" file.
 func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, error) {
 	links, _ := ParseLinks(in.Links)
 	if len(links) == 0 {
-		return PackageView{}, &InputError{"aucun lien http ou https dans l'envoi"}
+		return PackageView{}, &InputError{"no http or https link in the package"}
 	}
 	if len(links) > MaxLinks {
-		return PackageView{}, &InputError{fmt.Sprintf("un envoi est limité à %d liens", MaxLinks)}
+		return PackageView{}, &InputError{fmt.Sprintf("a package is limited to %d links", MaxLinks)}
 	}
 	dir, err := SafeSubdir(in.Dir)
 	if err != nil {
-		return PackageView{}, &InputError{"dossier de l'entrepôt invalide : pas de « .. » ni de chemin absolu"}
+		return PackageView{}, &InputError{"invalid warehouse folder: no \"..\" and no absolute path"}
 	}
 	if in.Priority == "" {
 		in.Priority = core.PriorityStandard
 	}
 	if !in.Priority.Valid() {
-		return PackageView{}, &InputError{"priorité inconnue"}
+		return PackageView{}, &InputError{"unknown priority"}
 	}
 	name := strings.TrimSpace(in.Name)
 	if len([]rune(name)) > 120 {
-		return PackageView{}, &InputError{"le nom de l'envoi est limité à 120 caractères"}
+		return PackageView{}, &InputError{"the package name is limited to 120 characters"}
 	}
 	if name == "" {
 		name = defaultPackageName(links)
 	}
 	if len(in.Password) > 200 {
-		return PackageView{}, &InputError{"le mot de passe est limité à 200 caractères"}
+		return PackageView{}, &InputError{"the password is limited to 200 characters"}
 	}
 
 	now := m.now().Unix()
@@ -98,29 +99,13 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 		}
 		pkgID = p.ID
 		for i, link := range links {
-			status, msg, errMsg := core.StatusQueued, "Enregistré au quai", ""
+			ev := msg("registered", "Registered at the dock")
 			if in.Hold {
-				status, msg = core.StatusPaused, "Collecté : en attente de confirmation"
+				ev = msg("collected", "Collected: awaiting confirmation")
 			}
-			if other, err := q.FindActiveFileByURL(ctx, link); err == nil {
-				status, msg = core.StatusDuplicate, "Déjà au quai sous "+core.ParcelNumber(other)
-				errMsg = msg
-			} else if !errors.Is(err, sql.ErrNoRows) {
-				return err
-			}
-			f, err := q.CreateFile(ctx, db.CreateFileParams{
-				PackageID: p.ID, Url: link, Name: SafeName(transfer.FilenameFromURL(link)),
-				Status: string(status), Error: errMsg, Position: int64(i), CreatedAt: now, UpdatedAt: now,
-			})
-			if err != nil {
-				return err
-			}
-			if err := q.SetFileInfo(ctx, db.SetFileInfoParams{
-				Name: f.Name, Size: -1, Hoster: m.resolver.HosterOf(link), UpdatedAt: now, ID: f.ID,
+			if _, err := m.createFile(ctx, q, newFile{
+				pkgID: p.ID, link: link, position: int64(i), hold: in.Hold, ev: ev, size: -1, now: now,
 			}); err != nil {
-				return err
-			}
-			if err := q.AddFileEvent(ctx, db.AddFileEventParams{FileID: f.ID, Status: string(status), Message: msg, CreatedAt: now}); err != nil {
 				return err
 			}
 		}
@@ -138,6 +123,55 @@ func (m *Manager) AddPackage(ctx context.Context, in NewPackage) (PackageView, e
 	return v, nil
 }
 
+// newFile describes a file to create in a package.
+type newFile struct {
+	pkgID    int64
+	link     string
+	name     string // name known in advance, otherwise taken from the link
+	subdir   string // place in a consignment's folder tree, "" at the shipment root
+	size     int64  // -1 if unknown
+	position int64
+	hold     bool // collection: held until confirmation
+	ev       Msg  // first history step
+	now      int64
+}
+
+// createFile creates a file in a transaction. A link already queued or delivered becomes
+// an "Already at the dock" duplicate.
+func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db.File, error) {
+	status, ev, errMsg := core.StatusQueued, nf.ev, ""
+	if nf.hold {
+		status = core.StatusPaused
+	}
+	if other, err := q.FindActiveFileByURL(ctx, nf.link); err == nil {
+		n := core.ParcelNumber(other)
+		status, ev = core.StatusDuplicate, msg("duplicate_link", "Already at the dock as "+n, "number", n)
+		errMsg = ev.Text
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return db.File{}, err
+	}
+	name := SafeName(nf.name)
+	if name == "" {
+		name = SafeName(transfer.FilenameFromURL(nf.link))
+	}
+	f, err := q.CreateFile(ctx, db.CreateFileParams{
+		PackageID: nf.pkgID, Url: nf.link, Name: name, Subdir: nf.subdir,
+		Status: string(status), Error: errMsg, Position: nf.position, CreatedAt: nf.now, UpdatedAt: nf.now,
+	})
+	if err != nil {
+		return db.File{}, err
+	}
+	if err := q.SetFileInfo(ctx, db.SetFileInfoParams{
+		Name: f.Name, Size: nf.size, Hoster: m.resolver.HosterOf(nf.link), UpdatedAt: nf.now, ID: f.ID,
+	}); err != nil {
+		return db.File{}, err
+	}
+	if err := q.AddFileEvent(ctx, db.AddFileEventParams{FileID: f.ID, Status: string(status), Message: ev.Text, Code: ev.Code, Args: ev.argsJSON(), CreatedAt: nf.now}); err != nil {
+		return db.File{}, err
+	}
+	return f, nil
+}
+
 func defaultPackageName(links []string) string {
 	if len(links) == 1 {
 		if n := SafeName(transfer.FilenameFromURL(links[0])); n != "" {
@@ -145,10 +179,10 @@ func defaultPackageName(links []string) string {
 		}
 		return hostOf(links[0])
 	}
-	return fmt.Sprintf("Envoi de %d colis", len(links))
+	return fmt.Sprintf("Shipment of %d parcels", len(links))
 }
 
-// Snapshot renvoie l'état complet du quai.
+// Snapshot returns the full state of the queue.
 func (m *Manager) Snapshot(ctx context.Context) (Snapshot, error) {
 	pkgs, err := m.st.ListPackages(ctx)
 	if err != nil {
@@ -173,11 +207,11 @@ func (m *Manager) Snapshot(ctx context.Context) (Snapshot, error) {
 	return out, nil
 }
 
-// State renvoie l'état global du quai.
+// State returns the global state of the queue.
 func (m *Manager) State() State {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return State{Settings: m.settings, Active: len(m.jobs), Speed: m.speed}
+	return State{Settings: m.settings, Effective: m.effective, Active: len(m.jobs), Speed: m.speed}
 }
 
 func (m *Manager) packageWithFiles(ctx context.Context, id int64) (PackageView, error) {
@@ -199,7 +233,7 @@ func (m *Manager) packageWithFiles(ctx context.Context, id int64) (PackageView, 
 	return v, nil
 }
 
-// Detail renvoie le détail d'un colis.
+// Detail returns the details of a file.
 func (m *Manager) Detail(ctx context.Context, id int64) (FileDetail, error) {
 	f, err := m.st.GetFile(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -222,7 +256,7 @@ func (m *Manager) Detail(ctx context.Context, id int64) (FileDetail, error) {
 	}
 	d := FileDetail{File: m.liveFileView(f), Package: packageView(p), Segments: []SegmentView{}, History: []EventView{}}
 
-	// Progression des segments : en mémoire si le colis est en transit, sinon telle que sauvegardée.
+	// Segment progress: in memory while the file is in transit, otherwise as saved.
 	var live []*transfer.Segment
 	m.mu.Lock()
 	if j, ok := m.jobs[id]; ok {
@@ -239,12 +273,16 @@ func (m *Manager) Detail(ctx context.Context, id int64) (FileDetail, error) {
 		d.Segments = append(d.Segments, SegmentView{Index: s.Idx, Start: s.Start, End: s.End, Received: received})
 	}
 	for _, e := range evs {
-		d.History = append(d.History, EventView{Status: core.Status(e.Status), Message: e.Message, At: unix(e.CreatedAt)})
+		ev := EventView{Status: core.Status(e.Status), Code: e.Code, Message: e.Message, At: unix(e.CreatedAt), Args: map[string]string{}}
+		if e.Args != "" {
+			_ = json.Unmarshal([]byte(e.Args), &ev.Args)
+		}
+		d.History = append(d.History, ev)
 	}
 	return d, nil
 }
 
-// PauseFile met un colis de côté (« Bloqué au quai »). En transit, son transfert s'arrête et garde sa progression.
+// PauseFile puts a file aside ("Held at the dock"). In transit, its transfer stops and keeps its progress.
 func (m *Manager) PauseFile(ctx context.Context, id int64) error {
 	if m.cancelJob(id, errPaused) {
 		return nil
@@ -255,28 +293,28 @@ func (m *Manager) PauseFile(ctx context.Context, id int64) error {
 	}
 	switch core.Status(f.Status) {
 	case core.StatusQueued, core.StatusRetrying, core.StatusWaiting:
-		return m.transition(ctx, id, core.StatusPaused, "Bloqué au quai", update{})
+		return m.transition(ctx, id, core.StatusPaused, msg("paused", "Held at the dock"), update{})
 	case core.StatusPaused:
 		return nil
 	}
 	return ErrInvalidAction
 }
 
-// ResumeFile remet un colis au quai : reprise après pause, ou renvoi d'un retour expéditeur,
-// d'un colis endommagé ou d'un doublon.
+// ResumeFile sends a file back to the queue: resume after a pause, or resend after a return to sender,
+// a damaged file or a duplicate.
 func (m *Manager) ResumeFile(ctx context.Context, id int64) error {
 	f, err := m.getFile(ctx, id)
 	if err != nil {
 		return err
 	}
-	var msg string
+	var ev Msg
 	switch core.Status(f.Status) {
 	case core.StatusPaused:
-		msg = "Débloqué, retour au quai"
+		ev = msg("unblocked", "Released, back at the dock")
 	case core.StatusRetrying, core.StatusWaiting:
-		msg = "Nouvelle présentation demandée"
+		ev = msg("presentation_requested", "New attempt requested")
 	case core.StatusOffline, core.StatusCorrupted, core.StatusDuplicate:
-		msg = "Renvoyé au quai"
+		ev = msg("resent", "Sent back to the dock")
 		if core.Status(f.Status) == core.StatusCorrupted {
 			_ = m.st.DeleteSegments(ctx, id)
 		}
@@ -286,15 +324,15 @@ func (m *Manager) ResumeFile(ctx context.Context, id int64) error {
 		return ErrInvalidAction
 	}
 	zero := int64(0)
-	if err := m.transition(ctx, id, core.StatusQueued, msg, update{Attempts: &zero}); err != nil {
+	if err := m.transition(ctx, id, core.StatusQueued, ev, update{Attempts: &zero}); err != nil {
 		return err
 	}
 	m.Wake()
 	return nil
 }
 
-// DeleteFile retire un colis du quai et supprime son fichier en cours de transport.
-// Un colis livré reste dans l'entrepôt. Un envoi vidé de ses colis est supprimé.
+// DeleteFile removes a file from the queue and deletes its in-transit file.
+// A delivered file stays in the warehouse. A package left without files is deleted.
 func (m *Manager) DeleteFile(ctx context.Context, id int64) error {
 	f, err := m.getFile(ctx, id)
 	if err != nil {
@@ -321,7 +359,7 @@ func (m *Manager) DeleteFile(ctx context.Context, id int64) error {
 	return nil
 }
 
-// ConfirmPackage fait partir un envoi collecté : ses colis passent à quai.
+// ConfirmPackage sends a collected package off: its files join the queue.
 func (m *Manager) ConfirmPackage(ctx context.Context, id int64) error {
 	p, err := m.st.GetPackage(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -353,7 +391,7 @@ func boolInt(b bool) int64 {
 	return 0
 }
 
-// PausePackage met de côté tous les colis d'un envoi qui peuvent l'être.
+// PausePackage holds every file of a package that can be held.
 func (m *Manager) PausePackage(ctx context.Context, id int64) error {
 	return m.eachFile(ctx, id, func(f db.File) error {
 		if err := m.PauseFile(ctx, f.ID); err != nil && !errors.Is(err, ErrInvalidAction) {
@@ -363,7 +401,7 @@ func (m *Manager) PausePackage(ctx context.Context, id int64) error {
 	})
 }
 
-// ResumePackage remet au quai les colis bloqués d'un envoi.
+// ResumePackage sends the held files of a package back to the queue.
 func (m *Manager) ResumePackage(ctx context.Context, id int64) error {
 	return m.eachFile(ctx, id, func(f db.File) error {
 		if core.Status(f.Status) != core.StatusPaused {
@@ -373,7 +411,7 @@ func (m *Manager) ResumePackage(ctx context.Context, id int64) error {
 	})
 }
 
-// DeletePackage supprime un envoi et tous ses colis.
+// DeletePackage deletes a package and all its files.
 func (m *Manager) DeletePackage(ctx context.Context, id int64) error {
 	if err := m.eachFile(ctx, id, func(f db.File) error {
 		m.stopJob(f.ID, errDeleted)
@@ -400,14 +438,14 @@ func (m *Manager) deletePackageRow(ctx context.Context, id int64) error {
 	return nil
 }
 
-// PackageUpdate modifie un envoi ; les champs nil sont inchangés.
+// PackageUpdate changes a package; nil fields are left unchanged.
 type PackageUpdate struct {
 	Name     *string        `json:"name"`
 	Priority *core.Priority `json:"priority"`
-	Position *int           `json:"position"` // nouvelle place au quai, à partir de 0
+	Position *int           `json:"position"` // new place in the queue, from 0
 }
 
-// UpdatePackage renomme, change la priorité ou déplace un envoi au quai.
+// UpdatePackage renames, changes the priority of, or moves a package in the queue.
 func (m *Manager) UpdatePackage(ctx context.Context, id int64, u PackageUpdate) (PackageView, error) {
 	p, err := m.st.GetPackage(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -419,13 +457,13 @@ func (m *Manager) UpdatePackage(ctx context.Context, id int64, u PackageUpdate) 
 	if u.Name != nil {
 		name := strings.TrimSpace(*u.Name)
 		if name == "" || len([]rune(name)) > 120 {
-			return PackageView{}, &InputError{"le nom de l'envoi doit faire entre 1 et 120 caractères"}
+			return PackageView{}, &InputError{"the package name must be 1 to 120 characters long"}
 		}
 		p.Name = name
 	}
 	if u.Priority != nil {
 		if !u.Priority.Valid() {
-			return PackageView{}, &InputError{"priorité inconnue"}
+			return PackageView{}, &InputError{"unknown priority"}
 		}
 		p.Priority = string(*u.Priority)
 	}
@@ -436,7 +474,7 @@ func (m *Manager) UpdatePackage(ctx context.Context, id int64, u PackageUpdate) 
 		if u.Position == nil {
 			return nil
 		}
-		// Renumérotation complète : l'envoi prend la place demandée, les autres se décalent.
+		// Full renumbering: the package takes the requested place, the others shift.
 		all, err := q.ListPackages(ctx)
 		if err != nil {
 			return err
@@ -465,16 +503,19 @@ func (m *Manager) UpdatePackage(ctx context.Context, id int64, u PackageUpdate) 
 	}
 	m.bus.Publish(EventPackageUpdated, v)
 	if u.Position != nil {
-		// Les positions des autres envois ont changé : l'interface recharge le quai.
+		// The positions of the other packages changed: the UI reloads the queue.
 		m.bus.Publish(EventReordered, struct{}{})
 	}
 	m.Wake()
 	return v, nil
 }
 
-// UpdateSettings modifie les réglages du quai et les applique immédiatement.
-// Fermer le quai remet à quai les colis en transit (leur progression est gardée).
+// UpdateSettings changes the queue settings and applies them at once.
+// Closing the dock sends files in transit back to the queue (their progress is kept).
 func (m *Manager) UpdateSettings(ctx context.Context, s Settings) (Settings, error) {
+	if s.Schedule == nil {
+		s.Schedule = []Window{}
+	}
 	if err := s.Validate(); err != nil {
 		return Settings{}, err
 	}
@@ -482,21 +523,15 @@ func (m *Manager) UpdateSettings(ctx context.Context, s Settings) (Settings, err
 		return Settings{}, err
 	}
 	m.mu.Lock()
-	wasOpen := m.settings.Open
 	m.settings = s
-	m.applyLimit(s.SpeedLimit)
-	if wasOpen && !s.Open {
-		for _, j := range m.jobs {
-			j.cancel(errClosed)
-		}
-	}
-	m.publishStateLocked()
+	m.effective.SpeedLimit = -1 // forces the gauge to be applied again
 	m.mu.Unlock()
+	m.applySchedule()
 	m.Wake()
 	return s, nil
 }
 
-// Settings renvoie les réglages courants.
+// Settings returns the current settings.
 func (m *Manager) Settings() Settings {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -529,7 +564,7 @@ func (m *Manager) eachFile(ctx context.Context, pkgID int64, fn func(db.File) er
 	return nil
 }
 
-// cancelJob arrête le transfert d'un colis s'il est en cours ; renvoie false sinon.
+// cancelJob stops a file's transfer if it is running; returns false otherwise.
 func (m *Manager) cancelJob(id int64, cause error) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -540,7 +575,7 @@ func (m *Manager) cancelJob(id int64, cause error) bool {
 	return ok
 }
 
-// stopJob arrête le transfert d'un colis et attend la fin de son worker.
+// stopJob stops a file's transfer and waits for its worker to end.
 func (m *Manager) stopJob(id int64, cause error) {
 	m.mu.Lock()
 	j, ok := m.jobs[id]

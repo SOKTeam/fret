@@ -1,9 +1,9 @@
-// Package onefichier est le transporteur 1fichier.
+// Package onefichier is the 1fichier carrier.
 //
-// Premium : API officielle (https://api.1fichier.com/v1, clé en « Authorization: Bearer »),
-// telle qu'utilisée par le backend 1fichier de rclone.
-// Gratuit : page de téléchargement, analysée comme le plugin de référence de pyLoad
-// (OneFichierCom 1.23) : attente imposée entre deux fichiers, formulaire, lien « Start your download ».
+// Premium: official API (https://api.1fichier.com/v1, key as "Authorization: Bearer"),
+// as used by rclone's 1fichier backend.
+// Free: download page, parsed like pyLoad's reference plugin
+// (OneFichierCom 1.23): imposed wait between two files, form, "Start your download" link.
 package onefichier
 
 import (
@@ -25,10 +25,10 @@ import (
 const (
 	DefaultSiteURL = "https://1fichier.com"
 	DefaultAPIURL  = "https://api.1fichier.com/v1"
-	apiInterval    = 500 * time.Millisecond // l'API est très limitée en débit
+	apiInterval    = 500 * time.Millisecond // the API is heavily rate limited
 )
 
-// domains sont les domaines de 1fichier et ses alias.
+// domains are 1fichier's domains and aliases.
 var domains = []string{
 	"1fichier.com", "alterupload.com", "cjoint.net", "desfichiers.com", "dfichiers.com",
 	"dl4free.com", "megadl.fr", "mesfichiers.org", "piecejointe.net", "pjointe.com", "tenvoi.com",
@@ -36,7 +36,7 @@ var domains = []string{
 
 var idPattern = regexp.MustCompile(`^\w{4,}$`)
 
-// Motifs de la page gratuite (en anglais : cookie LG=en).
+// Patterns of the free page (in English: cookie LG=en).
 var (
 	offlineRe     = regexp.MustCompile(`(?:File not found !\s*<|>\s*The requested file (?:has been deleted|do(?:es)? not exist))`)
 	waitRe        = regexp.MustCompile(`>\s*You must wait (\d+) minutes`)
@@ -53,7 +53,7 @@ var (
 	attrRe        = regexp.MustCompile(`(?is)\b(name|value|type)\s*=\s*"([^"]*)"`)
 )
 
-// Hoster est le transporteur 1fichier.
+// Hoster is the 1fichier carrier.
 type Hoster struct {
 	Site string // https://1fichier.com
 	API  string // https://api.1fichier.com/v1
@@ -63,7 +63,7 @@ type Hoster struct {
 	lastAPI time.Time
 }
 
-// New crée le transporteur.
+// New creates the carrier.
 func New(web *plugin.Web) *Hoster {
 	return &Hoster{Site: DefaultSiteURL, API: DefaultAPIURL, Web: web}
 }
@@ -71,9 +71,9 @@ func New(web *plugin.Web) *Hoster {
 func (h *Hoster) Name() string      { return "1fichier" }
 func (h *Hoster) Title() string     { return "1fichier" }
 func (h *Hoster) Domains() []string { return domains }
-func (h *Hoster) FreeSlots() int    { return 1 } // sans abonnement : un fichier à la fois
+func (h *Hoster) FreeSlots() int    { return 1 } // without a subscription: one file at a time
 
-// Match reconnaît https://1fichier.com/?ID, https://ID.1fichier.com et les alias.
+// Match recognises https://1fichier.com/?ID, https://ID.1fichier.com and the aliases.
 func (h *Hoster) Match(u *url.URL) bool {
 	_, ok := fileID(u)
 	return ok
@@ -101,15 +101,15 @@ func fileID(u *url.URL) (string, bool) {
 	return "", false
 }
 
-// canonical réécrit un lien 1fichier sous sa forme officielle : https://1fichier.com/?ID.
+// canonical rewrites a 1fichier link into its official form: https://1fichier.com/?ID.
 func (h *Hoster) canonical(link string) (canon, id string, err error) {
 	u, perr := url.Parse(link)
 	if perr != nil {
-		return "", "", plugin.Errorf(plugin.ErrPermanent, "lien 1fichier invalide")
+		return "", "", plugin.Errorf(plugin.ErrPermanent, "invalid 1fichier link")
 	}
 	id, ok := fileID(u)
 	if !ok {
-		return "", "", plugin.Errorf(plugin.ErrPermanent, "lien 1fichier invalide")
+		return "", "", plugin.Errorf(plugin.ErrPermanent, "invalid 1fichier link")
 	}
 	return h.Site + "/?" + id, id, nil
 }
@@ -119,7 +119,7 @@ func (h *Hoster) canonical(link string) (canon, id string, err error) {
 type apiStatus struct {
 	Status  string `json:"status"`
 	Message string `json:"message"`
-	// L'API utilise parfois des majuscules (cf. rclone).
+	// The API sometimes uses capitalised keys (see rclone).
 	StatusU  string `json:"Status"`
 	MessageU string `json:"Message"`
 }
@@ -134,14 +134,14 @@ func (s apiStatus) ko() (bool, string) {
 
 var codeRe = regexp.MustCompile(`#(\d{1,4})`)
 
-// apiError classe un message d'erreur de l'API (« Flood detected: IP Locked #374 »…).
+// apiError classifies an API error message ("Flood detected: IP Locked #374"…).
 func apiError(msg string, httpStatus int) error {
 	low := strings.ToLower(msg)
 	code := 0
 	if m := codeRe.FindStringSubmatch(msg); m != nil {
 		code, _ = strconv.Atoi(m[1])
 	}
-	e := &plugin.Error{Msg: "1fichier : " + msg}
+	e := &plugin.Error{Msg: "1fichier: " + msg}
 	switch {
 	case code == 374 || code == 412 || strings.Contains(low, "flood"):
 		e.Kind, e.Wait = plugin.ErrTemporary, time.Minute
@@ -160,7 +160,7 @@ func apiError(msg string, httpStatus int) error {
 	return e
 }
 
-// callAPI appelle l'API en respectant un intervalle minimal entre deux requêtes.
+// callAPI calls the API while keeping a minimum interval between two requests.
 func (h *Hoster) callAPI(ctx context.Context, path string, body any, key string, out any) error {
 	h.mu.Lock()
 	if wait := apiInterval - time.Since(h.lastAPI); wait > 0 {
@@ -199,13 +199,13 @@ func (h *Hoster) resolvePremium(ctx context.Context, link, password string, acc 
 		return plugin.Delivery{}, err
 	}
 	if tok.URL == "" {
-		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "1fichier n'a pas fourni de lien")
+		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "1fichier did not return a link")
 	}
 	return plugin.Delivery{URL: tok.URL, Size: -1}, nil
 }
 
-// AccountInfo vérifie la clé d'API. L'API n'est ouverte qu'aux comptes abonnés : une clé acceptée
-// vaut compte premium.
+// AccountInfo checks the API key. The API is only open to subscribers: an accepted key
+// means a premium account.
 func (h *Hoster) AccountInfo(ctx context.Context, acc plugin.Account) (plugin.AccountStatus, error) {
 	var info map[string]any
 	if err := h.callAPI(ctx, "/user/info.cgi", map[string]any{}, acc.APIKey, &info); err != nil {
@@ -216,12 +216,12 @@ func (h *Hoster) AccountInfo(ctx context.Context, acc plugin.Account) (plugin.Ac
 		st.Username = email
 	}
 	if offer, ok := info["offer"].(string); ok && offer != "" {
-		st.Detail = "Offre " + offer
+		st.Detail = "Plan " + offer
 	}
 	return st, nil
 }
 
-// ---------- Gratuit : page de téléchargement ----------
+// ---------- Free: download page ----------
 
 func (h *Hoster) page(ctx context.Context, client *http.Client, method, link string, form url.Values) (string, error) {
 	resp, err := h.Web.Do(ctx, plugin.Request{
@@ -232,7 +232,7 @@ func (h *Hoster) page(ctx context.Context, client *http.Client, method, link str
 		return "", err
 	}
 	if resp.Status == http.StatusNotFound {
-		return "", plugin.Errorf(plugin.ErrOffline, "1fichier : fichier introuvable")
+		return "", plugin.Errorf(plugin.ErrOffline, "1fichier: file not found")
 	}
 	if resp.Status >= 400 {
 		return "", plugin.HTTPStatusError(resp.Status, "1fichier")
@@ -240,42 +240,42 @@ func (h *Hoster) page(ctx context.Context, client *http.Client, method, link str
 	return string(resp.Body), nil
 }
 
-// pageErrors détecte les situations bloquantes de la page gratuite.
+// pageErrors detects the blocking situations of the free page.
 func pageErrors(body string) error {
 	switch {
 	case offlineRe.MatchString(body):
-		return plugin.Errorf(plugin.ErrOffline, "1fichier : le fichier n'existe plus")
+		return plugin.Errorf(plugin.ErrOffline, "1fichier: the file no longer exists")
 	case premiumOnlyRe.MatchString(body):
-		return plugin.Errorf(plugin.ErrPremium, "1fichier : téléchargement réservé aux abonnés")
+		return plugin.Errorf(plugin.ErrPremium, "1fichier: download reserved for subscribers")
 	}
 	if m := waitRe.FindStringSubmatch(body); m != nil {
 		n, _ := strconv.Atoi(m[1])
-		return plugin.WaitFor(time.Duration(max(n, 1))*time.Minute, "1fichier impose %d min d'attente entre deux colis", n)
+		return plugin.WaitFor(time.Duration(max(n, 1))*time.Minute, "1fichier imposes a %d min wait between two files", n)
 	}
 	if m := dlLimitRe.FindStringSubmatch(body); m != nil {
 		n, _ := strconv.Atoi(m[1])
-		return plugin.WaitFor(max(time.Duration(n)*time.Second, time.Minute), "1fichier fait patienter avant le téléchargement gratuit")
+		return plugin.WaitFor(max(time.Duration(n)*time.Second, time.Minute), "1fichier makes free downloads wait")
 	}
 	if oneAtATimeRe.MatchString(body) {
-		return plugin.WaitFor(5*time.Minute, "1fichier : un seul fichier à la fois sans abonnement")
+		return plugin.WaitFor(5*time.Minute, "1fichier: one file at a time without a subscription")
 	}
 	if maintenanceRe.MatchString(body) {
-		return &plugin.Error{Kind: plugin.ErrTemporary, Wait: 5 * time.Minute, Msg: "1fichier est en maintenance ou surchargé"}
+		return &plugin.Error{Kind: plugin.ErrTemporary, Wait: 5 * time.Minute, Msg: "1fichier is under maintenance or overloaded"}
 	}
 	return nil
 }
 
-// browser crée un client avec ses propres cookies, page en anglais (cookie LG=en, comme pyLoad).
+// browser creates a client with its own cookies, page in English (cookie LG=en, like pyLoad).
 func (h *Hoster) browser() *http.Client {
 	jar, _ := cookiejar.New(nil)
 	if u, err := url.Parse(h.Site); err == nil {
-		// Cookie envoyé par Fret à 1fichier (choix de langue), pas un cookie servi à un navigateur.
-		jar.SetCookies(u, []*http.Cookie{{Name: "LG", Value: "en", Path: "/"}}) //nolint:gosec // voir ci-dessus
+		// Cookie sent by Fret to 1fichier (language choice), not a cookie served to a browser.
+		jar.SetCookies(u, []*http.Cookie{{Name: "LG", Value: "en", Path: "/"}}) //nolint:gosec // see above
 	}
 	return &http.Client{Jar: jar, Timeout: 30 * time.Second}
 }
 
-// downloadForm trouve le formulaire de téléchargement : celui dont l'action vise l'identifiant du fichier.
+// downloadForm finds the download form: the one whose action targets the file id.
 func downloadForm(body, id string) (action string, inputs url.Values, ok bool) {
 	for _, m := range formRe.FindAllStringSubmatch(body, -1) {
 		a := html.UnescapeString(m[1])
@@ -299,11 +299,11 @@ func (h *Hoster) resolveFree(ctx context.Context, link, id, password string) (pl
 
 	action, inputs, ok := downloadForm(body, id)
 	if !ok {
-		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "1fichier : formulaire de téléchargement introuvable (page modifiée ?)")
+		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "1fichier: download form not found (page changed?)")
 	}
 	if _, ok := inputs["pass"]; ok {
 		if password == "" {
-			return plugin.Delivery{}, plugin.Errorf(plugin.ErrPassword, "1fichier : ce fichier est protégé par un mot de passe")
+			return plugin.Delivery{}, plugin.Errorf(plugin.ErrPassword, "1fichier: this file is password protected")
 		}
 		inputs.Set("pass", password)
 	}
@@ -318,11 +318,11 @@ func (h *Hoster) resolveFree(ctx context.Context, link, id, password string) (pl
 		return plugin.Delivery{}, err
 	}
 	if badPassRe.MatchString(body) {
-		return plugin.Delivery{}, plugin.Errorf(plugin.ErrPassword, "1fichier : mot de passe refusé")
+		return plugin.Delivery{}, plugin.Errorf(plugin.ErrPassword, "1fichier: password refused")
 	}
 	lm := linkRe.FindStringSubmatch(body)
 	if lm == nil {
-		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "1fichier : lien de téléchargement introuvable (page modifiée ?)")
+		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "1fichier: download link not found (page changed?)")
 	}
 	return plugin.Delivery{URL: html.UnescapeString(lm[1]), Filename: name, Size: pageSize(body), MaxSegments: 1}, nil
 }
@@ -371,7 +371,7 @@ func pageSize(body string) int64 {
 
 // ---------- Interface Hoster ----------
 
-// Resolve renvoie le lien direct : API avec un compte, page gratuite sinon.
+// Resolve returns the direct link: API with an account, free page otherwise.
 func (h *Hoster) Resolve(ctx context.Context, link, password string, acc *plugin.Account) (plugin.Delivery, error) {
 	c, id, err := h.canonical(link)
 	if err != nil {
@@ -383,7 +383,7 @@ func (h *Hoster) Resolve(ctx context.Context, link, password string, acc *plugin
 	return h.resolveFree(ctx, c, id, password)
 }
 
-// Check lit la page du fichier : nom, poids, disponibilité. Une attente imposée ne dit rien du fichier.
+// Check reads the file page: name, weight, availability. An imposed wait says nothing about the file.
 func (h *Hoster) Check(ctx context.Context, link string) (plugin.FileInfo, error) {
 	c, _, err := h.canonical(link)
 	if err != nil {
@@ -408,5 +408,5 @@ func (h *Hoster) Check(ctx context.Context, link string) (plugin.FileInfo, error
 
 var _ plugin.Hoster = (*Hoster)(nil)
 
-// String sert aux journaux.
+// String is used in logs.
 func (h *Hoster) String() string { return fmt.Sprintf("plugin %s", h.Name()) }

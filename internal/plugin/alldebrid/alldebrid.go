@@ -1,4 +1,4 @@
-// Package alldebrid est le transitaire AllDebrid (https://docs.alldebrid.com, API v4).
+// Package alldebrid is the AllDebrid forwarder (https://docs.alldebrid.com, API v4).
 package alldebrid
 
 import (
@@ -13,20 +13,20 @@ import (
 	"github.com/laidwin/fret/internal/plugin"
 )
 
-// DefaultBaseURL est l'adresse de l'API.
+// DefaultBaseURL is the API address.
 const DefaultBaseURL = "https://api.alldebrid.com"
 
-// Debrid est le transitaire AllDebrid.
+// Debrid is the AllDebrid forwarder.
 type Debrid struct {
 	Base string
 	Web  *plugin.Web
-	// DelayedPoll est l'intervalle d'interrogation des liens différés (5 s minimum selon la doc).
+	// DelayedPoll is the polling interval for delayed links (5 s minimum per the docs).
 	DelayedPoll time.Duration
-	// DelayedMax est l'attente maximale d'un lien différé avant de réessayer plus tard.
+	// DelayedMax is the longest wait for a delayed link before retrying later.
 	DelayedMax time.Duration
 }
 
-// New crée le transitaire.
+// New creates the forwarder.
 func New(web *plugin.Web) *Debrid {
 	return &Debrid{Base: DefaultBaseURL, Web: web, DelayedPoll: 5 * time.Second, DelayedMax: 3 * time.Minute}
 }
@@ -34,7 +34,7 @@ func New(web *plugin.Web) *Debrid {
 func (d *Debrid) Name() string  { return "alldebrid" }
 func (d *Debrid) Title() string { return "AllDebrid" }
 
-// envelope est la forme commune des réponses : {"status":"success","data":{…}} ou {"status":"error","error":{…}}.
+// envelope is the common answer shape: {"status":"success","data":{…}} or {"status":"error","error":{…}}.
 type envelope struct {
 	Status string          `json:"status"`
 	Data   json.RawMessage `json:"data"`
@@ -54,25 +54,25 @@ func (d *Debrid) call(ctx context.Context, method, path string, form url.Values,
 		if resp.Status >= 400 {
 			return plugin.HTTPStatusError(resp.Status, "AllDebrid")
 		}
-		return plugin.Errorf(plugin.ErrTemporary, "réponse illisible d'AllDebrid (HTTP %d)", resp.Status)
+		return plugin.Errorf(plugin.ErrTemporary, "unreadable answer from AllDebrid (HTTP %d)", resp.Status)
 	}
 	if env.Status != "success" {
 		if env.Error == nil {
-			return plugin.Errorf(plugin.ErrTemporary, "AllDebrid a renvoyé une erreur sans détail")
+			return plugin.Errorf(plugin.ErrTemporary, "AllDebrid returned an error without details")
 		}
 		return mapError(env.Error.Code, env.Error.Message)
 	}
 	if out != nil {
 		if err := json.Unmarshal(env.Data, out); err != nil {
-			return plugin.Errorf(plugin.ErrTemporary, "réponse inattendue d'AllDebrid")
+			return plugin.Errorf(plugin.ErrTemporary, "unexpected answer from AllDebrid")
 		}
 	}
 	return nil
 }
 
-// mapError classe les codes d'erreur documentés.
+// mapError classifies the documented error codes.
 func mapError(code, msg string) error {
-	e := &plugin.Error{Msg: "AllDebrid : " + msg}
+	e := &plugin.Error{Msg: "AllDebrid: " + msg}
 	switch code {
 	case "AUTH_MISSING_APIKEY", "AUTH_BAD_APIKEY", "AUTH_BLOCKED", "AUTH_USER_BANNED", "ACCOUNT_INVALID", "NO_SERVER":
 		e.Kind = plugin.ErrAuth
@@ -92,7 +92,7 @@ func mapError(code, msg string) error {
 	return e
 }
 
-// Hosts renvoie les domaines pris en charge (liste publique).
+// Hosts returns the supported domains (public list).
 func (d *Debrid) Hosts(ctx context.Context, _ plugin.Account) ([]string, error) {
 	var data struct {
 		Hosts []string `json:"hosts"`
@@ -115,7 +115,7 @@ type unlockData struct {
 	} `json:"streams"`
 }
 
-// Unrestrict débride un lien : lien direct immédiat, différé (à attendre) ou choix de qualité.
+// Unrestrict unlocks a link: immediate direct link, delayed (to wait for) or quality choice.
 func (d *Debrid) Unrestrict(ctx context.Context, link, password string, acc plugin.Account) (plugin.Delivery, error) {
 	form := url.Values{"link": {link}}
 	if password != "" {
@@ -127,7 +127,7 @@ func (d *Debrid) Unrestrict(ctx context.Context, link, password string, acc plug
 	}
 	out := plugin.Delivery{URL: u.Link, Filename: u.Filename, Size: sizeOr(u.Filesize), Via: d.Title()}
 
-	// Plusieurs qualités (vidéo) : on prend la plus lourde.
+	// Several qualities (video): take the heaviest.
 	if len(u.Streams) > 1 {
 		best := u.Streams[0]
 		for _, s := range u.Streams[1:] {
@@ -156,12 +156,12 @@ func (d *Debrid) Unrestrict(ctx context.Context, link, password string, acc plug
 		out.URL = link
 	}
 	if out.URL == "" {
-		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "AllDebrid n'a pas fourni de lien")
+		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "AllDebrid did not return a link")
 	}
 	return out, nil
 }
 
-// waitDelayed attend qu'un lien différé soit prêt (statut 2) ; abandon après DelayedMax.
+// waitDelayed waits for a delayed link to be ready (status 2); gives up after DelayedMax.
 func (d *Debrid) waitDelayed(ctx context.Context, id int64, key string) (string, error) {
 	deadline := time.Now().Add(d.DelayedMax)
 	for {
@@ -177,10 +177,10 @@ func (d *Debrid) waitDelayed(ctx context.Context, id int64, key string) (string,
 		case 2:
 			return st.Link, nil
 		case 3:
-			return "", plugin.Errorf(plugin.ErrTemporary, "AllDebrid n'a pas pu préparer le lien")
+			return "", plugin.Errorf(plugin.ErrTemporary, "AllDebrid could not prepare the link")
 		}
 		if time.Now().After(deadline) {
-			return "", &plugin.Error{Kind: plugin.ErrTemporary, Wait: time.Duration(st.TimeLeft) * time.Second, Msg: "AllDebrid prépare encore le lien"}
+			return "", &plugin.Error{Kind: plugin.ErrTemporary, Wait: time.Duration(st.TimeLeft) * time.Second, Msg: "AllDebrid is still preparing the link"}
 		}
 		select {
 		case <-ctx.Done():
@@ -190,14 +190,14 @@ func (d *Debrid) waitDelayed(ctx context.Context, id int64, key string) (string,
 	}
 }
 
-// AccountInfo vérifie la clé et renvoie l'état du compte.
+// AccountInfo checks the key and returns the account state.
 func (d *Debrid) AccountInfo(ctx context.Context, acc plugin.Account) (plugin.AccountStatus, error) {
 	var data struct {
 		User struct {
 			Username       string          `json:"username"`
 			IsPremium      bool            `json:"isPremium"`
 			IsTrial        bool            `json:"isTrial"`
-			PremiumUntil   json.RawMessage `json:"premiumUntil"` // entier ou chaîne selon les versions
+			PremiumUntil   json.RawMessage `json:"premiumUntil"` // integer or string depending on versions
 			FidelityPoints int64           `json:"fidelityPoints"`
 		} `json:"user"`
 	}
@@ -211,9 +211,9 @@ func (d *Debrid) AccountInfo(ctx context.Context, acc plugin.Account) (plugin.Ac
 	}
 	switch {
 	case u.IsTrial:
-		st.Detail = "Essai gratuit"
+		st.Detail = "Free trial"
 	case u.FidelityPoints > 0:
-		st.Detail = fmt.Sprintf("%d points de fidélité", u.FidelityPoints)
+		st.Detail = fmt.Sprintf("%d fidelity points", u.FidelityPoints)
 	}
 	return st, nil
 }

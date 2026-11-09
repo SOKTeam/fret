@@ -2,6 +2,7 @@ package transfer
 
 import (
 	"context"
+	"crypto/cipher"
 	"errors"
 	"fmt"
 	"io"
@@ -16,21 +17,21 @@ import (
 )
 
 const (
-	chunkSize = 64 << 10 // taille de lecture et de passage au gabarit
-	// LimiterBurst est la rafale minimale d'un limiteur passé à Download (au moins un bloc de lecture).
+	chunkSize = 64 << 10 // read size, and unit taken from the gauge
+	// LimiterBurst is the minimum burst of a limiter passed to Download (at least one read chunk).
 	LimiterBurst = 4 * chunkSize
 )
 
-// Client télécharge en HTTP.
+// Client downloads over HTTP.
 type Client struct {
 	http      *http.Client
 	userAgent string
-	// StallTimeout interrompt un segment qui ne reçoit plus rien pendant cette durée.
+	// StallTimeout interrupts a segment that receives nothing for this long.
 	StallTimeout time.Duration
 }
 
-// NewClient crée un client avec des délais adaptés aux gros fichiers : pas de limite globale,
-// mais une limite pour l'établissement de la connexion et pour l'arrivée des en-têtes.
+// NewClient creates a client with timeouts suited to large files: no global limit,
+// but limits on establishing the connection and on receiving the headers.
 func NewClient(userAgent string) *Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.ResponseHeaderTimeout = 30 * time.Second
@@ -43,37 +44,42 @@ func NewClient(userAgent string) *Client {
 	}
 }
 
-func (c *Client) newRequest(ctx context.Context, rawURL string) (*http.Request, error) {
+func (c *Client) newRequest(ctx context.Context, rawURL string, header http.Header) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, permanent(fmt.Errorf("lien invalide : %w", err))
+		return nil, permanent(fmt.Errorf("invalid link: %w", err))
 	}
-	if c.userAgent != "" {
+	for k, vs := range header {
+		for _, v := range vs {
+			req.Header.Add(k, v)
+		}
+	}
+	if c.userAgent != "" && req.Header.Get("User-Agent") == "" {
 		req.Header.Set("User-Agent", c.userAgent)
 	}
-	// Pas de compression : les tailles et les plages doivent porter sur les octets du fichier.
+	// No compression: sizes and ranges must refer to the bytes of the file.
 	req.Header.Set("Accept-Encoding", "identity")
 	return req, nil
 }
 
-// Segment est une plage d'octets [Start, End] (End inclus) dont Received octets sont déjà écrits.
-// End vaut -1 pour un flux de taille inconnue, téléchargé d'un seul tenant.
+// Segment is a byte range [Start, End] (End inclusive) of which Received bytes are already written.
+// End is -1 for a stream of unknown size, downloaded in one piece.
 type Segment struct {
 	Start, End int64
 	received   atomic.Int64
 }
 
-// NewSegment crée un segment avec sa progression initiale.
+// NewSegment creates a segment with its initial progress.
 func NewSegment(start, end, received int64) *Segment {
 	s := &Segment{Start: start, End: end}
 	s.received.Store(received)
 	return s
 }
 
-// Received renvoie le nombre d'octets écrits pour ce segment.
+// Received returns the number of bytes written for this segment.
 func (s *Segment) Received() int64 { return s.received.Load() }
 
-// Len renvoie la taille du segment, ou -1 si elle est inconnue.
+// Len returns the segment size, or -1 if it is unknown.
 func (s *Segment) Len() int64 {
 	if s.End < 0 {
 		return -1
@@ -81,13 +87,13 @@ func (s *Segment) Len() int64 {
 	return s.End - s.Start + 1
 }
 
-// Done indique si le segment est complet.
+// Done reports whether the segment is complete.
 func (s *Segment) Done() bool {
 	return s.End >= 0 && s.Received() >= s.Len()
 }
 
-// Plan découpe un fichier en segments. Sans support des plages ou sans taille, un seul flux.
-// Les petits fichiers ne sont pas découpés : en dessous de minSegment octets par segment, ce n'est pas utile.
+// Plan splits a file into segments. Without range support or without a size, a single stream.
+// Small files are not split: below minSegment bytes per segment it does not help.
 func Plan(size int64, acceptRanges bool, maxSegments int, minSegment int64) []*Segment {
 	if size < 0 {
 		return []*Segment{NewSegment(0, -1, 0)}
@@ -113,16 +119,20 @@ func Plan(size int64, acceptRanges bool, maxSegments int, minSegment int64) []*S
 	return segs
 }
 
-// Job décrit un téléchargement vers path.
+// Job describes a download into path.
 type Job struct {
 	URL      string
-	Path     string // fichier de travail (.fret), créé ou repris
-	Size     int64  // -1 si inconnue
+	Path     string // working file (.fret), created or resumed
+	Size     int64  // -1 if unknown
 	Segments []*Segment
-	Limiter  *rate.Limiter // gabarit partagé, rafale ≥ LimiterBurst ; nil = pas de limite
+	Limiter  *rate.Limiter // shared gauge, burst ≥ LimiterBurst; nil = no limit
+	Header   http.Header   // headers expected by the server (cookie, authorisation…), or nil
+	// Decrypt, when set, returns the keystream for the bytes served from an offset onwards:
+	// what is written is the decrypted file.
+	Decrypt func(offset int64) cipher.Stream
 }
 
-// Received renvoie le total des octets écrits.
+// Received returns the total number of bytes written.
 func (j *Job) Received() int64 {
 	var n int64
 	for _, s := range j.Segments {
@@ -131,21 +141,21 @@ func (j *Job) Received() int64 {
 	return n
 }
 
-// Download télécharge les segments inachevés en parallèle et écrit chacun à sa place dans Path.
-// En cas d'erreur, les segments gardent leur progression : un nouvel appel reprend là où ils en étaient
-// (sauf flux de taille inconnue, qui repart de zéro).
+// Download fetches the unfinished segments in parallel and writes each at its place in Path.
+// On error, segments keep their progress: a new call resumes where they were
+// (except streams of unknown size, which start over).
 func (c *Client) Download(ctx context.Context, job *Job) error {
-	f, err := os.OpenFile(job.Path, os.O_RDWR|os.O_CREATE, 0o640) //nolint:gosec // chemin construit par le quai dans l'entrepôt
+	f, err := os.OpenFile(job.Path, os.O_RDWR|os.O_CREATE, 0o640) //nolint:gosec // path built by the queue inside the warehouse
 	if err != nil {
-		return permanent(fmt.Errorf("ouverture du fichier : %w", err))
+		return permanent(fmt.Errorf("opening the file: %w", err))
 	}
 	defer f.Close()
 
 	if job.Size > 0 {
-		// Préallocation : l'espace est réservé d'emblée et chaque segment écrit à sa place.
+		// Preallocation: space is reserved up front and each segment writes at its own place.
 		if info, err := f.Stat(); err == nil && info.Size() != job.Size {
 			if err := f.Truncate(job.Size); err != nil {
-				return permanent(fmt.Errorf("réservation de l'espace disque : %w", err))
+				return permanent(fmt.Errorf("reserving disk space: %w", err))
 			}
 		}
 	}
@@ -159,15 +169,15 @@ func (c *Client) Download(ctx context.Context, job *Job) error {
 			continue
 		}
 		if seg.End < 0 {
-			// Flux sans plage : impossible de reprendre, on repart du début.
+			// Stream without ranges: cannot resume, start over.
 			seg.received.Store(0)
 			if err := f.Truncate(0); err != nil {
-				return permanent(fmt.Errorf("remise à zéro du fichier : %w", err))
+				return permanent(fmt.Errorf("resetting the file: %w", err))
 			}
 		}
 		wg.Go(func() {
 			if err := c.fetchSegment(ctx, job, f, seg); err != nil {
-				cancel(err) // un segment en échec arrête les autres
+				cancel(err) // a failing segment stops the others
 			}
 		})
 	}
@@ -181,11 +191,11 @@ func (c *Client) Download(ctx context.Context, job *Job) error {
 	}
 	for _, s := range job.Segments {
 		if s.End >= 0 && !s.Done() {
-			return temporary(errors.New("transfert incomplet"))
+			return temporary(errors.New("incomplete transfer"))
 		}
 	}
 	if err := f.Sync(); err != nil {
-		return permanent(fmt.Errorf("écriture sur disque : %w", err))
+		return permanent(fmt.Errorf("writing to disk: %w", err))
 	}
 	return nil
 }
@@ -194,7 +204,7 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
-	req, err := c.newRequest(ctx, job.URL)
+	req, err := c.newRequest(ctx, job.URL, job.Header)
 	if err != nil {
 		return err
 	}
@@ -209,7 +219,7 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 		if cause := context.Cause(ctx); cause != nil {
 			return cause
 		}
-		return temporary(fmt.Errorf("connexion : %w", err))
+		return temporary(fmt.Errorf("connection: %w", err))
 	}
 	defer drainClose(resp)
 	if err := statusError(resp); err != nil {
@@ -220,21 +230,25 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 	case ranged && resp.StatusCode == http.StatusPartialContent:
 		start, end, _, ok := parseContentRange(resp.Header.Get("Content-Range"))
 		if !ok || start != from || end != seg.End {
-			return &Error{Kind: KindRange, Err: errors.New("le serveur a renvoyé une autre plage que celle demandée")}
+			return &Error{Kind: KindRange, Err: errors.New("the server returned another range than the one requested")}
 		}
 	case ranged:
-		// Le serveur ignore la plage : écrire ce flux à cet endroit corromprait le fichier.
-		return &Error{Kind: KindRange, Err: errors.New("le serveur ne permet plus la reprise")}
+		// The server ignores the range: writing this stream here would corrupt the file.
+		return &Error{Kind: KindRange, Err: errors.New("the server no longer allows resuming")}
 	case resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent:
-		return permanent(fmt.Errorf("réponse inattendue du serveur : %s", resp.Status))
+		return permanent(fmt.Errorf("unexpected server response: %s", resp.Status))
 	}
 
-	// Surveillance : un segment muet trop longtemps est interrompu pour être relancé.
+	// Watchdog: a segment silent for too long is interrupted so it can be restarted.
 	stall := time.AfterFunc(c.StallTimeout, func() {
-		cancel(temporary(errors.New("transfert bloqué : plus rien ne passe")))
+		cancel(temporary(errors.New("stalled transfer: nothing is coming through")))
 	})
 	defer stall.Stop()
 
+	var stream cipher.Stream
+	if job.Decrypt != nil {
+		stream = job.Decrypt(from)
+	}
 	buf := make([]byte, chunkSize)
 	off := from
 	for {
@@ -257,15 +271,18 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 		n, rerr := resp.Body.Read(buf[:want])
 		if n > 0 {
 			stall.Reset(c.StallTimeout)
+			if stream != nil {
+				stream.XORKeyStream(buf[:n], buf[:n])
+			}
 			if _, err := f.WriteAt(buf[:n], off); err != nil {
-				return permanent(fmt.Errorf("écriture sur disque : %w", err))
+				return permanent(fmt.Errorf("writing to disk: %w", err))
 			}
 			off += int64(n)
 			seg.received.Add(int64(n))
 		}
 		if errors.Is(rerr, io.EOF) {
 			if seg.End >= 0 && off <= seg.End {
-				return temporary(errors.New("connexion coupée avant la fin du segment"))
+				return temporary(errors.New("connection cut before the end of the segment"))
 			}
 			return nil
 		}
@@ -273,12 +290,12 @@ func (c *Client) fetchSegment(ctx context.Context, job *Job, f *os.File, seg *Se
 			if cause := context.Cause(ctx); cause != nil {
 				return cause
 			}
-			return temporary(fmt.Errorf("lecture : %w", rerr))
+			return temporary(fmt.Errorf("reading: %w", rerr))
 		}
 	}
 }
 
-// drainClose vide un peu le corps pour réutiliser la connexion, puis le ferme.
+// drainClose drains a little of the body to reuse the connection, then closes it.
 func drainClose(resp *http.Response) {
 	_, _ = io.CopyN(io.Discard, resp.Body, 4<<10)
 	_ = resp.Body.Close()

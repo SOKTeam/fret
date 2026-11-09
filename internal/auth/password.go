@@ -11,7 +11,7 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Paramètres argon2id (recommandations OWASP : m=64 Mio, t=3, p=1… ici p=2 pour les machines multi-cœurs).
+// argon2id parameters (OWASP recommends m=64 MiB, t=3, p=1… here p=2 for multi-core machines).
 const (
 	argonTime    = 3
 	argonMemory  = 64 * 1024 // Kio
@@ -20,10 +20,10 @@ const (
 	saltLen      = 16
 )
 
-var errBadHash = errors.New("hash de mot de passe illisible")
+var errBadHash = errors.New("unreadable password hash")
 
-// HashPassword renvoie le hash argon2id au format PHC :
-// $argon2id$v=19$m=65536,t=3,p=2$<sel>$<hash>
+// HashPassword returns the argon2id hash in PHC format:
+// $argon2id$v=19$m=65536,t=3,p=2$<salt>$<hash>
 func HashPassword(password string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
@@ -35,8 +35,8 @@ func HashPassword(password string) (string, error) {
 		argon2.Version, argonMemory, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
 
-// VerifyPassword compare password au hash PHC en temps constant.
-// Les paramètres sont relus depuis le hash : un changement de réglages n'invalide pas les anciens mots de passe.
+// VerifyPassword compares password with the PHC hash in constant time.
+// Parameters are read back from the hash: changing them does not invalidate older passwords.
 func VerifyPassword(encoded, password string) (bool, error) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
@@ -60,6 +60,6 @@ func VerifyPassword(encoded, password string) (bool, error) {
 	if err != nil || len(want) == 0 || len(want) > 64 {
 		return false, errBadHash
 	}
-	got := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(want))) //nolint:gosec // borné à 64 juste au-dessus
+	got := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(want))) //nolint:gosec // bounded to 64 just above
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }

@@ -10,11 +10,11 @@ import (
 	"github.com/laidwin/fret/internal/plugin"
 )
 
-// fake imite l'API : chaque chemin renvoie le corps JSON associé.
+// fake mimics the API: each path returns the associated JSON body.
 func fake(t *testing.T, routes map[string]string) *Debrid {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v4/hosts/domains" && r.Header.Get("Authorization") != "Bearer cle" {
+		if r.URL.Path != "/v4/hosts/domains" && r.Header.Get("Authorization") != "Bearer key" {
 			_, _ = w.Write([]byte(`{"status":"error","error":{"code":"AUTH_BAD_APIKEY","message":"The auth apikey is invalid"}}`))
 			return
 		}
@@ -32,7 +32,7 @@ func fake(t *testing.T, routes map[string]string) *Debrid {
 	return d
 }
 
-var acc = plugin.Account{APIKey: "cle"}
+var acc = plugin.Account{APIKey: "key"}
 
 func TestUnlock(t *testing.T) {
 	d := fake(t, map[string]string{
@@ -54,7 +54,7 @@ func TestUnlockDelayed(t *testing.T) {
 	})
 	got, err := d.Unrestrict(context.Background(), "https://hoster.example/y", "", acc)
 	if err != nil || got.URL != "https://cdn.example/y.zip" {
-		t.Fatalf("lien différé = %+v, %v", got, err)
+		t.Fatalf("delayed link = %+v, %v", got, err)
 	}
 }
 
@@ -65,7 +65,7 @@ func TestUnlockStreams(t *testing.T) {
 	})
 	got, err := d.Unrestrict(context.Background(), "https://video.example/v", "", acc)
 	if err != nil || got.URL != "https://cdn.example/1080.mp4" || got.Size != 90 {
-		t.Fatalf("qualités = %+v, %v", got, err)
+		t.Fatalf("qualities = %+v, %v", got, err)
 	}
 }
 
@@ -84,14 +84,14 @@ func TestErrors(t *testing.T) {
 		})
 		_, err := d.Unrestrict(context.Background(), "https://h.example/z", "", acc)
 		if plugin.KindOf(err) != want {
-			t.Errorf("%s : classe %d, attendu %d (%v)", code, plugin.KindOf(err), want, err)
+			t.Errorf("%s: kind %d, want %d (%v)", code, plugin.KindOf(err), want, err)
 		}
 	}
 
 	d := fake(t, nil)
-	_, err := d.Unrestrict(context.Background(), "https://h.example/z", "", plugin.Account{APIKey: "mauvaise"})
+	_, err := d.Unrestrict(context.Background(), "https://h.example/z", "", plugin.Account{APIKey: "wrong"})
 	if plugin.KindOf(err) != plugin.ErrAuth {
-		t.Errorf("mauvaise clé : %v", err)
+		t.Errorf("bad key: %v", err)
 	}
 }
 

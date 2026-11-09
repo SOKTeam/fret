@@ -1,4 +1,4 @@
-// Commande fret : gestionnaire de téléchargements auto-hébergé.
+// Command fret: self-hosted download manager.
 package main
 
 import (
@@ -14,28 +14,29 @@ import (
 	"runtime/debug"
 	"syscall"
 	"time"
+	_ "time/tzdata" // embedded time zones: the Docker image has none, TZ=Europe/Paris must work
 
 	"github.com/laidwin/fret/internal/app"
 	"github.com/laidwin/fret/internal/config"
 	"github.com/laidwin/fret/web"
 )
 
-// version est injectée à la compilation : -ldflags "-X main.version=1.2.3".
+// version is injected at build time: -ldflags "-X main.version=1.2.3".
 var version = "dev"
 
-const usage = `Fret - gestionnaire de téléchargements auto-hébergé
+const usage = `Fret, self-hosted download manager
 
-Usage :
-  fret serve [options]   ouvre le quai (interface web et API)
-  fret add <lien>…       crée un envoi sur un Fret en marche (fret add -h)
-  fret status            affiche l'état du quai
-  fret healthcheck       vérifie qu'un Fret local répond (pour Docker)
-  fret version           affiche la version
-  fret help              affiche cette aide
+Usage:
+  fret serve [options]   opens the dock (web UI and API)
+  fret add <link>…       creates a shipment on a running Fret (fret add -h)
+  fret status            shows the state of the dock
+  fret healthcheck       checks that a local Fret answers (for Docker)
+  fret version           shows the version
+  fret help              shows this help
 
-Options de « fret serve » : fret serve -h
-« add » et « status » utilisent FRET_URL (défaut http://localhost:8080)
-et FRET_TOKEN (jeton d'API créé dans Réglages).
+Options of "fret serve": fret serve -h
+"add" and "status" use FRET_URL (default http://localhost:8080)
+and FRET_TOKEN (API token created in Settings).
 `
 
 func main() {
@@ -64,7 +65,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, usage)
 		return 0
 	default:
-		fmt.Fprintf(stderr, "commande inconnue : %s\n\n%s", cmd, usage)
+		fmt.Fprintf(stderr, "unknown command: %s\n\n%s", cmd, usage)
 		return 2
 	}
 }
@@ -75,7 +76,7 @@ func serve(args []string, stderr io.Writer) int {
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "configuration :", err)
+		fmt.Fprintln(stderr, "configuration:", err)
 		return 2
 	}
 	log := cfg.Logger()
@@ -84,22 +85,22 @@ func serve(args []string, stderr io.Writer) int {
 	defer stop()
 
 	if err := app.Run(ctx, cfg, log, resolvedVersion(), web.FS()); err != nil {
-		log.Error("arrêt sur erreur", "err", err)
+		log.Error("stopped on error", "err", err)
 		return 1
 	}
 	return 0
 }
 
-// healthcheck interroge /api/v1/health sur l'adresse d'écoute configurée (FRET_ADDR ou -addr).
+// healthcheck queries /api/v1/health on the configured listening address (FRET_ADDR or -addr).
 func healthcheck(args []string, stderr io.Writer) int {
 	cfg, err := config.Load(args, os.Getenv)
 	if err != nil {
-		fmt.Fprintln(stderr, "configuration :", err)
+		fmt.Fprintln(stderr, "configuration:", err)
 		return 2
 	}
 	host, port, err := net.SplitHostPort(cfg.Addr)
 	if err != nil {
-		fmt.Fprintln(stderr, "adresse invalide :", err)
+		fmt.Fprintln(stderr, "invalid address:", err)
 		return 2
 	}
 	if host == "" || host == "0.0.0.0" || host == "::" {
@@ -114,18 +115,18 @@ func healthcheck(args []string, stderr io.Writer) int {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		fmt.Fprintln(stderr, "Fret ne répond pas :", err)
+		fmt.Fprintln(stderr, "Fret is not answering:", err)
 		return 1
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		fmt.Fprintln(stderr, "Fret répond", resp.Status)
+		fmt.Fprintln(stderr, "Fret answered", resp.Status)
 		return 1
 	}
 	return 0
 }
 
-// resolvedVersion complète « dev » avec le commit Git quand le binaire a été compilé depuis le dépôt.
+// resolvedVersion completes "dev" with the Git commit when the binary was built from the repository.
 func resolvedVersion() string {
 	if version != "dev" {
 		return version
@@ -141,7 +142,7 @@ func resolvedVersion() string {
 			rev = s.Value
 		case "vcs.modified":
 			if s.Value == "true" {
-				dirty = "-modifié"
+				dirty = "-dirty"
 			}
 		}
 	}

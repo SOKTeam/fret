@@ -1,5 +1,5 @@
-// Package secret gère la clé de chiffrement locale (data/secret.key) et chiffre les données sensibles
-// en base, comme les identifiants des comptes transporteurs et transitaires.
+// Package secret manages the local encryption key (data/secret.key) and encrypts sensitive data
+// stored in the database, such as the credentials of carrier and forwarder accounts.
 package secret
 
 import (
@@ -15,12 +15,12 @@ import (
 
 const keyLen = 32 // AES-256
 
-// Box chiffre et déchiffre avec AES-256-GCM.
+// Box encrypts and decrypts with AES-256-GCM.
 type Box struct {
 	aead cipher.AEAD
 }
 
-// LoadOrCreate lit la clé de path, ou la génère (permissions 0600) si le fichier n'existe pas.
+// LoadOrCreate reads the key at path, or generates it (mode 0600) if the file does not exist.
 func LoadOrCreate(path string) (*Box, error) {
 	path = filepath.Clean(path)
 	key, err := os.ReadFile(path)
@@ -33,10 +33,10 @@ func LoadOrCreate(path string) (*Box, error) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, err
 		}
-		// O_EXCL : ne jamais écraser une clé existante, même en cas de course entre deux démarrages.
+		// O_EXCL: never overwrite an existing key, even if two starts race.
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err != nil {
-			return nil, fmt.Errorf("création de la clé : %w", err)
+			return nil, fmt.Errorf("creating the key: %w", err)
 		}
 		if _, err := f.Write(key); err != nil {
 			_ = f.Close()
@@ -46,15 +46,15 @@ func LoadOrCreate(path string) (*Box, error) {
 			return nil, err
 		}
 	case err != nil:
-		return nil, fmt.Errorf("lecture de la clé : %w", err)
+		return nil, fmt.Errorf("reading the key: %w", err)
 	}
 	if len(key) != keyLen {
-		return nil, fmt.Errorf("clé %s invalide : %d octets au lieu de %d", path, len(key), keyLen)
+		return nil, fmt.Errorf("invalid key %s: %d bytes instead of %d", path, len(key), keyLen)
 	}
 	return New(key)
 }
 
-// New crée une boîte à partir d'une clé de 32 octets.
+// New creates a box from a 32-byte key.
 func New(key []byte) (*Box, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -67,7 +67,7 @@ func New(key []byte) (*Box, error) {
 	return &Box{aead: aead}, nil
 }
 
-// Seal chiffre plain ; le nonce aléatoire est placé en tête du résultat.
+// Seal encrypts plain; the random nonce is prepended to the result.
 func (b *Box) Seal(plain []byte) ([]byte, error) {
 	nonce := make([]byte, b.aead.NonceSize(), b.aead.NonceSize()+len(plain)+b.aead.Overhead())
 	if _, err := rand.Read(nonce); err != nil {
@@ -76,11 +76,11 @@ func (b *Box) Seal(plain []byte) ([]byte, error) {
 	return b.aead.Seal(nonce, nonce, plain, nil), nil
 }
 
-// Open déchiffre un message produit par Seal.
+// Open decrypts a message produced by Seal.
 func (b *Box) Open(sealed []byte) ([]byte, error) {
 	n := b.aead.NonceSize()
 	if len(sealed) < n {
-		return nil, errors.New("message chiffré trop court")
+		return nil, errors.New("encrypted message too short")
 	}
 	return b.aead.Open(nil, sealed[:n], sealed[n:], nil)
 }

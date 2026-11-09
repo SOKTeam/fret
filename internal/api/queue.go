@@ -27,7 +27,7 @@ func (s *Server) queueRoutes(private func(string, http.HandlerFunc)) {
 	private("POST /api/v1/files/{id}/resume", s.handler(s.fileAction(s.Queue.ResumeFile)))
 }
 
-// queueError traduit les erreurs du quai en erreurs d'API.
+// queueError turns queue errors into API errors.
 func queueError(err error) error {
 	var (
 		input    *queue.InputError
@@ -40,7 +40,7 @@ func queueError(err error) error {
 	case errors.Is(err, queue.ErrNotFound):
 		return errNotFound
 	case errors.Is(err, queue.ErrInvalidAction), errors.As(err, &trans):
-		return errorf(http.StatusConflict, "invalid_state", "action impossible dans l'état actuel du colis")
+		return errorf(http.StatusConflict, "invalid_state", "action not possible in the file's current state")
 	case errors.As(err, &input):
 		return errorf(http.StatusBadRequest, "invalid_input", "%s", input.Msg)
 	case errors.As(err, &settings):
@@ -52,7 +52,7 @@ func queueError(err error) error {
 func pathID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		// Les colis s'affichent « FR-0042 » : on accepte aussi cette forme.
+		// Files are displayed as "FR-0042": that form is accepted too.
 		if id, err = core.ParseParcelNumber(r.PathValue("id")); err != nil {
 			return 0, errNotFound
 		}
@@ -154,7 +154,7 @@ func (s *Server) deleteFile(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// fileAction et packageAction adaptent une action du quai (pause, reprise…) en handler sans corps.
+// fileAction and packageAction adapt a queue action (pause, resume…) into a body-less handler.
 func (s *Server) fileAction(fn func(context.Context, int64) error) func(http.ResponseWriter, *http.Request) error {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		id, err := pathID(r)

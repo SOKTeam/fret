@@ -11,9 +11,9 @@ func (s *Server) postprocessRoutes(private func(string, http.HandlerFunc)) {
 	private("PUT /api/v1/settings/unpack", s.handler(s.putUnpackSettings))
 	private("POST /api/v1/packages/{id}/confirm", s.handler(s.packageAction(s.Queue.ConfirmPackage)))
 	private("POST /api/v1/packages/{id}/unpack", s.handler(s.unpackPackage))
-	if s.Collecte != nil {
-		private("GET /api/v1/settings/collecte", s.handler(s.getCollecteSettings))
-		private("PUT /api/v1/settings/collecte", s.handler(s.putCollecteSettings))
+	if s.Collect != nil {
+		private("GET /api/v1/settings/collect", s.handler(s.getCollectSettings))
+		private("PUT /api/v1/settings/collect", s.handler(s.putCollectSettings))
 	}
 }
 
@@ -55,25 +55,25 @@ func (s *Server) unpackPackage(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-type collecteView struct {
+type collectView struct {
 	clicknload.Settings
-	Addr string `json:"addr"` // adresse d'écoute, "" si la collecte n'écoute pas
+	Addr string `json:"addr"` // listening address, "" when collection is not listening
 }
 
-func (s *Server) getCollecteSettings(w http.ResponseWriter, _ *http.Request) error {
-	writeJSON(w, http.StatusOK, collecteView{Settings: s.Collecte.Settings(), Addr: s.CollecteAddr})
+func (s *Server) getCollectSettings(w http.ResponseWriter, _ *http.Request) error {
+	writeJSON(w, http.StatusOK, collectView{Settings: s.Collect.Settings(), Addr: s.CollectAddr})
 	return nil
 }
 
-func (s *Server) putCollecteSettings(w http.ResponseWriter, r *http.Request) error {
-	in := s.Collecte.Settings()
+func (s *Server) putCollectSettings(w http.ResponseWriter, r *http.Request) error {
+	in := s.Collect.Settings()
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	out, err := s.Collecte.UpdateSettings(r.Context(), in)
+	out, err := s.Collect.UpdateSettings(r.Context(), in)
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, collecteView{Settings: out, Addr: s.CollecteAddr})
+	writeJSON(w, http.StatusOK, collectView{Settings: out, Addr: s.CollectAddr})
 	return nil
 }

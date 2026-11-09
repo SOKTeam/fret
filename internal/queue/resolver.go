@@ -2,31 +2,52 @@ package queue
 
 import (
 	"context"
+	"crypto/cipher"
+	"net/http"
 	"net/url"
 	"strings"
 )
 
-// Resolution est le lien direct obtenu pour un colis, avec ses contraintes.
+// Resolution is the direct link obtained for a file, with its constraints.
 type Resolution struct {
 	URL         string
-	Filename    string // nom proposé par le transporteur ou le transitaire, "" si inconnu
-	Size        int64  // -1 si inconnue
-	MaxSegments int    // 0 : pas de limite
-	Via         string // transitaire utilisé, "" sinon
-	Direct      bool   // lien direct, sans plugin : une page web n'est alors pas un fichier
+	Filename    string // name suggested by the carrier or forwarder, "" if unknown
+	Size        int64  // -1 if unknown
+	MaxSegments int    // 0: no limit
+	Via         string // forwarder used, "" otherwise
+	Direct      bool   // direct link without plugin: a web page is then not a file
+	Header      http.Header
+	Decrypt     func(offset int64) cipher.Stream // files encrypted by the carrier (MEGA)
+	// Folder, when set, means the link is a folder: its files replace it in the shipment.
+	Folder *Folder
 }
 
-// Resolver transforme le lien d'origine d'un colis en lien téléchargeable (plugins, comptes).
-// Ses erreurs sont classées par le paquet plugin (attente imposée, lien mort, mot de passe…).
+// Folder is the content of a folder link.
+type Folder struct {
+	Name  string
+	Files []FolderFile
+}
+
+// FolderFile is an entry of a folder: a file, or a subfolder opened in turn.
+type FolderFile struct {
+	URL    string
+	Name   string
+	Size   int64  // -1 if unknown
+	Dir    string // subfolder inside the folder ("a/b"), "" at its root
+	Folder bool   // the entry is a subfolder: its files go into Dir/Name
+}
+
+// Resolver turns a file's original link into a downloadable link (plugins, accounts).
+// Its errors are classified by the plugin package (imposed wait, dead link, password…).
 type Resolver interface {
 	Resolve(ctx context.Context, link, password string) (Resolution, error)
-	// HosterOf renvoie le nom du transporteur d'un lien (plugin), ou son domaine.
+	// HosterOf returns the carrier (plugin) name of a link, or its domain.
 	HosterOf(link string) string
-	// SlotLimit renvoie le nombre de portes utilisables en même temps pour ce transporteur (0 : pas de limite).
+	// SlotLimit returns the number of doors usable at once for this carrier (0: no limit).
 	SlotLimit(ctx context.Context, hoster string) int
 }
 
-// directResolver télécharge les liens tels quels : utilisé quand aucun plugin n'est branché.
+// directResolver downloads links as they are: used when no plugin is plugged in.
 type directResolver struct{}
 
 func (directResolver) Resolve(_ context.Context, link, _ string) (Resolution, error) {

@@ -24,7 +24,7 @@ func TestOpenMigratesAndReopens(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Une seconde ouverture ne rejoue pas les migrations et retrouve les données.
+	// A second open does not replay migrations and finds the data again.
 	s, err = Open(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -55,14 +55,14 @@ func TestForeignKeysCascade(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`INSERT INTO packages (id, name, dest_dir, created_at) VALUES (1, 'Envoi', '/downloads', 0)`)
-	exec(`INSERT INTO files (id, package_id, url, created_at, updated_at) VALUES (42, 1, 'https://exemple.fr/a', 0, 0)`)
+	exec(`INSERT INTO packages (id, name, dest_dir, created_at) VALUES (1, 'Shipment', '/downloads', 0)`)
+	exec(`INSERT INTO files (id, package_id, url, created_at, updated_at) VALUES (42, 1, 'https://example.com/a', 0, 0)`)
 	exec(`INSERT INTO segments (file_id, idx, start, end) VALUES (42, 0, 0, 99)`)
 	exec(`DELETE FROM packages WHERE id = 1`)
 
 	var n int
 	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM segments`).Scan(&n); err != nil || n != 0 {
-		t.Errorf("la suppression d'un envoi doit supprimer ses colis et segments (reste %d, %v)", n, err)
+		t.Errorf("deleting a package must delete its files and segments (%d left, %v)", n, err)
 	}
 }
 
@@ -85,6 +85,6 @@ func TestTxRollback(t *testing.T) {
 		t.Fatalf("Tx = %v", err)
 	}
 	if _, err := s.GetSetting(ctx, "k"); !errors.Is(err, sql.ErrNoRows) {
-		t.Errorf("la transaction aurait dû être annulée : %v", err)
+		t.Errorf("the transaction should have been rolled back: %v", err)
 	}
 }

@@ -1,4 +1,4 @@
-// Package realdebrid est le transitaire Real-Debrid (https://api.real-debrid.com, REST 1.0).
+// Package realdebrid is the Real-Debrid forwarder (https://api.real-debrid.com, REST 1.0).
 package realdebrid
 
 import (
@@ -12,16 +12,16 @@ import (
 	"github.com/laidwin/fret/internal/plugin"
 )
 
-// DefaultBaseURL est l'adresse de l'API.
+// DefaultBaseURL is the API address.
 const DefaultBaseURL = "https://api.real-debrid.com/rest/1.0"
 
-// Debrid est le transitaire Real-Debrid.
+// Debrid is the Real-Debrid forwarder.
 type Debrid struct {
 	Base string
 	Web  *plugin.Web
 }
 
-// New crée le transitaire.
+// New creates the forwarder.
 func New(web *plugin.Web) *Debrid { return &Debrid{Base: DefaultBaseURL, Web: web} }
 
 func (d *Debrid) Name() string  { return "realdebrid" }
@@ -43,7 +43,7 @@ func (d *Debrid) call(ctx context.Context, method, path string, form url.Values,
 			return mapError(*e.Code, e.Error)
 		}
 		if resp.Status == http.StatusForbidden {
-			return plugin.Errorf(plugin.ErrAuth, "Real-Debrid refuse l'accès (compte bloqué ou non premium)")
+			return plugin.Errorf(plugin.ErrAuth, "Real-Debrid refuses access (account blocked or not premium)")
 		}
 		return plugin.HTTPStatusError(resp.Status, "Real-Debrid")
 	}
@@ -53,29 +53,29 @@ func (d *Debrid) call(ctx context.Context, method, path string, form url.Values,
 	return nil
 }
 
-// mapError classe les codes numériques documentés.
+// mapError classifies the documented numeric codes.
 func mapError(code int, msg string) error {
-	e := &plugin.Error{Msg: fmt.Sprintf("Real-Debrid : %s (code %d)", msg, code)}
+	e := &plugin.Error{Msg: fmt.Sprintf("Real-Debrid: %s (code %d)", msg, code)}
 	switch code {
 	case 8, 9, 10, 11, 12, 14, 15, 22:
-		e.Kind = plugin.ErrAuth // jeton, accès refusé, compte bloqué, IP refusée…
+		e.Kind = plugin.ErrAuth // token, access denied, account locked, IP refused…
 	case 16, 28, 37:
 		e.Kind = plugin.ErrUnsupported
 	case 24, 35:
-		e.Kind = plugin.ErrOffline // fichier indisponible ou retiré
+		e.Kind = plugin.ErrOffline // file unavailable or removed
 	case 13:
 		e.Kind = plugin.ErrPassword
 	case 18, 20, 21, 23, 36:
-		e.Kind = plugin.ErrQuota // limite de l'hébergeur, trafic épuisé, usage équitable…
+		e.Kind = plugin.ErrQuota // hoster limit, traffic exhausted, fair usage…
 	case 5, 34:
 		e.Kind, e.Wait = plugin.ErrTemporary, time.Minute
-	default: // maintenance, hébergeur indisponible, service indisponible, erreur interne…
+	default: // maintenance, hoster unavailable, service unavailable, internal error…
 		e.Kind = plugin.ErrTemporary
 	}
 	return e
 }
 
-// Hosts renvoie les domaines pris en charge (liste publique).
+// Hosts returns the supported domains (public list).
 func (d *Debrid) Hosts(ctx context.Context, _ plugin.Account) ([]string, error) {
 	var hosts []string
 	if err := d.call(ctx, "GET", "/hosts/domains", nil, "", &hosts); err != nil {
@@ -84,7 +84,7 @@ func (d *Debrid) Hosts(ctx context.Context, _ plugin.Account) ([]string, error) 
 	return hosts, nil
 }
 
-// Unrestrict débride un lien.
+// Unrestrict unlocks a link.
 func (d *Debrid) Unrestrict(ctx context.Context, link, password string, acc plugin.Account) (plugin.Delivery, error) {
 	form := url.Values{"link": {link}}
 	if password != "" {
@@ -100,7 +100,7 @@ func (d *Debrid) Unrestrict(ctx context.Context, link, password string, acc plug
 		return plugin.Delivery{}, err
 	}
 	if u.Download == "" {
-		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "Real-Debrid n'a pas fourni de lien")
+		return plugin.Delivery{}, plugin.Errorf(plugin.ErrTemporary, "Real-Debrid did not return a link")
 	}
 	out := plugin.Delivery{URL: u.Download, Filename: u.Filename, Size: -1, Via: d.Title()}
 	if u.Filesize > 0 {
@@ -112,7 +112,7 @@ func (d *Debrid) Unrestrict(ctx context.Context, link, password string, acc plug
 	return out, nil
 }
 
-// AccountInfo vérifie le jeton et renvoie l'état du compte.
+// AccountInfo checks the token and returns the account state.
 func (d *Debrid) AccountInfo(ctx context.Context, acc plugin.Account) (plugin.AccountStatus, error) {
 	var u struct {
 		Username   string `json:"username"`
@@ -128,7 +128,7 @@ func (d *Debrid) AccountInfo(ctx context.Context, acc plugin.Account) (plugin.Ac
 		st.ExpiresAt = t.UTC()
 	}
 	if u.Points > 0 {
-		st.Detail = fmt.Sprintf("%d points de fidélité", u.Points)
+		st.Detail = fmt.Sprintf("%d fidelity points", u.Points)
 	}
 	return st, nil
 }

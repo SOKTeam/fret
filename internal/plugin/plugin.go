@@ -1,59 +1,107 @@
-// Package plugin définit les transporteurs (hébergeurs) et transitaires (debrid) de Fret.
-// Les plugins sont compilés dans le binaire et inscrits dans un registre au démarrage.
+// Package plugin defines Fret's carriers (hosters) and forwarders (debrid services).
+// Plugins are compiled into the binary and registered at startup.
 //
-// Un plugin ne connaît ni la base ni le quai : il reçoit un lien et, s'il en faut un, un compte
-// (clé d'API déjà déchiffrée), et renvoie une Delivery (lien direct) ou une erreur classée.
+// A plugin knows neither the database nor the queue: it receives a link and, when needed, an account
+// (API key already decrypted), and returns a Delivery (direct link) or a classified error.
 package plugin
 
 import (
 	"context"
+	"crypto/cipher"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
 )
 
-// Kind distingue transporteurs et transitaires.
+// Kind tells carriers and forwarders apart.
 type Kind string
 
 const (
-	KindHoster Kind = "hoster" // transporteur : 1fichier…
-	KindDebrid Kind = "debrid" // transitaire : AllDebrid, Real-Debrid…
+	KindHoster Kind = "hoster" // carrier: 1fichier…
+	KindDebrid Kind = "debrid" // forwarder: AllDebrid, Real-Debrid…
 )
 
-// Account est un compte prêt à l'emploi (identifiants déchiffrés).
+// Account is a ready-to-use account (decrypted credentials).
 type Account struct {
 	ID     int64
 	Plugin string
-	APIKey string
+	Login  string // user name or e-mail, for services that ask for one (see Credentials)
+	APIKey string // API key, token, premium key or password, depending on the service
 }
 
-// AccountStatus est l'état d'un compte vérifié auprès du service.
+// Credentials tells what an account of a service is made of.
+type Credentials string
+
+const (
+	CredKey           Credentials = "key"            // an API key or token (default)
+	CredLoginPassword Credentials = "login_password" // a user name and a password
+	CredLoginKey      Credentials = "login_key"      // a user name and a premium key
+	CredNone          Credentials = "none"           // no account: free mode only
+)
+
+// CredentialsOf returns what an account of this plugin needs. Plugins that do not say are keyed.
+func CredentialsOf(p any) Credentials {
+	if c, ok := p.(interface{ Credentials() Credentials }); ok {
+		return c.Credentials()
+	}
+	return CredKey
+}
+
+// AccountStatus is the state of an account as checked with the service.
 type AccountStatus struct {
 	Premium   bool
-	ExpiresAt time.Time // zéro si inconnue ou sans objet
+	ExpiresAt time.Time // zero if unknown or not applicable
 	Username  string
-	Detail    string // info complémentaire lisible (quota, points…)
+	Detail    string // readable extra info (quota, points…)
 }
 
-// Delivery est le résultat d'une résolution : de quoi télécharger le fichier.
+// Delivery is the result of a resolution: what is needed to download the file.
 type Delivery struct {
-	URL         string // lien direct
-	Filename    string // nom proposé, "" si inconnu
-	Size        int64  // -1 si inconnue
-	MaxSegments int    // 0 : pas de limite imposée ; 1 : un seul flux
-	Via         string // nom du transitaire utilisé, "" sinon
+	URL         string      // direct link
+	Filename    string      // suggested name, "" if unknown
+	Size        int64       // -1 if unknown
+	MaxSegments int         // 0: no imposed limit; 1: a single stream
+	Via         string      // name of the forwarder used, "" otherwise
+	Header      http.Header // headers the file server expects (cookie, authorisation, referer), or nil
+	// Decrypt, when set, returns the keystream that turns the bytes served from offset onwards
+	// into the file (files encrypted by the carrier, such as MEGA's).
+	Decrypt func(offset int64) cipher.Stream
 }
 
-// FileInfo décrit un fichier distant avant son départ (vérification du bordereau).
+// Folder is a carrier that also recognises folder links (several files behind one link).
+// A folder is opened before any forwarder is asked: its files then travel one by one.
+type Folder interface {
+	IsFolder(u *url.URL) bool
+	// List returns the files of the folder, as links this carrier resolves; acc is nil without an account.
+	List(ctx context.Context, link, password string, acc *Account) (Listing, error)
+}
+
+// Listing is the content of a folder.
+type Listing struct {
+	Name  string // folder name, "" if unknown
+	Files []Entry
+}
+
+// Entry is a file of a folder, or a subfolder that List does not open itself.
+type Entry struct {
+	URL    string
+	Name   string
+	Size   int64  // -1 if unknown
+	Dir    string // subfolder inside the listed folder ("a/b"), "" at its root
+	Folder bool   // the entry is a subfolder link: it is opened in turn, its files go into Dir/Name
+}
+
+// FileInfo describes a remote file before departure (waybill check).
 type FileInfo struct {
 	Name   string
-	Size   int64 // -1 si inconnue
+	Size   int64 // -1 if unknown
 	Online Availability
 }
 
-// Availability est la disponibilité d'un fichier.
+// Availability is a file's availability.
 type Availability string
 
 const (
@@ -62,72 +110,72 @@ const (
 	Unknown Availability = "unknown"
 )
 
-// Hoster est un transporteur : il sait reconnaître ses liens et en tirer un lien direct.
+// Hoster is a carrier: it recognises its links and turns them into a direct link.
 type Hoster interface {
-	Name() string          // identifiant stable, ex. « 1fichier »
-	Title() string         // nom affiché
-	Domains() []string     // domaines reconnus (pour le choix d'un transitaire)
-	Match(u *url.URL) bool // ce lien est-il pour moi ?
-	FreeSlots() int        // portes de quai utilisables sans compte premium (0 = pas de limite)
+	Name() string          // stable identifier, e.g. "1fichier"
+	Title() string         // display name
+	Domains() []string     // recognised domains (to pick a forwarder)
+	Match(u *url.URL) bool // is this link mine?
+	FreeSlots() int        // dock doors usable without a premium account (0 = no limit)
 	Check(ctx context.Context, link string) (FileInfo, error)
-	// Resolve renvoie le lien direct ; acc vaut nil sans compte premium.
+	// Resolve returns the direct link; acc is nil without a premium account.
 	Resolve(ctx context.Context, link, password string, acc *Account) (Delivery, error)
 	AccountInfo(ctx context.Context, acc Account) (AccountStatus, error)
 }
 
-// Debrid est un transitaire : avec un compte, il transforme le lien d'un transporteur en lien direct.
+// Debrid is a forwarder: with an account, it turns a carrier link into a direct link.
 type Debrid interface {
 	Name() string
 	Title() string
-	// Hosts renvoie les domaines pris en charge (mis en cache par l'appelant).
+	// Hosts returns the supported domains (cached by the caller).
 	Hosts(ctx context.Context, acc Account) ([]string, error)
 	Unrestrict(ctx context.Context, link, password string, acc Account) (Delivery, error)
 	AccountInfo(ctx context.Context, acc Account) (AccountStatus, error)
 }
 
-// ErrorKind classe les erreurs des plugins pour décider de la suite.
+// ErrorKind classifies plugin errors to decide what happens next.
 type ErrorKind int
 
 const (
-	ErrTemporary   ErrorKind = iota // réessayer plus tard (avis de passage)
-	ErrOffline                      // lien mort : retour expéditeur
-	ErrWait                         // attente imposée par le transporteur : retenu en douane
-	ErrAuth                         // compte refusé (clé invalide, bloquée, expirée)
-	ErrQuota                        // compte valide mais limite atteinte (trafic, quota du jour)
-	ErrUnsupported                  // ce transitaire ne prend pas ce lien en charge
-	ErrPassword                     // mot de passe manquant ou faux
-	ErrPremium                      // réservé aux comptes premium
-	ErrPermanent                    // inutile de réessayer tel quel
+	ErrTemporary   ErrorKind = iota // retry later (missed delivery)
+	ErrOffline                      // dead link: return to sender
+	ErrWait                         // wait imposed by the carrier: held at customs
+	ErrAuth                         // account refused (invalid, blocked or expired key)
+	ErrQuota                        // valid account but limit reached (traffic, daily quota)
+	ErrUnsupported                  // this forwarder does not support the link
+	ErrPassword                     // missing or wrong password
+	ErrPremium                      // premium accounts only
+	ErrPermanent                    // no point retrying as is
 )
 
-// Error est une erreur classée de plugin.
+// Error is a classified plugin error.
 type Error struct {
 	Kind ErrorKind
-	Wait time.Duration // pour ErrWait (et éventuellement ErrTemporary) : délai conseillé
+	Wait time.Duration // for ErrWait (and possibly ErrTemporary): suggested delay
 	Msg  string
 	Err  error
 }
 
 func (e *Error) Error() string {
 	if e.Err != nil {
-		return e.Msg + " : " + e.Err.Error()
+		return e.Msg + ": " + e.Err.Error()
 	}
 	return e.Msg
 }
 
 func (e *Error) Unwrap() error { return e.Err }
 
-// Errorf crée une erreur classée.
+// Errorf creates a classified error.
 func Errorf(kind ErrorKind, format string, args ...any) *Error {
 	return &Error{Kind: kind, Msg: fmt.Sprintf(format, args...)}
 }
 
-// WaitFor crée une erreur d'attente imposée.
+// WaitFor creates an imposed-wait error.
 func WaitFor(d time.Duration, format string, args ...any) *Error {
 	return &Error{Kind: ErrWait, Wait: d, Msg: fmt.Sprintf(format, args...)}
 }
 
-// KindOf renvoie la classe d'une erreur ; une erreur non classée est temporaire.
+// KindOf returns the kind of an error; an unclassified error is temporary.
 func KindOf(err error) ErrorKind {
 	var e *Error
 	if errors.As(err, &e) {
@@ -136,7 +184,7 @@ func KindOf(err error) ErrorKind {
 	return ErrTemporary
 }
 
-// WaitOf renvoie l'attente conseillée par une erreur classée.
+// WaitOf returns the wait suggested by a classified error.
 func WaitOf(err error) time.Duration {
 	var e *Error
 	if errors.As(err, &e) {
@@ -145,7 +193,7 @@ func WaitOf(err error) time.Duration {
 	return 0
 }
 
-// MatchDomain indique si host est domain ou l'un de ses sous-domaines.
+// MatchDomain reports whether host is domain or one of its subdomains.
 func MatchDomain(host, domain string) bool {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	domain = strings.ToLower(domain)

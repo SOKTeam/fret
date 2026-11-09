@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/laidwin/fret/internal/core"
@@ -15,38 +16,38 @@ import (
 
 const unpackSettingsKey = "unpack.settings"
 
-// UnpackSettings règlent le déballage des archives livrées.
+// UnpackSettings configure the unpacking of delivered archives.
 type UnpackSettings struct {
-	Auto           bool     `json:"auto"`           // déballer dès qu'une archive est complète
-	DeleteArchives bool     `json:"deleteArchives"` // « Jeter les cartons » après un déballage réussi
-	Passwords      []string `json:"passwords"`      // mots de passe essayés après celui de l'envoi
+	Auto           bool     `json:"auto"`           // unpack as soon as an archive is complete
+	DeleteArchives bool     `json:"deleteArchives"` // "Discard the boxes" after a successful unpacking
+	Passwords      []string `json:"passwords"`      // passwords tried after the package one
 }
 
-// DefaultUnpackSettings : déballage automatique, archives conservées.
+// DefaultUnpackSettings: automatic unpacking, archives kept.
 var DefaultUnpackSettings = UnpackSettings{Auto: true, Passwords: []string{}}
 
-// Validate borne la liste des mots de passe.
+// Validate bounds the password list.
 func (s UnpackSettings) Validate() error {
 	if len(s.Passwords) > 50 {
-		return &SettingsError{"50 mots de passe au maximum"}
+		return &SettingsError{"50 passwords at most"}
 	}
 	for _, p := range s.Passwords {
 		if len(p) > 200 {
-			return &SettingsError{"un mot de passe est limité à 200 caractères"}
+			return &SettingsError{"a password is limited to 200 characters"}
 		}
 	}
 	return nil
 }
 
-// UnpackSettings renvoie les réglages de déballage.
+// UnpackSettings returns the unpacking settings.
 func (m *Manager) UnpackSettings() UnpackSettings {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.unpackSettings
 }
 
-// UpdateUnpackSettings enregistre les réglages de déballage. Activer le déballage automatique
-// relance l'examen des envois déjà livrés.
+// UpdateUnpackSettings stores the unpacking settings. Turning automatic unpacking on
+// re-examines packages already delivered.
 func (m *Manager) UpdateUnpackSettings(ctx context.Context, s UnpackSettings) (UnpackSettings, error) {
 	clean := s.Passwords[:0:0]
 	for _, p := range s.Passwords {
@@ -70,27 +71,27 @@ func (m *Manager) UpdateUnpackSettings(ctx context.Context, s UnpackSettings) (U
 	return s, nil
 }
 
-// unpackRequest demande l'examen d'un envoi ; force passe outre le réglage automatique (relance manuelle).
+// unpackRequest asks for a package to be examined; force overrides the automatic setting (manual retry).
 type unpackRequest struct {
 	pkgID int64
 	force bool
 }
 
-// signalUnpack demande l'examen d'un envoi par le déballeur.
+// signalUnpack asks the unpacker to examine a package.
 func (m *Manager) signalUnpack(pkgID int64) {
 	select {
 	case m.unpackQueue <- unpackRequest{pkgID: pkgID}:
 	default:
-		// File pleine : l'examen complet au prochain démarrage ou réglage rattrapera.
-		m.log.Warn("file du déballage pleine", "package", pkgID)
+		// Queue full: the full scan at the next start or setting change will catch up.
+		m.log.Warn("unpack queue full", "package", pkgID)
 	}
 }
 
-// scanUnpack signale tous les envois qui ont des livraisons pas encore déballées.
+// scanUnpack signals every package with deliveries not unpacked yet.
 func (m *Manager) scanUnpack(ctx context.Context) {
 	ids, err := m.st.ListUnpackCandidates(ctx)
 	if err != nil {
-		m.log.Error("examen du déballage", "err", err)
+		m.log.Error("unpack scan", "err", err)
 		return
 	}
 	for _, id := range ids {
@@ -98,7 +99,7 @@ func (m *Manager) scanUnpack(ctx context.Context) {
 	}
 }
 
-// runUnpacker déballe les envois signalés, un à la fois, jusqu'à l'annulation de ctx.
+// runUnpacker unpacks the signalled packages, one at a time, until ctx is cancelled.
 func (m *Manager) runUnpacker(ctx context.Context) {
 	for {
 		select {
@@ -113,33 +114,48 @@ func (m *Manager) runUnpacker(ctx context.Context) {
 	}
 }
 
-// unpackPackage déballe les archives complètes d'un envoi.
+// unpackPackage unpacks the complete archives of a package.
 func (m *Manager) unpackPackage(ctx context.Context, pkgID int64) {
 	pkg, err := m.st.GetPackage(ctx, pkgID)
 	if err != nil {
-		return // envoi supprimé entre-temps
+		return // package deleted meanwhile
 	}
 	files, err := m.st.ListPackageFiles(ctx, pkgID)
 	if err != nil {
-		m.log.Error("déballage : lecture de l'envoi", "package", pkgID, "err", err)
+		m.log.Error("unpacking: reading the package", "package", pkgID, "err", err)
 		return
 	}
-	byName := map[string]db.File{}
-	names := make([]string, 0, len(files))
+	// Archives are looked for folder by folder: a consignment keeps its tree.
+	byName := map[string]map[string]db.File{} // subfolder → name → file
+	var subdirs []string
 	for _, f := range files {
 		if f.Name == "" {
 			continue
 		}
-		byName[f.Name] = f
-		names = append(names, f.Name)
+		if byName[f.Subdir] == nil {
+			byName[f.Subdir] = map[string]db.File{}
+			subdirs = append(subdirs, f.Subdir)
+		}
+		byName[f.Subdir][f.Name] = f
 	}
+	for _, sub := range subdirs {
+		m.unpackFolder(ctx, pkg, sub, byName[sub])
+	}
+}
 
+// unpackFolder unpacks the complete archives of one folder of a package.
+func (m *Manager) unpackFolder(ctx context.Context, pkg db.Package, subdir string, byName map[string]db.File) {
+	names := make([]string, 0, len(byName))
+	for n := range byName {
+		names = append(names, n)
+	}
+	sort.Strings(names)
 	for _, set := range unpack.Detect(names) {
 		vols := make([]db.File, 0, len(set.Volumes))
 		ready := true
 		for _, v := range set.Volumes {
 			f := byName[v]
-			// Tous les volumes doivent être livrés, pas encore déballés, sans échec précédent.
+			// Every volume must be delivered, not unpacked yet, without a previous failure.
 			if core.Status(f.Status) != core.StatusFinished || f.Unpacked != 0 || f.UnpackError != "" {
 				ready = false
 				break
@@ -152,21 +168,21 @@ func (m *Manager) unpackPackage(ctx context.Context, pkgID int64) {
 		if ctx.Err() != nil {
 			return
 		}
-		m.unpackSet(ctx, pkg, set, vols)
+		m.unpackSet(ctx, pkg, subdir, set, vols)
 	}
 }
 
-// unpackSet déballe une archive : essai des mots de passe, puis mise à jour de tous ses volumes.
-func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, set unpack.Set, vols []db.File) {
+// unpackSet unpacks an archive: tries the passwords, then updates all its volumes.
+func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, subdir string, set unpack.Set, vols []db.File) {
 	bg := context.WithoutCancel(ctx)
 	for _, f := range vols {
-		if err := m.transition(bg, f.ID, core.StatusExtracting, "Déballage de "+set.Name, update{}); err != nil {
-			m.log.Error("déballage : changement de statut", "file", f.ID, "err", err)
+		if err := m.transition(bg, f.ID, core.StatusExtracting, msg("unpacking", "Unpacking "+set.Name, "name", set.Name), update{}); err != nil {
+			m.log.Error("unpacking: status change", "file", f.ID, "err", err)
 			return
 		}
 	}
 
-	dir := filepath.Join(m.root, filepath.FromSlash(pkg.DestDir))
+	dir := filepath.Join(m.root, filepath.FromSlash(pkg.DestDir), filepath.FromSlash(subdir))
 	settings := m.UnpackSettings()
 	passwords := []string{pkg.Password}
 	for _, p := range settings.Passwords {
@@ -192,21 +208,22 @@ func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, set unpack.Set,
 	now := m.now().Unix()
 	switch {
 	case err == nil:
-		msg := fmt.Sprintf("Déballé : %d fichier%s", res.Files, plural(res.Files))
+		ev := msg("unpacked", fmt.Sprintf("Unpacked: %d file%s", res.Files, plural(res.Files)), "count", fmt.Sprint(res.Files))
 		for _, f := range vols {
 			_ = m.st.SetFileUnpack(bg, db.SetFileUnpackParams{Unpacked: 1, UpdatedAt: now, ID: f.ID})
-			_ = m.transition(bg, f.ID, core.StatusFinished, msg, update{})
+			_ = m.transition(bg, f.ID, core.StatusFinished, ev, update{})
 		}
 		if settings.DeleteArchives {
 			for _, f := range vols {
 				if rerr := os.Remove(filepath.Join(dir, f.Name)); rerr == nil {
-					_ = m.st.AddFileEvent(bg, db.AddFileEventParams{FileID: f.ID, Status: string(core.StatusFinished), Message: "Cartons jetés", CreatedAt: now})
+					ev := msg("cartons", "Boxes discarded")
+					_ = m.st.AddFileEvent(bg, db.AddFileEventParams{FileID: f.ID, Status: string(core.StatusFinished), Message: ev.Text, Code: ev.Code, CreatedAt: now})
 				}
 			}
 		}
-		m.log.Info("archive déballée", "archive", set.First, "files", res.Files, "bytes", res.Bytes)
+		m.log.Info("archive unpacked", "archive", set.First, "files", res.Files, "bytes", res.Bytes)
 	case ctx.Err() != nil:
-		// Arrêt de Fret : la reprise au démarrage remettra les volumes « livrés » et relancera l'examen.
+		// Fret shutting down: startup recovery will set the volumes back to delivered and examine again.
 		return
 	default:
 		reason := unpackReason(err)
@@ -216,24 +233,24 @@ func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, set unpack.Set,
 		}
 		for _, f := range vols {
 			_ = m.st.SetFileUnpack(bg, db.SetFileUnpackParams{UnpackError: reason, UpdatedAt: now, ID: f.ID})
-			_ = m.transition(bg, f.ID, to, "Déballage impossible", update{Error: reason})
+			_ = m.transition(bg, f.ID, to, msg("unpack_failed", "Unpacking failed"), update{Error: reason})
 		}
-		m.log.Warn("déballage impossible", "archive", set.First, "err", err)
+		m.log.Warn("unpacking failed", "archive", set.First, "err", err)
 	}
 }
 
 func unpackReason(err error) string {
 	switch {
 	case errors.Is(err, unpack.ErrPassword):
-		return "mot de passe manquant ou incorrect : renseigne-le puis relance le déballage"
+		return "missing or wrong password: set it, then unpack again"
 	case errors.Is(err, unpack.ErrMissingVolume):
-		return "volume manquant : " + err.Error()
+		return "missing volume: " + err.Error()
 	case errors.Is(err, unpack.ErrUnsupported):
 		return err.Error()
 	case errors.Is(err, unpack.ErrCorrupt):
-		return "archive endommagée : " + err.Error()
+		return "damaged archive: " + err.Error()
 	}
-	return "déballage impossible : " + err.Error()
+	return "unpacking failed: " + err.Error()
 }
 
 func plural(n int) string {
@@ -243,14 +260,14 @@ func plural(n int) string {
 	return ""
 }
 
-// UnpackPackage relance le déballage d'un envoi, avec un nouveau mot de passe s'il est fourni.
+// UnpackPackage unpacks a package again, with a new password if one is given.
 func (m *Manager) UnpackPackage(ctx context.Context, id int64, password *string) error {
 	if _, err := m.st.GetPackage(ctx, id); err != nil {
 		return ErrNotFound
 	}
 	if password != nil {
 		if len(*password) > 200 {
-			return &InputError{"le mot de passe est limité à 200 caractères"}
+			return &InputError{"the password is limited to 200 characters"}
 		}
 		if err := m.st.SetPackagePassword(ctx, db.SetPackagePasswordParams{Password: *password, ID: id}); err != nil {
 			return err
@@ -259,21 +276,21 @@ func (m *Manager) UnpackPackage(ctx context.Context, id int64, password *string)
 	if err := m.st.ClearPackageUnpackErrors(ctx, id); err != nil {
 		return err
 	}
-	// Les volumes jugés endommagés au déballage redeviennent « livrés » pour un nouvel essai.
+	// Volumes judged damaged while unpacking become delivered again for a new attempt.
 	files, err := m.st.ListPackageFiles(ctx, id)
 	if err != nil {
 		return err
 	}
 	for _, f := range files {
 		if core.Status(f.Status) == core.StatusCorrupted && f.Received > 0 && f.Received == f.Size {
-			m.forceStatus(ctx, f, core.StatusFinished, "Nouvel essai de déballage")
+			m.forceStatus(ctx, f, core.StatusFinished, msg("unpack_retry", "Unpacking again"))
 			m.publishFile(ctx, f.ID)
 		}
 	}
 	select {
 	case m.unpackQueue <- unpackRequest{pkgID: id, force: true}:
 	default:
-		return &InputError{"le déballeur est occupé, réessaie dans un instant"}
+		return &InputError{"the unpacker is busy, try again in a moment"}
 	}
 	return nil
 }

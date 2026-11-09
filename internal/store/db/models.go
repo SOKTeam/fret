@@ -51,6 +51,7 @@ type File struct {
 	UpdatedAt   int64
 	Unpacked    int64
 	UnpackError string
+	Subdir      string
 }
 
 type FileEvent struct {
@@ -59,6 +60,8 @@ type FileEvent struct {
 	Status    string
 	Message   string
 	CreatedAt int64
+	Code      string
+	Args      string
 }
 
 type Package struct {

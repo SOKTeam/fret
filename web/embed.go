@@ -1,4 +1,4 @@
-// Package web embarque l'interface SvelteKit compilée (web/build) dans le binaire.
+// Package web embeds the compiled SvelteKit UI (web/build) into the binary.
 package web
 
 import (
@@ -6,16 +6,16 @@ import (
 	"io/fs"
 )
 
-// build contient au minimum .gitkeep, pour que le binaire compile avant le premier « npm run build ».
+// build always holds at least .gitkeep, so the binary compiles before the first "npm run build".
 //
 //go:embed all:build
 var build embed.FS
 
-// FS renvoie le contenu de web/build.
+// FS returns the content of web/build.
 func FS() fs.FS {
 	sub, err := fs.Sub(build, "build")
 	if err != nil {
-		panic(err) // impossible : le dossier est embarqué à la compilation
+		panic(err) // impossible: the directory is embedded at compile time
 	}
 	return sub
 }

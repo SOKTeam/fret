@@ -1,5 +1,5 @@
-// Package accounts gère les comptes des transporteurs et transitaires : clés d'API chiffrées au repos,
-// vérification auprès des services, et choix des comptes utilisables pour un lien.
+// Package accounts manages carrier and forwarder accounts: API keys encrypted at rest,
+// checks with the services, and selection of the accounts usable for a link.
 package accounts
 
 import (
@@ -19,25 +19,25 @@ import (
 	"github.com/laidwin/fret/internal/store/db"
 )
 
-// Status est l'état d'un compte.
+// Status is the state of an account.
 type Status string
 
 const (
-	StatusUnknown Status = "unknown" // pas encore vérifié
-	StatusOK      Status = "ok"      // Agréé : premium valide
-	StatusFree    Status = "free"    // clé valide, compte sans abonnement
-	StatusExpired Status = "expired" // abonnement échu
-	StatusInvalid Status = "invalid" // clé refusée par le service
-	StatusError   Status = "error"   // vérification impossible (service injoignable…)
+	StatusUnknown Status = "unknown" // not checked yet
+	StatusOK      Status = "ok"      // Approved: valid premium
+	StatusFree    Status = "free"    // valid key, account without subscription
+	StatusExpired Status = "expired" // subscription ended
+	StatusInvalid Status = "invalid" // key refused by the service
+	StatusError   Status = "error"   // check impossible (service unreachable…)
 )
 
 var (
-	ErrNotFound      = errors.New("compte introuvable")
-	ErrUnknownPlugin = errors.New("service inconnu")
-	ErrBadInput      = errors.New("saisie invalide")
+	ErrNotFound      = errors.New("account not found")
+	ErrUnknownPlugin = errors.New("unknown service")
+	ErrBadInput      = errors.New("invalid input")
 )
 
-// View est un compte tel que l'API le présente : jamais la clé, seulement ses 4 derniers caractères.
+// View is an account as the API shows it: never the key, only its last 4 characters.
 type View struct {
 	ID        int64       `json:"id"`
 	Kind      plugin.Kind `json:"kind"`
@@ -51,14 +51,36 @@ type View struct {
 	Error     string      `json:"error"`
 	ExpiresAt *time.Time  `json:"expiresAt"`
 	CheckedAt *time.Time  `json:"checkedAt"`
-	KeyHint   string      `json:"keyHint"` // « …a1b2 »
+	KeyHint   string      `json:"keyHint"` // "…a1b2"
+	Login     string      `json:"login,omitempty"`
 }
 
 type credentials struct {
+	Login  string `json:"login,omitempty"`
 	APIKey string `json:"apiKey"`
 }
 
-// Service gère les comptes.
+// checkCredentials validates what an account of this plugin is made of.
+func (s *Service) checkCredentials(pluginName, login, apiKey string) error {
+	switch s.reg.Credentials(pluginName) {
+	case plugin.CredNone:
+		return errors.Join(ErrBadInput, errors.New("this carrier works without an account"))
+	case plugin.CredLoginPassword, plugin.CredLoginKey:
+		if login == "" || len(login) > 256 {
+			return errors.Join(ErrBadInput, errors.New("the user name is empty or too long"))
+		}
+	default:
+		if login != "" {
+			return errors.Join(ErrBadInput, errors.New("this service takes an API key only"))
+		}
+	}
+	if apiKey == "" || len(apiKey) > 512 {
+		return errors.Join(ErrBadInput, errors.New("the API key is empty or too long"))
+	}
+	return nil
+}
+
+// Service manages the accounts.
 type Service struct {
 	st  *store.Store
 	box *secret.Box
@@ -67,9 +89,9 @@ type Service struct {
 	now func() time.Time
 
 	mu         sync.Mutex
-	hosts      map[string]hostCache // transitaire → domaines pris en charge
-	refreshing map[string]bool      // rafraîchissements en cours
-	cooldown   map[int64]time.Time  // compte → à ne plus utiliser avant (quota atteint)
+	hosts      map[string]hostCache // forwarder → supported domains
+	refreshing map[string]bool      // refreshes in progress
+	cooldown   map[int64]time.Time  // account → not to be used before (quota reached)
 }
 
 type hostCache struct {
@@ -85,7 +107,7 @@ const (
 	maxLabelLength = 60
 )
 
-// New crée le service.
+// New creates the service.
 func New(st *store.Store, box *secret.Box, reg *plugin.Registry, log *slog.Logger) *Service {
 	return &Service{
 		st: st, box: box, reg: reg, log: log, now: time.Now,
@@ -93,10 +115,10 @@ func New(st *store.Store, box *secret.Box, reg *plugin.Registry, log *slog.Logge
 	}
 }
 
-// Registry renvoie le registre des plugins.
+// Registry returns the plugin registry.
 func (s *Service) Registry() *plugin.Registry { return s.reg }
 
-// List renvoie tous les comptes.
+// List returns every account.
 func (s *Service) List(ctx context.Context) ([]View, error) {
 	rows, err := s.st.ListAccounts(ctx)
 	if err != nil {
@@ -109,21 +131,22 @@ func (s *Service) List(ctx context.Context) ([]View, error) {
 	return out, nil
 }
 
-// Create enregistre un compte puis le vérifie auprès du service.
-func (s *Service) Create(ctx context.Context, pluginName, label, apiKey string) (View, error) {
+// Create stores an account, then checks it with the service. login is only for services
+// that ask for a user name (see plugin.Credentials).
+func (s *Service) Create(ctx context.Context, pluginName, label, login, apiKey string) (View, error) {
 	kind, ok := s.reg.Known(pluginName)
 	if !ok {
 		return View{}, ErrUnknownPlugin
 	}
-	apiKey = strings.TrimSpace(apiKey)
+	apiKey, login = strings.TrimSpace(apiKey), strings.TrimSpace(login)
 	label = strings.TrimSpace(label)
-	if apiKey == "" || len(apiKey) > 512 {
-		return View{}, errors.Join(ErrBadInput, errors.New("la clé d'API est vide ou trop longue"))
+	if err := s.checkCredentials(pluginName, login, apiKey); err != nil {
+		return View{}, err
 	}
 	if utf8.RuneCountInString(label) > maxLabelLength {
-		return View{}, errors.Join(ErrBadInput, errors.New("le nom du compte est limité à 60 caractères"))
+		return View{}, errors.Join(ErrBadInput, errors.New("the account name is limited to 60 characters"))
 	}
-	sealed, err := s.seal(apiKey)
+	sealed, err := s.seal(credentials{Login: login, APIKey: apiKey})
 	if err != nil {
 		return View{}, err
 	}
@@ -136,8 +159,9 @@ func (s *Service) Create(ctx context.Context, pluginName, label, apiKey string) 
 	return s.Check(ctx, a.ID)
 }
 
-// Update modifie le nom, l'activation ou la clé d'un compte. Une nouvelle clé déclenche une vérification.
-func (s *Service) Update(ctx context.Context, id int64, label *string, enabled *bool, apiKey *string) (View, error) {
+// Update changes an account's name, activation or credentials. New credentials trigger a check;
+// a new user name comes with its key.
+func (s *Service) Update(ctx context.Context, id int64, label *string, enabled *bool, login, apiKey *string) (View, error) {
 	a, err := s.get(ctx, id)
 	if err != nil {
 		return View{}, err
@@ -145,19 +169,27 @@ func (s *Service) Update(ctx context.Context, id int64, label *string, enabled *
 	if label != nil {
 		l := strings.TrimSpace(*label)
 		if utf8.RuneCountInString(l) > maxLabelLength {
-			return View{}, errors.Join(ErrBadInput, errors.New("le nom du compte est limité à 60 caractères"))
+			return View{}, errors.Join(ErrBadInput, errors.New("the account name is limited to 60 characters"))
 		}
 		a.Label = l
 	}
 	if enabled != nil {
 		a.Enabled = boolInt(*enabled)
 	}
+	if login != nil && apiKey == nil {
+		return View{}, errors.Join(ErrBadInput, errors.New("a new user name comes with its key or password"))
+	}
 	if apiKey != nil {
-		k := strings.TrimSpace(*apiKey)
-		if k == "" || len(k) > 512 {
-			return View{}, errors.Join(ErrBadInput, errors.New("la clé d'API est vide ou trop longue"))
+		c := credentials{APIKey: strings.TrimSpace(*apiKey)}
+		if login != nil {
+			c.Login = strings.TrimSpace(*login)
+		} else if old, err := s.open(a); err == nil {
+			c.Login = old.Login
 		}
-		if a.Credentials, err = s.seal(k); err != nil {
+		if err := s.checkCredentials(a.Plugin, c.Login, c.APIKey); err != nil {
+			return View{}, err
+		}
+		if a.Credentials, err = s.seal(c); err != nil {
 			return View{}, err
 		}
 	}
@@ -179,7 +211,7 @@ func (s *Service) Update(ctx context.Context, id int64, label *string, enabled *
 	return s.view(a), nil
 }
 
-// Delete supprime un compte.
+// Delete deletes an account.
 func (s *Service) Delete(ctx context.Context, id int64) error {
 	n, err := s.st.DeleteAccount(ctx, id)
 	if err != nil {
@@ -191,7 +223,7 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-// Check vérifie un compte auprès de son service et enregistre le résultat.
+// Check checks an account with its service and stores the result.
 func (s *Service) Check(ctx context.Context, id int64) (View, error) {
 	a, err := s.get(ctx, id)
 	if err != nil {
@@ -226,7 +258,7 @@ func (s *Service) Check(ctx context.Context, id int64) (View, error) {
 		p.Status, p.Error = string(StatusInvalid), err.Error()
 	case err != nil:
 		p.Status, p.Error = string(StatusError), err.Error()
-		// L'état précédent reste indicatif : on garde premium et échéance.
+		// The previous state stays as a hint: keep premium and expiry.
 		p.Premium, p.Username, p.Detail, p.ExpiresAt = a.Premium, a.Username, a.Detail, a.ExpiresAt
 	default:
 		p.Premium, p.Username, p.Detail = boolInt(st.Premium), st.Username, st.Detail
@@ -245,7 +277,7 @@ func (s *Service) Check(ctx context.Context, id int64) (View, error) {
 	if err := s.st.SetAccountStatus(ctx, p); err != nil {
 		return View{}, err
 	}
-	// Compte de transitaire agréé : on charge sa liste d'hébergeurs pour l'afficher et choisir les comptes.
+	// Approved forwarder account: load its hoster list to display it and to pick accounts.
 	if p.Status == string(StatusOK) && plugin.Kind(a.Kind) == plugin.KindDebrid {
 		if d := s.reg.Debrid(a.Plugin); d != nil {
 			_, _ = s.refreshHosts(ctx, Usable{ID: a.ID, Account: acc, Debrid: d})
@@ -257,7 +289,7 @@ func (s *Service) Check(ctx context.Context, id int64) (View, error) {
 	return s.view(a), nil
 }
 
-// Run revérifie régulièrement les comptes actifs, jusqu'à l'annulation de ctx.
+// Run re-checks active accounts regularly, until ctx is cancelled.
 func (s *Service) Run(ctx context.Context) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
@@ -267,7 +299,7 @@ func (s *Service) Run(ctx context.Context) {
 			for _, a := range rows {
 				if a.Enabled == 1 && s.now().Unix()-a.CheckedAt > int64(recheckEvery.Seconds()) {
 					if _, err := s.Check(ctx, a.ID); err != nil && ctx.Err() == nil {
-						s.log.Warn("vérification d'un compte", "account", a.ID, "err", err)
+						s.log.Warn("account check", "account", a.ID, "err", err)
 					}
 				}
 			}
@@ -280,19 +312,19 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// Usable est un compte prêt à servir, avec son plugin.
+// Usable is an account ready to use, with its plugin.
 type Usable struct {
 	ID      int64
 	Account plugin.Account
-	Debrid  plugin.Debrid // transitaire, ou nil
-	Hoster  plugin.Hoster // transporteur, ou nil
+	Debrid  plugin.Debrid // forwarder, or nil
+	Hoster  plugin.Hoster // carrier, or nil
 }
 
-// usable renvoie les comptes actifs, agréés et pas en pause de quota, d'un type donné.
+// usable returns the active, approved accounts not in quota cooldown, of a given kind.
 func (s *Service) usable(ctx context.Context, kind plugin.Kind) []Usable {
 	rows, err := s.st.ListAccounts(ctx)
 	if err != nil {
-		s.log.Error("lecture des comptes", "err", err)
+		s.log.Error("reading accounts", "err", err)
 		return nil
 	}
 	now := s.now()
@@ -315,7 +347,7 @@ func (s *Service) usable(ctx context.Context, kind plugin.Kind) []Usable {
 		}
 		acc, err := s.open(a)
 		if err != nil {
-			s.log.Error("clé de compte illisible", "account", a.ID, "err", err)
+			s.log.Error("unreadable account key", "account", a.ID, "err", err)
 			continue
 		}
 		u := Usable{ID: a.ID, Account: acc}
@@ -331,8 +363,8 @@ func (s *Service) usable(ctx context.Context, kind plugin.Kind) []Usable {
 	return out
 }
 
-// DebridsFor renvoie les comptes de transitaires utilisables qui prennent en charge ce domaine.
-// La liste des domaines est rafraîchie si besoin (requête au service).
+// DebridsFor returns the usable forwarder accounts that support this domain.
+// The domain list is refreshed when needed (request to the service).
 func (s *Service) DebridsFor(ctx context.Context, host string) []Usable {
 	var out []Usable
 	for _, u := range s.usable(ctx, plugin.KindDebrid) {
@@ -343,8 +375,8 @@ func (s *Service) DebridsFor(ctx context.Context, host string) []Usable {
 	return out
 }
 
-// Covered indique, sans attendre le réseau, si un transitaire ou un compte premium couvre ce transporteur.
-// Sert à l'ordonnanceur pour lever la limite de portes des comptes gratuits.
+// Covered reports, without waiting for the network, whether a forwarder or a premium account covers this carrier.
+// Used by the scheduler to lift the door limit of free accounts.
 func (s *Service) Covered(ctx context.Context, h plugin.Hoster) bool {
 	if s.HosterAccount(ctx, h.Name()) != nil {
 		return true
@@ -359,7 +391,7 @@ func (s *Service) Covered(ctx context.Context, h plugin.Hoster) bool {
 	return false
 }
 
-// HosterAccount renvoie un compte premium utilisable pour ce transporteur, ou nil.
+// HosterAccount returns a usable premium account for this carrier, or nil.
 func (s *Service) HosterAccount(ctx context.Context, hoster string) *Usable {
 	for _, u := range s.usable(ctx, plugin.KindHoster) {
 		if u.Hoster.Name() == hoster {
@@ -369,8 +401,8 @@ func (s *Service) HosterAccount(ctx context.Context, hoster string) *Usable {
 	return nil
 }
 
-// supports consulte la liste des domaines d'un transitaire. Si elle est absente ou périmée, elle est
-// rafraîchie : tout de suite si wait, sinon en arrière-plan (réponse optimiste en attendant).
+// supports looks up a forwarder's domain list. If it is missing or stale, it is
+// refreshed: right away if wait, otherwise in the background (optimistic answer meanwhile).
 func (s *Service) supports(ctx context.Context, u Usable, host string, wait bool) bool {
 	name := u.Debrid.Name()
 	s.mu.Lock()
@@ -395,11 +427,11 @@ func (s *Service) supports(ctx context.Context, u Usable, host string, wait bool
 		} else if fresh, err := s.refreshHosts(ctx, u); err == nil {
 			c = fresh
 		} else if !ok {
-			return true // liste inconnue : on tente quand même, le transitaire dira s'il refuse
+			return true // unknown list: try anyway, the forwarder will say if it refuses
 		}
 	}
 	if len(c.domains) == 0 {
-		return true // liste jamais obtenue : on tente, le transitaire dira s'il refuse
+		return true // list never obtained: try, the forwarder will say if it refuses
 	}
 	for _, d := range c.domains {
 		if plugin.MatchDomain(host, d) {
@@ -414,8 +446,8 @@ func (s *Service) refreshHosts(ctx context.Context, u Usable) (hostCache, error)
 	defer cancel()
 	domains, err := u.Debrid.Hosts(hctx, u.Account)
 	if err != nil {
-		s.log.Warn("liste des hébergeurs d'un transitaire", "debrid", u.Debrid.Name(), "err", err)
-		// Nouvel essai dans 5 minutes, en gardant l'ancienne liste.
+		s.log.Warn("forwarder hoster list", "debrid", u.Debrid.Name(), "err", err)
+		// Try again in 5 minutes, keeping the old list.
 		s.mu.Lock()
 		old := s.hosts[u.Debrid.Name()]
 		s.hosts[u.Debrid.Name()] = hostCache{domains: old.domains, fetched: s.now().Add(5*time.Minute - hostsTTL)}
@@ -429,14 +461,14 @@ func (s *Service) refreshHosts(ctx context.Context, u Usable) (hostCache, error)
 	return c, nil
 }
 
-// HostsCount renvoie le nombre de domaines connus d'un transitaire (0 si pas encore chargés).
+// HostsCount returns the number of known domains of a forwarder (0 if not loaded yet).
 func (s *Service) HostsCount(name string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.hosts[name].domains)
 }
 
-// Report tient compte d'un échec d'utilisation : clé refusée → compte invalide ; quota → pause d'une heure.
+// Report accounts for a failed use: key refused → invalid account; quota → one-hour cooldown.
 func (s *Service) Report(ctx context.Context, id int64, err error) {
 	switch plugin.KindOf(err) {
 	case plugin.ErrAuth:
@@ -448,12 +480,12 @@ func (s *Service) Report(ctx context.Context, id int64, err error) {
 			ID: id, Status: string(StatusInvalid), Error: err.Error(), CheckedAt: s.now().Unix(),
 			Premium: a.Premium, Username: a.Username, Detail: a.Detail, ExpiresAt: a.ExpiresAt,
 		})
-		s.log.Warn("compte refusé par le service", "account", id, "err", err)
+		s.log.Warn("account refused by the service", "account", id, "err", err)
 	case plugin.ErrQuota:
 		s.mu.Lock()
 		s.cooldown[id] = s.now().Add(quotaCooldown)
 		s.mu.Unlock()
-		s.log.Info("compte en pause : limite atteinte", "account", id, "err", err)
+		s.log.Info("account cooling down: limit reached", "account", id, "err", err)
 	}
 }
 
@@ -465,8 +497,8 @@ func (s *Service) get(ctx context.Context, id int64) (db.Account, error) {
 	return a, err
 }
 
-func (s *Service) seal(apiKey string) ([]byte, error) {
-	raw, err := json.Marshal(credentials{APIKey: apiKey}) //nolint:gosec // sérialisé pour être chiffré juste après, jamais stocké en clair
+func (s *Service) seal(c credentials) ([]byte, error) {
+	raw, err := json.Marshal(c) //nolint:gosec // serialised to be encrypted right after, never stored in clear
 	if err != nil {
 		return nil, err
 	}
@@ -476,13 +508,13 @@ func (s *Service) seal(apiKey string) ([]byte, error) {
 func (s *Service) open(a db.Account) (plugin.Account, error) {
 	raw, err := s.box.Open(a.Credentials)
 	if err != nil {
-		return plugin.Account{}, errors.New("clé illisible : la clé de chiffrement data/secret.key a changé")
+		return plugin.Account{}, errors.New("unreadable key: the encryption key data/secret.key has changed")
 	}
 	var c credentials
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return plugin.Account{}, err
 	}
-	return plugin.Account{ID: a.ID, Plugin: a.Plugin, APIKey: c.APIKey}, nil
+	return plugin.Account{ID: a.ID, Plugin: a.Plugin, Login: c.Login, APIKey: c.APIKey}, nil
 }
 
 func (s *Service) view(a db.Account) View {
@@ -498,14 +530,18 @@ func (s *Service) view(a db.Account) View {
 		t := time.Unix(a.CheckedAt, 0).UTC()
 		v.CheckedAt = &t
 	}
-	if acc, err := s.open(a); err == nil && len(acc.APIKey) >= 8 {
-		v.KeyHint = "…" + acc.APIKey[len(acc.APIKey)-4:]
+	if acc, err := s.open(a); err == nil {
+		v.Login = acc.Login
+		// A password is never hinted, even partly; a key shows its last 4 characters.
+		if len(acc.APIKey) >= 8 && s.reg.Credentials(a.Plugin) != plugin.CredLoginPassword {
+			v.KeyHint = "…" + acc.APIKey[len(acc.APIKey)-4:]
+		}
 	}
 	return v
 }
 
-// usableStatus : agréé, pas encore vérifié, ou en erreur de vérification alors qu'il était premium
-// (le service était peut-être juste injoignable).
+// usableStatus: approved, not checked yet, or failing its check while it was premium
+// (the service was maybe just unreachable).
 func usableStatus(a db.Account) bool {
 	switch Status(a.Status) {
 	case StatusOK, StatusUnknown:

@@ -41,7 +41,7 @@ Réglages de démarrage, par variable d'environnement ou option de `fret serve` 
 | Variable | Option | Défaut | Rôle |
 | --- | --- | --- | --- |
 | `FRET_ADDR` | `-addr` | `:8080` | Adresse de l'interface et de l'API |
-| `FRET_COLLECTE_ADDR` | `-collecte-addr` | `127.0.0.1:9666` | Collecte Click'n'Load (`:9666` en Docker, `off` pour couper) |
+| `FRET_COLLECT_ADDR` | `-collect-addr` | `127.0.0.1:9666` | Collecte Click'n'Load (`:9666` en Docker, `off` pour couper) |
 | `FRET_DATA_DIR` | `-data-dir` | `./data` | Base SQLite et clé de chiffrement |
 | `FRET_DOWNLOAD_DIR` | `-download-dir` | `./downloads` | Entrepôt par défaut |
 | `FRET_AUTH` | `-auth` | `password` | `none` si un reverse proxy protège déjà Fret |

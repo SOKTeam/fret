@@ -1,4 +1,4 @@
-// Package api expose l'API REST (/api/v1), le flux d'événements SSE et l'interface web embarquée.
+// Package api exposes the REST API (/api/v1), the SSE event stream and the embedded web UI.
 package api
 
 import (
@@ -18,23 +18,23 @@ import (
 	"github.com/laidwin/fret/internal/queue"
 )
 
-// Deps regroupe ce dont l'API a besoin.
+// Deps groups what the API needs.
 type Deps struct {
-	Auth         *auth.Service
-	AuthMode     config.AuthMode
-	Bus          *events.Bus
-	Queue        *queue.Manager
-	Accounts     *accounts.Service
-	Carriers     *carriers.Resolver
-	Collecte     *clicknload.Server
-	CollecteAddr string // adresse d'écoute de la collecte, pour l'afficher
-	Log          *slog.Logger
-	Version      string
-	Web          fs.FS  // interface compilée (contenu de web/build), peut être vide
-	DevCORS      string // origine du serveur Vite en développement, vide sinon
+	Auth        *auth.Service
+	AuthMode    config.AuthMode
+	Bus         *events.Bus
+	Queue       *queue.Manager
+	Accounts    *accounts.Service
+	Carriers    *carriers.Resolver
+	Collect     *clicknload.Server
+	CollectAddr string // collection listening address, for display
+	Log         *slog.Logger
+	Version     string
+	Web         fs.FS  // compiled UI (content of web/build), may be empty
+	DevCORS     string // Vite server origin in development, empty otherwise
 }
 
-// Server est le handler HTTP principal.
+// Server is the main HTTP handler.
 type Server struct {
 	Deps
 	log     *slog.Logger
@@ -43,13 +43,13 @@ type Server struct {
 	root    http.Handler
 }
 
-// New construit le serveur et ses routes.
+// New builds the server and its routes.
 func New(d Deps) *Server {
 	s := &Server{Deps: d, log: d.Log, mux: http.NewServeMux(), limiter: newLoginLimiter()}
 	s.routes()
 
-	// Protection CSRF de la bibliothèque standard : refuse les requêtes non sûres venant d'un autre site
-	// (en-têtes Sec-Fetch-Site / Origin). Les clients hors navigateur (CLI, scripts) ne sont pas concernés.
+	// Standard library CSRF protection: refuses unsafe requests coming from another site
+	// (Sec-Fetch-Site / Origin headers). Non-browser clients (CLI, scripts) are not affected.
 	csrf := http.NewCrossOriginProtection()
 	if d.DevCORS != "" {
 		_ = csrf.AddTrustedOrigin(d.DevCORS)
@@ -85,7 +85,7 @@ func (s *Server) routes() {
 		s.carrierRoutes(private)
 	}
 
-	// Toute autre route d'API : 404 en JSON, jamais la page de l'interface.
+	// Any other API route: JSON 404, never the UI page.
 	public("/api/", s.handler(func(http.ResponseWriter, *http.Request) error { return errNotFound }))
 	public("/", s.spa())
 }
@@ -95,7 +95,7 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) error {
 	return nil
 }
 
-// RunPurge supprime régulièrement les sessions expirées, jusqu'à l'annulation de ctx.
+// RunPurge deletes expired sessions regularly, until ctx is cancelled.
 func (s *Server) RunPurge(ctx context.Context) {
 	if s.AuthMode == config.AuthNone {
 		return
@@ -104,7 +104,7 @@ func (s *Server) RunPurge(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := s.Auth.PurgeExpired(ctx); err != nil && ctx.Err() == nil {
-			s.log.Warn("purge des sessions", "err", err)
+			s.log.Warn("session purge", "err", err)
 		}
 		s.limiter.cleanup()
 		select {
@@ -119,11 +119,11 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if v := recover(); v != nil {
-				if v == http.ErrAbortHandler { //nolint:errorlint // valeur passée à panic, pas une erreur enveloppée
+				if v == http.ErrAbortHandler { //nolint:errorlint // value passed to panic, not a wrapped error
 					panic(v)
 				}
-				s.log.Error("panique dans un handler", "path", r.URL.Path, "panic", v, "stack", string(debug.Stack()))
-				s.writeError(w, r, errorf(http.StatusInternalServerError, "internal", "erreur interne"))
+				s.log.Error("panic in a handler", "path", r.URL.Path, "panic", v, "stack", string(debug.Stack()))
+				s.writeError(w, r, errorf(http.StatusInternalServerError, "internal", "internal error"))
 			}
 		}()
 		next.ServeHTTP(w, r)
@@ -135,7 +135,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		s.log.Log(r.Context(), logLevelFor(rec.status), "requête",
+		s.log.Log(r.Context(), logLevelFor(rec.status), "request",
 			"method", r.Method, "path", r.URL.Path, "status", rec.status, "duration", time.Since(start).Round(time.Microsecond))
 	})
 }

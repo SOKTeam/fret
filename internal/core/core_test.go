@@ -9,25 +9,25 @@ func TestHappyPath(t *testing.T) {
 	path := []Status{StatusQueued, StatusResolving, StatusDownloading, StatusVerifying, StatusExtracting, StatusFinished}
 	for i := 1; i < len(path); i++ {
 		if err := Transition(path[i-1], path[i]); err != nil {
-			t.Fatalf("parcours normal refusé : %v", err)
+			t.Fatalf("normal path refused: %v", err)
 		}
 	}
 }
 
 func TestForbiddenTransitions(t *testing.T) {
 	cases := [][2]Status{
-		{StatusQueued, StatusFinished},       // pas de livraison sans transport
-		{StatusFinished, StatusDownloading},  // un colis livré ne repart qu'en repassant au quai
-		{StatusPaused, StatusDownloading},    // une reprise repasse par le quai
-		{StatusVerifying, StatusDownloading}, // pas de retour en transit après contrôle
-		{"inconnu", StatusQueued},
-		{StatusQueued, "inconnu"},
+		{StatusQueued, StatusFinished},       // no delivery without transport
+		{StatusFinished, StatusDownloading},  // a delivered file only leaves again through the queue
+		{StatusPaused, StatusDownloading},    // resuming goes back through the queue
+		{StatusVerifying, StatusDownloading}, // no return to transit after verification
+		{"unknown", StatusQueued},
+		{StatusQueued, "unknown"},
 	}
 	for _, c := range cases {
 		err := Transition(c[0], c[1])
 		var te *TransitionError
 		if !errors.As(err, &te) {
-			t.Errorf("%s → %s aurait dû être refusé", c[0], c[1])
+			t.Errorf("%s → %s should have been refused", c[0], c[1])
 		}
 	}
 }
@@ -35,18 +35,18 @@ func TestForbiddenTransitions(t *testing.T) {
 func TestEveryStatusHasRules(t *testing.T) {
 	for _, s := range Statuses {
 		if !s.Valid() {
-			t.Errorf("%s n'a pas de règles de transition", s)
+			t.Errorf("%s has no transition rules", s)
 		}
 	}
 	if len(Statuses) != len(transitions) {
-		t.Errorf("Statuses (%d) et transitions (%d) ne correspondent pas", len(Statuses), len(transitions))
+		t.Errorf("Statuses (%d) and transitions (%d) do not match", len(Statuses), len(transitions))
 	}
 }
 
 func TestTerminalCanRequeue(t *testing.T) {
 	for _, s := range Statuses {
 		if s.Terminal() && !s.CanTransition(StatusQueued) {
-			t.Errorf("%s est final mais ne peut pas être renvoyé au quai", s)
+			t.Errorf("%s is terminal but cannot be sent back to the queue", s)
 		}
 	}
 }
@@ -66,16 +66,16 @@ func TestParcelNumber(t *testing.T) {
 	}
 	for _, in := range []string{"", "FR-", "FR-0", "FR-abc", "-3"} {
 		if _, err := ParseParcelNumber(in); err == nil {
-			t.Errorf("ParseParcelNumber(%q) aurait dû échouer", in)
+			t.Errorf("ParseParcelNumber(%q) should have failed", in)
 		}
 	}
 }
 
 func TestPriority(t *testing.T) {
 	if PriorityExpress.Rank() >= PriorityStandard.Rank() || PriorityStandard.Rank() >= PriorityNight.Rank() {
-		t.Error("ordre des priorités incorrect")
+		t.Error("wrong priority order")
 	}
 	if Priority("urgent").Valid() {
-		t.Error("priorité inconnue acceptée")
+		t.Error("unknown priority accepted")
 	}
 }
