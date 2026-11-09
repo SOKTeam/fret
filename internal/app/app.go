@@ -22,8 +22,15 @@ import (
 	"github.com/laidwin/fret/internal/events"
 	"github.com/laidwin/fret/internal/plugin"
 	"github.com/laidwin/fret/internal/plugin/alldebrid"
+	"github.com/laidwin/fret/internal/plugin/dropbox"
+	"github.com/laidwin/fret/internal/plugin/googledrive"
+	"github.com/laidwin/fret/internal/plugin/mediafire"
+	"github.com/laidwin/fret/internal/plugin/mega"
 	"github.com/laidwin/fret/internal/plugin/onefichier"
+	"github.com/laidwin/fret/internal/plugin/pixeldrain"
+	"github.com/laidwin/fret/internal/plugin/rapidgator"
 	"github.com/laidwin/fret/internal/plugin/realdebrid"
+	"github.com/laidwin/fret/internal/plugin/wetransfer"
 	"github.com/laidwin/fret/internal/queue"
 	"github.com/laidwin/fret/internal/secret"
 	"github.com/laidwin/fret/internal/store"
@@ -56,7 +63,16 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	ua := "Fret/" + version
 	pluginWeb := plugin.NewWeb(ua)
 	registry := plugin.NewRegistry(
-		[]plugin.Hoster{onefichier.New(pluginWeb)},
+		[]plugin.Hoster{
+			onefichier.New(pluginWeb),
+			rapidgator.New(pluginWeb),
+			mega.New(pluginWeb),
+			googledrive.New(pluginWeb),
+			dropbox.New(pluginWeb),
+			mediafire.New(pluginWeb),
+			pixeldrain.New(pluginWeb),
+			wetransfer.New(pluginWeb),
+		},
 		[]plugin.Debrid{alldebrid.New(pluginWeb), realdebrid.New(pluginWeb)},
 	)
 	accs := accounts.New(st, box, registry, log.With("component", "accounts"))
