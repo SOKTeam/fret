@@ -4,26 +4,27 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
+	import { loadCarrierTitles } from '#lib/carriers.svelte.ts';
 	import { setAuthState } from '#lib/auth.ts';
 	import { speed } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { queue } from '#lib/queue.svelte.ts';
 	import Logo from '#lib/components/Logo.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
-	const nav = [
-		{ href: resolve('/(app)'), label: 'Le quai' },
-		{ href: resolve('/(app)/carriers'), label: 'Transporteurs' },
-		{ href: resolve('/(app)/settings'), label: 'Réglages' }
-	];
+	const nav = $derived([
+		{ href: resolve('/(app)'), label: t('nav.dock') },
+		{ href: resolve('/(app)/carriers'), label: t('nav.carriers') },
+		{ href: resolve('/(app)/settings'), label: t('nav.settings') }
+	]);
 
-	const linkLabel = $derived(
-		{ open: 'Liaison établie', connecting: 'Liaison en cours…', lost: 'Liaison perdue' }[live.state]
-	);
+	const linkLabel = $derived(t(`link.${live.state}`));
 
 	onMount(() => {
+		void loadCarrierTitles();
 		queue.start();
 		live.connect();
 		return () => {
@@ -43,7 +44,7 @@
 <div class="shell">
 	<header class="top">
 		<a class="brand stencil" href={resolve('/(app)')}><Logo />Fret</a>
-		<nav aria-label="Navigation principale">
+		<nav aria-label={t('nav.label')}>
 			{#each nav as item (item.href)}
 				<a href={item.href} aria-current={page.url.pathname === item.href ? 'page' : undefined}>
 					{item.label}
@@ -57,9 +58,9 @@
 			{#if queue.state && queue.state.speed > 0}
 				<span class="rate mono">{speed(queue.state.speed)}</span>
 			{/if}
-			<a class="btn btn-primary" href={resolve('/(app)/shipments/new')}>+ Nouvel envoi</a>
+			<a class="btn btn-primary" href={resolve('/(app)/shipments/new')}>+ {t('shipment.new')}</a>
 			{#if data.auth.mode === 'password'}
-				<button class="btn btn-ghost" type="button" onclick={logout}>Sortir</button>
+				<button class="btn btn-ghost" type="button" onclick={logout}>{t('nav.logout')}</button>
 			{/if}
 		</div>
 	</header>

@@ -1,29 +1,29 @@
 /* ==========================================================================
-   Fret - styles de base de l'interface.
-   Jetons repris de docs/brand/tokens.css (référence : docs/brand/identite.html).
-   Le jaune signalisation ne sert QUE de fond (avec texte asphalte) ;
-   pour un texte d'accent, utiliser --accent-text.
+   Fret: base styles of the interface.
+   Tokens taken from docs/brand/tokens.css (reference: docs/brand/identity.html).
+   Signal yellow is ONLY used as a background (with asphalt text);
+   for accent text, use --accent-text.
    ========================================================================== */
 
-/* ---------- Jetons : quai de nuit (défaut) ---------- */
+/* ---------- Tokens: night dock (default) ---------- */
 :root {
-	--bg: #111213; /* asphalte */
-	--surface: #18191b; /* bitume */
+	--bg: #111213; /* asphalt */
+	--surface: #18191b; /* bitumen */
 	--surface-2: #202124;
 	--surface-3: #2a2b2e;
 	--line: rgb(239 238 232 / 0.1);
 	--line-2: rgb(239 238 232 / 0.2);
 
-	--text: #efeee8; /* craie */
-	--text-2: #a3a199; /* béton */
-	--text-3: #73726b;
+	--text: #efeee8; /* chalk */
+	--text-2: #a3a199; /* concrete */
+	--text-3: #8a8982; /* contrast ≥ 4.5:1 on asphalt */
 
-	--accent: #ffc400; /* signalisation */
+	--accent: #ffc400; /* signal yellow */
 	--accent-ink: #111213;
 	--accent-text: #ffc400;
 	--accent-soft: rgb(255 196 0 / 0.12);
 
-	--label: #f4f3ec; /* papier d'étiquette */
+	--label: #f4f3ec; /* label paper */
 	--label-ink: #111213;
 	--label-2: #5d5c57;
 	--label-line: rgb(17 18 19 / 0.18);
@@ -42,6 +42,7 @@
 	--font-stencil: 'Big Shoulders Stencil Display', Impact, 'Arial Narrow', sans-serif;
 	--font-body: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
 	--font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+	--font-barcode: 'Libre Barcode 128', monospace;
 
 	--fs-display: 68px;
 	--fs-h2: 30px;
@@ -52,9 +53,9 @@
 	color-scheme: dark;
 }
 
-/* ---------- Jetons : quai de jour ---------- */
+/* ---------- Tokens: day dock ---------- */
 :root[data-theme='light'] {
-	--bg: #ebebe6; /* dalle */
+	--bg: #ebebe6; /* slab */
 	--surface: #ffffff;
 	--surface-2: #f4f4f0;
 	--surface-3: #e4e4de;
@@ -62,8 +63,8 @@
 	--line-2: rgb(17 18 19 / 0.22);
 	--text: #111213;
 	--text-2: #55544f;
-	--text-3: #8a8982;
-	--accent-text: #8a6a00; /* ocre */
+	--text-3: #6b6a64; /* contrast ≥ 4.5:1 on the slab */
+	--accent-text: #7a5d00; /* ochre */
 	--accent-soft: rgb(255 196 0 / 0.22);
 	--label: #ffffff;
 	--ok: #1f8a4e;
@@ -108,7 +109,7 @@ a {
 	color: var(--accent-ink);
 }
 
-/* ---------- Typographie ---------- */
+/* ---------- Typography ---------- */
 .stencil {
 	font-family: var(--font-stencil);
 	font-weight: 900;
@@ -138,7 +139,7 @@ a {
 	white-space: nowrap;
 }
 
-/* ---------- Boutons ---------- */
+/* ---------- Buttons ---------- */
 .btn {
 	font: 700 14px var(--font-body);
 	border-radius: var(--r);
@@ -186,7 +187,7 @@ a {
 	padding: 12px 20px;
 }
 
-/* ---------- Champs ---------- */
+/* ---------- Fields ---------- */
 .field {
 	display: flex;
 	flex-direction: column;
@@ -222,7 +223,7 @@ a {
 	border-color: var(--err);
 }
 
-/* ---------- Tampons ---------- */
+/* ---------- Stamps ---------- */
 .stamp {
 	display: inline-block;
 	border: 2.5px solid currentColor;
@@ -248,7 +249,7 @@ a {
 	border-left-color: var(--ok);
 }
 
-/* ---------- Cartes ---------- */
+/* ---------- Cards ---------- */
 .panel {
 	background: var(--surface);
 	border: 1px solid var(--line);

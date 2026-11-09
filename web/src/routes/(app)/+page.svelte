@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { api, ApiError, type QueueSettings } from '#lib/api.ts';
-	import { arrival, bytes, speed } from '#lib/format.ts';
+	import { arrival, bytes, NONE, speed } from '#lib/format.ts';
 	import { queue } from '#lib/queue.svelte.ts';
-	import { isActive, stageOf, stages, type Stage } from '#lib/statuses.ts';
+	import { isActive, stageIds, stageLabel, stageOf, type Stage } from '#lib/statuses.ts';
+	import { errorMessage } from '#lib/errors.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import Door from '#lib/components/Door.svelte';
 	import ParcelCard from '#lib/components/ParcelCard.svelte';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
@@ -12,6 +15,7 @@
 	const MAX_PER_STAGE = 30;
 
 	const settings = $derived(queue.state?.settings);
+	const effective = $derived(queue.state?.effective);
 	const active = $derived(
 		queue.files.filter((f) => isActive(f.status)).sort((a, b) => a.id - b.id)
 	);
@@ -28,7 +32,7 @@
 			returns: []
 		};
 		for (const f of queue.files) out[stageOf(f)].push(f);
-		// Derniers livrés, déballés et retours en premier.
+		// Latest delivered, unpacked and returned first.
 		for (const s of ['delivered', 'unpacked', 'returns'] as const)
 			out[s].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 		return out;
@@ -39,18 +43,21 @@
 	);
 	const subtitle = $derived.by(() => {
 		const n = queue.files.length;
-		if (!n) return 'Aucun colis à quai';
-		const parts = [`${n} colis`, `${byStage.transit.length} en transit`];
+		if (!n) return t('dock.none');
+		const parts = [t('dock.parcels', { n }), t('dock.inTransit', { n: byStage.transit.length })];
 		if (settings)
 			parts.push(
-				`${Math.max(0, settings.slots - active.length)} portes libres sur ${settings.slots}`
+				t('dock.freeDoors', {
+					n: Math.max(0, settings.slots - active.length),
+					total: settings.slots
+				})
 			);
 		const eta = arrival(remaining, queue.state?.speed ?? 0);
-		if (eta !== '-') parts.push(`dernière arrivée vers ${eta}`);
+		if (eta !== NONE) parts.push(t('dock.lastArrival', { time: eta }));
 		return parts.join(' · ');
 	});
 
-	// Envois reçus par la collecte, en attente de confirmation.
+	// Packages received by collection, awaiting confirmation.
 	const held = $derived(queue.packages.filter((p) => p.held));
 	let confirming = $state(0);
 	async function confirmPackage(id: number) {
@@ -59,18 +66,17 @@
 		try {
 			await api.post(`/packages/${id}/confirm`);
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Confirmation impossible.';
+			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		} finally {
 			confirming = 0;
 		}
 	}
 	async function refusePackage(id: number, name: string) {
-		if (!confirm(`Refuser l'envoi collecté « ${name} » ? Ses colis seront retirés du quai.`))
-			return;
+		if (!confirm(t('collect.refuseConfirm', { name }))) return;
 		try {
 			await api.delete(`/packages/${id}`);
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Refus impossible.';
+			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		}
 	}
 
@@ -83,28 +89,33 @@
 		try {
 			await api.put<QueueSettings>('/settings/queue', { ...settings, open: !settings.open });
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Réglage impossible.';
+			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		} finally {
 			toggling = false;
 		}
 	}
 </script>
 
-<svelte:head><title>Le quai · Fret</title></svelte:head>
+<svelte:head><title>{t('nav.dock')} · Fret</title></svelte:head>
 
-<ScreenTitle title="Le quai" {subtitle} />
+<ScreenTitle title={t('nav.dock')} {subtitle} />
 
 {#if queue.error}<p class="alert" role="alert">{queue.error}</p>{/if}
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
-{#if settings}
-	<div class="band" class:closed={!settings.open}>
-		<b>{settings.open ? 'QUAI OUVERT' : 'QUAI FERMÉ'}</b>
-		<span>{speed(queue.state?.speed ?? 0)}</span>
-		<span>Gabarit {settings.speedLimit > 0 ? `${bytes(settings.speedLimit)}/s` : 'illimité'}</span>
-		<span>{settings.segments} segments par colis</span>
+{#if settings && effective}
+	<div class="band" class:closed={!effective.open}>
+		<b>{effective.open ? t('band.open') : t('band.closed')}</b>
+		{#if effective.scheduled}<span>{t('band.schedule')}</span>{/if}
+		{#if (queue.state?.speed ?? 0) > 0}<span>{speed(queue.state?.speed ?? 0)}</span>{/if}
+		<span
+			>{t('band.gauge', {
+				value: effective.speedLimit > 0 ? `${bytes(effective.speedLimit)}/s` : t('band.unlimited')
+			})}</span
+		>
+		<span>{t('band.segments', { n: settings.segments })}</span>
 		<button class="toggle" type="button" onclick={toggleOpen} disabled={toggling}>
-			{settings.open ? 'Fermer le quai' : 'Ouvrir le quai'}
+			{settings.open ? t('band.close') : t('band.openAction')}
 		</button>
 	</div>
 {/if}
@@ -112,14 +123,16 @@
 {#if held.length}
 	<section class="held" aria-labelledby="held-title">
 		<h2 class="stencil" id="held-title">
-			Collecte <span>{held.length} envoi{held.length > 1 ? 's' : ''} à confirmer</span>
+			{t('collect.title')} <span>{t('collect.pending', { n: held.length })}</span>
 		</h2>
 		{#each held as p (p.id)}
 			<div class="held-row">
 				<div>
 					<b>{p.name}</b>
 					<span class="mono"
-						>{p.files.length} colis · {[...new Set(p.files.map((f) => f.hoster))].join(', ')}</span
+						>{t('dock.parcels', { n: p.files.length })} · {[
+							...new Set(p.files.map((f) => carrierTitle(f.hoster)))
+						].join(', ')}</span
 					>
 				</div>
 				<div class="held-actions">
@@ -127,10 +140,10 @@
 						class="btn btn-primary"
 						type="button"
 						disabled={confirming === p.id}
-						onclick={() => confirmPackage(p.id)}>Expédier</button
+						onclick={() => confirmPackage(p.id)}>{t('shipment.ship')}</button
 					>
 					<button class="btn btn-ghost" type="button" onclick={() => refusePackage(p.id, p.name)}
-						>Refuser</button
+						>{t('collect.refuse')}</button
 					>
 				</div>
 			</div>
@@ -140,38 +153,35 @@
 
 {#if queue.loaded && queue.files.length === 0}
 	<section class="empty" aria-labelledby="empty-title">
-		<span class="stencil" id="empty-title">Quai vide</span>
-		<p>
-			Aucun colis en attente. Colle des liens dans un nouvel envoi, ou active la collecte depuis ton
-			navigateur.
-		</p>
-		<a class="btn btn-primary" href={resolve('/(app)/shipments/new')}>+ Nouvel envoi</a>
+		<span class="stencil" id="empty-title">{t('dock.empty')}</span>
+		<p>{t('dock.emptyHint')}</p>
+		<a class="btn btn-primary" href={resolve('/(app)/shipments/new')}>+ {t('shipment.new')}</a>
 	</section>
 {:else if queue.loaded}
-	<section aria-label="Portes de quai" class="doors">
-		{#each doors as file, i (file?.id ?? `libre-${i}`)}
+	<section aria-label={t('settings.doors')} class="doors">
+		{#each doors as file, i (file?.id ?? `free-${i}`)}
 			<Door index={i + 1} {file} />
 		{/each}
 	</section>
 
 	<div class="stages-wrap">
 		<div class="stages">
-			{#each stages as stage (stage.id)}
-				{@const list = byStage[stage.id]}
+			{#each stageIds as stage (stage)}
+				{@const list = byStage[stage]}
 				<section
 					class="stage"
-					class:hot={stage.id === 'transit' && list.length > 0}
-					class:bad={stage.id === 'returns'}
-					aria-label={stage.label}
+					class:hot={stage === 'transit' && list.length > 0}
+					class:bad={stage === 'returns'}
+					aria-label={stageLabel(stage)}
 				>
-					<h2><span>{stage.label}</span><span>{list.length}</span></h2>
+					<h2><span>{stageLabel(stage)}</span><span>{list.length}</span></h2>
 					{#each list.slice(0, MAX_PER_STAGE) as file (file.id)}
 						<ParcelCard {file} />
 					{:else}
-						<div class="none">-</div>
+						<div class="none">{t('stage.none')}</div>
 					{/each}
 					{#if list.length > MAX_PER_STAGE}
-						<div class="none">… et {list.length - MAX_PER_STAGE} autres</div>
+						<div class="none">{t('dock.more', { n: list.length - MAX_PER_STAGE })}</div>
 					{/if}
 				</section>
 			{/each}
@@ -192,7 +202,7 @@
 		font-size: 14px;
 	}
 	.band b {
-		font-weight: 800;
+		font-weight: 700;
 	}
 	.band.closed {
 		background: var(--hazard);

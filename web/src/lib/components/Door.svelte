@@ -1,24 +1,28 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { FileView } from '#lib/api.ts';
-	import { eta, percent, speed } from '#lib/format.ts';
-	import { statuses } from '#lib/statuses.ts';
+	import { bytes, eta, pct, percent, speed } from '#lib/format.ts';
+	import { statusLabel } from '#lib/statuses.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
 
-	// Porte de quai : vide (rideau baissé), ou occupée par un colis en cours de chargement.
+	// Dock door: empty (shutter down), or occupied by a file being loaded.
 	let { index, file }: { index: number; file?: FileView } = $props();
 
 	const p = $derived(file ? percent(file.received, file.size) : 0);
-	// Le rideau se lève au fil du chargement.
+	// The shutter rises as loading progresses.
 	const shutter = $derived(file ? Math.max(8, 70 - p * 0.62) : 100);
 	const line = $derived.by(() => {
 		if (!file) return '';
-		if (file.status !== 'downloading') return statuses[file.status].label;
-		return `${speed(file.speed)} · reste ${eta(file.size - file.received, file.speed)}`;
+		if (file.status !== 'downloading') return statusLabel(file.status);
+		return t('door.left', {
+			speed: speed(file.speed),
+			eta: eta(file.size - file.received, file.speed)
+		});
 	});
 </script>
 
 <div class="door" class:busy={!!file}>
-	<div class="num"><span>PORTE</span><b>{String(index).padStart(2, '0')}</b></div>
+	<div class="num"><span>{t('door.label')}</span><b>{String(index).padStart(2, '0')}</b></div>
 	<div class="bay">
 		<div class="shutter" style:height="{shutter}%"></div>
 		{#if file}
@@ -28,10 +32,14 @@
 				<i style:--p="{p}%"></i>
 			</a>
 		{:else}
-			<span class="free">LIBRE</span>
+			<span class="free">{t('door.free')}</span>
 		{/if}
 	</div>
-	<div class="ft mono">{file ? `${file.number} · ${Math.floor(p)} %` : '-'}</div>
+	<div class="ft mono">
+		{file
+			? `${file.number} · ${statusLabel(file.status).toLowerCase()} ${pct(p)}${file.size > 0 ? ` · ${bytes(file.size)}` : ''}`
+			: t('door.waiting')}
+	</div>
 </div>
 
 <style>
@@ -49,7 +57,7 @@
 		padding: 5px 10px;
 		background: var(--surface-3);
 		color: var(--text-2);
-		font-weight: 800;
+		font-weight: 700;
 		font-size: 12px;
 		font-family: var(--font-mono);
 		letter-spacing: 0.06em;

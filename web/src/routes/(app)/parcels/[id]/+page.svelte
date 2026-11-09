@@ -4,18 +4,26 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { api, ApiError, type FileDetail, type FileView, type ProgressEvent } from '#lib/api.ts';
-	import { bytes, clockSeconds, dateTime, eta, percent, speed } from '#lib/format.ts';
+	import { bytes, clockSeconds, dateTime, eta, NONE, pct, percent, speed } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import {
 		canPause,
 		canResume,
 		isActive,
-		priorities,
-		statuses,
+		priorityIds,
+		priorityLabel,
+		statusLabel,
+		toneOf,
 		type Priority,
 		type Status
 	} from '#lib/statuses.ts';
+	import { errorMessage } from '#lib/errors.ts';
+	import { clock } from '#lib/format.ts';
+	import { i18n, t } from '#lib/i18n/index.svelte.ts';
+	import { carrierTitle } from '#lib/carriers.svelte.ts';
+	import type { EventView } from '#lib/api.ts';
 	import Stamp from '#lib/components/Stamp.svelte';
+	import Barcode from '#lib/components/Barcode.svelte';
 
 	let detail = $state<FileDetail | null>(null);
 	let notFound = $state(false);
@@ -31,11 +39,11 @@
 			notFound = false;
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) notFound = true;
-			else error = err instanceof ApiError ? err.message : 'Colis illisible.';
+			else error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		}
 	}
 
-	// Rechargement au changement d'URL, puis suivi en direct.
+	// Reload when the URL changes, then live tracking.
 	$effect(() => {
 		void id;
 		detail = null;
@@ -57,7 +65,7 @@
 			if ((d as { id: number }).id === detail?.file.id) goto(resolve('/(app)'));
 		})
 	];
-	// Les segments ne passent pas par le flux : on les relit chaque seconde pendant le transit.
+	// Segments are not in the stream: re-read them every second during transit.
 	const poll = setInterval(() => {
 		if (detail && detail.file.status === 'downloading') load();
 	}, 1000);
@@ -73,7 +81,7 @@
 			await fn();
 			await load();
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Action impossible.';
+			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		} finally {
 			busy = false;
 		}
@@ -85,8 +93,8 @@
 		if (!file) return;
 		const msg =
 			file.status === 'finished'
-				? `Retirer ${file.number} du quai ? Le fichier livré reste dans l'entrepôt.`
-				: `Supprimer ${file.number} ? Le transfert en cours et son fichier partiel seront effacés.`;
+				? t('parcel.removeDelivered', { number: file.number })
+				: t('parcel.removeConfirm', { number: file.number });
 		if (!confirm(msg)) return;
 		await act(() => api.delete(`/files/${file.id}`));
 		await goto(resolve('/(app)'));
@@ -107,18 +115,18 @@
 	const resumePackage = () => act(() => api.post(`/packages/${detail!.package.id}/resume`));
 	async function removePackage() {
 		if (!detail) return;
-		if (
-			!confirm(
-				`Supprimer l'envoi « ${detail.package.name} » et tous ses colis ? Les fichiers livrés restent dans l'entrepôt.`
-			)
-		)
-			return;
+		if (!confirm(t('package.removeConfirm', { name: detail.package.name }))) return;
 		await act(() => api.delete(`/packages/${detail!.package.id}`));
 		await goto(resolve('/(app)'));
 	}
 
-	// Suivi : Pris en charge → En transit → Livré → Déballé.
-	const steps = ['Pris en charge', 'En transit', 'Livré', 'Déballé'];
+	// Tracking: Picked up → In transit → Delivered → Unpacked.
+	const steps = $derived([
+		t('track.taken'),
+		t('track.transit'),
+		t('track.delivered'),
+		t('track.unpacked')
+	]);
 	function stepOf(s: Status, unpacked: boolean): number {
 		if (s === 'finished') return unpacked ? 4 : 2;
 		if (s === 'extracting') return 3;
@@ -130,55 +138,81 @@
 	const p = $derived(file ? percent(file.received, file.size) : 0);
 
 	function tone(s: Status): string {
-		const t = statuses[s].tone;
-		if (t === 'ok') return 'done';
-		if (t === 'ko') return 'ko';
-		if (t === 'notice') return 'warn';
+		const k = toneOf(s);
+		if (k === 'ok') return 'done';
+		if (k === 'ko') return 'ko';
+		if (k === 'notice') return 'warn';
 		return isActive(s) ? 'now' : '';
+	}
+
+	// History step in the chosen language; the server's English message as fallback.
+	function eventText(ev: EventView): string {
+		const key = `history.${ev.code}`;
+		if (!ev.code || !i18n.has(key)) return ev.message;
+		const args: Record<string, string> = { ...ev.args };
+		for (const k of ['until', 'at']) if (args[k]) args[k] = clock(args[k]);
+		return t(key, args);
 	}
 </script>
 
-<svelte:head><title>{file ? `${file.number} · ${file.name}` : 'Colis'} · Fret</title></svelte:head>
+<svelte:head
+	><title>{file ? `${file.number} · ${file.name}` : t('parcel.title')} · Fret</title></svelte:head
+>
 
-<a class="crumb mono" href={resolve('/(app)')}>← Le quai</a>
+<a class="crumb mono" href={resolve('/(app)')}>← {t('nav.dock')}</a>
 
 {#if notFound}
 	<section class="empty">
-		<span class="stencil">Colis introuvable</span>
-		<p>Le colis {id} n'est plus au quai : il a peut-être été retiré.</p>
+		<span class="stencil">{t('parcel.notFound')}</span>
+		<p>{t('parcel.notFoundHint', { number: id })}</p>
 	</section>
 {:else if detail && file}
 	<div class="ttl">
-		<h1 class="stencil">Colis {file.number}</h1>
-		<p>Envoi « {detail.package.name} » · {statuses[file.status].label}</p>
+		<h1 class="stencil">{t('parcel.title')} {file.number}</h1>
+		<p>
+			{t('parcel.inShipment', { name: detail.package.name })} · {file.unpacked
+				? t('status.unpacked')
+				: statusLabel(file.status)}
+		</p>
 	</div>
 
 	{#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 	<div class="det">
 		<div class="left">
-			<article class="lbl" class:ko={statuses[file.status].tone === 'ko'}>
-				<div class="r1"><b>COLIS N° {file.number}</b><span>{file.hoster}</span></div>
+			<article class="lbl" class:ko={toneOf(file.status) === 'ko'}>
+				<div class="r1">
+					<b>{t('parcel.labelHead', { number: file.number })}</b><span
+						>{carrierTitle(file.hoster)}</span
+					>
+				</div>
 				<div class="fn">{file.name || file.url}</div>
+				<div class="bcw"><Barcode value={file.number} /></div>
 				<Stamp status={file.status} unpacked={file.unpacked} size={19} />
 				<div class="grid">
 					<div>
-						<small>Transporteur</small>{file.hoster || '-'}{file.debrid
-							? ` · via ${file.debrid}`
-							: ''}
+						<small>{t('label.carrier')}</small>{file.hoster
+							? carrierTitle(file.hoster)
+							: NONE}{file.debrid ? ` · ${t('parcel.via', { name: file.debrid })}` : ''}
 					</div>
-					<div><small>Poids</small>{file.size >= 0 ? bytes(file.size) : 'inconnu'}</div>
-					<div><small>Reçu</small>{bytes(file.received)} · {Math.floor(p)} %</div>
 					<div>
-						<small>{file.status === 'downloading' ? 'Débit · reste' : 'Tentatives'}</small>
+						<small>{t('label.weight')}</small>{file.size >= 0
+							? bytes(file.size)
+							: t('common.unknown')}
+					</div>
+					<div><small>{t('parcel.received')}</small>{bytes(file.received)} · {pct(p)}</div>
+					<div>
+						<small
+							>{file.status === 'downloading' ? t('parcel.rateLeft') : t('parcel.attempts')}</small
+						>
 						{file.status === 'downloading'
 							? `${speed(file.speed)} · ${eta(file.size - file.received, file.speed)}`
 							: file.attempts}
 					</div>
 					<div class="wide">
-						<small>Entrepôt</small>entrepôt/{detail.package.dir
+						<small>{t('label.warehouse')}</small>{t('shipment.warehousePrefix')}{detail.package.dir
 							? `${detail.package.dir}/`
-							: ''}{file.name}
+							: ''}{file.subdir ? `${file.subdir}/` : ''}{file.name}
 					</div>
 				</div>
 				<div class="track">
@@ -200,7 +234,7 @@
 			</article>
 
 			{#if file.error && file.error !== file.unpackError}
-				<p class="alert"><b>Motif :</b> {file.error}</p>
+				<p class="alert"><b>{t('parcel.reason')}</b> {file.error}</p>
 			{/if}
 
 			{#if file.unpackError}
@@ -211,19 +245,21 @@
 						retryUnpack();
 					}}
 				>
-					<b>Déballage en attente</b>
+					<b>{t('parcel.unpackPending')}</b>
 					<span>{file.unpackError}</span>
 					<div class="unpack-row">
-						<label class="sr-only" for="unpack-pw">Mot de passe de l'archive</label>
+						<label class="sr-only" for="unpack-pw">{t('parcel.archivePassword')}</label>
 						<input
 							id="unpack-pw"
 							class="input"
 							type="password"
 							autocomplete="off"
-							placeholder="Mot de passe de l'archive"
+							placeholder={t('parcel.archivePassword')}
 							bind:value={unpackPassword}
 						/>
-						<button class="btn btn-primary" type="submit" disabled={busy}>Déballer</button>
+						<button class="btn btn-primary" type="submit" disabled={busy}
+							>{t('parcel.unpack')}</button
+						>
 					</div>
 				</form>
 			{/if}
@@ -231,42 +267,42 @@
 			<div class="actions">
 				{#if canResume(file.status)}
 					<button class="btn btn-primary" type="button" onclick={resume} disabled={busy}>
-						{file.status === 'paused' ? 'Débloquer' : 'Renvoyer au quai'}
+						{file.status === 'paused' ? t('parcel.unblock') : t('parcel.resend')}
 					</button>
 				{/if}
 				{#if canPause(file.status)}
 					<button class="btn btn-secondary" type="button" onclick={pause} disabled={busy}>
-						Bloquer au quai
+						{t('parcel.block')}
 					</button>
 				{/if}
 				<button class="btn btn-danger" type="button" onclick={remove} disabled={busy}>
-					{file.status === 'finished' ? 'Retirer du quai' : 'Supprimer'}
+					{file.status === 'finished' ? t('parcel.removeFromDock') : t('common.delete')}
 				</button>
 			</div>
 
 			<section class="panel pkg" aria-labelledby="pkg-title">
-				<h2 class="caps" id="pkg-title">Envoi</h2>
+				<h2 class="caps" id="pkg-title">{t('package.title')}</h2>
 				<b>{detail.package.name}</b>
-				<div class="prio" role="radiogroup" aria-label="Priorité de l'envoi">
-					{#each priorities as pr (pr.value)}
+				<div class="prio" role="radiogroup" aria-label={t('label.priority')}>
+					{#each priorityIds as pr (pr)}
 						<button
 							type="button"
 							role="radio"
-							aria-checked={detail.package.priority === pr.value}
+							aria-checked={detail.package.priority === pr}
 							disabled={busy}
-							onclick={() => setPriority(pr.value)}>{pr.label}</button
+							onclick={() => setPriority(pr)}>{priorityLabel(pr)}</button
 						>
 					{/each}
 				</div>
 				<div class="actions">
 					<button class="btn btn-secondary" type="button" onclick={toFront} disabled={busy}>
-						Passer en tête du quai
+						{t('package.toFront')}
 					</button>
 					<button class="btn btn-ghost" type="button" onclick={pausePackage} disabled={busy}>
-						Tout bloquer
+						{t('package.blockAll')}
 					</button>
 					<button class="btn btn-ghost" type="button" onclick={resumePackage} disabled={busy}>
-						Tout débloquer
+						{t('package.unblockAll')}
 					</button>
 					<button
 						class="btn btn-ghost danger"
@@ -274,7 +310,7 @@
 						onclick={removePackage}
 						disabled={busy}
 					>
-						Supprimer l'envoi
+						{t('package.remove')}
 					</button>
 				</div>
 			</section>
@@ -283,31 +319,28 @@
 		<div class="right">
 			{#if detail.segments.length > 1 || (detail.segments.length && file.status === 'downloading')}
 				<section class="segs" aria-labelledby="segs-title">
-					<h2 id="segs-title">Segments · {detail.segments.length}</h2>
+					<h2 id="segs-title">{t('parcel.segments')} · {detail.segments.length}</h2>
 					{#each detail.segments as s (s.index)}
 						{@const len = s.end >= 0 ? s.end - s.start + 1 : -1}
 						<div class="seg">
-							<span>Segment {s.index + 1}</span>
+							<span>{t('parcel.segment', { n: s.index + 1 })}</span>
 							<i style:--p="{len > 0 ? percent(s.received, len) : 0}%"></i>
-							<span
-								>{len > 0 ? `${Math.floor(percent(s.received, len))} %` : bytes(s.received)}</span
-							>
+							<span>{len > 0 ? pct(percent(s.received, len)) : bytes(s.received)}</span>
 						</div>
 					{/each}
 				</section>
 			{/if}
 
 			<section aria-labelledby="hist-title">
-				<h2 class="stencil hist" id="hist-title">Historique de suivi</h2>
+				<h2 class="stencil hist" id="hist-title">{t('parcel.history')}</h2>
 				<ol class="timeline">
 					{#each [...detail.history].reverse() as ev, i (i)}
 						<li class="ev {i === 0 ? tone(ev.status) || 'done' : 'done'}">
 							<span class="t" title={dateTime(ev.at)}>{clockSeconds(ev.at)}</span>
 							<span class="d" aria-hidden="true"></span>
 							<div>
-								<b>{ev.message}</b>
-								{#if ev.message !== statuses[ev.status].label}<span
-										>{statuses[ev.status].label}</span
+								<b>{eventText(ev)}</b>
+								{#if eventText(ev) !== statusLabel(ev.status)}<span>{statusLabel(ev.status)}</span
 									>{/if}
 							</div>
 						</li>
@@ -316,8 +349,8 @@
 			</section>
 
 			<p class="url mono">
-				Lien d'origine :
-				<!-- Lien externe vers le transporteur : resolve() ne concerne que les routes de Fret. -->
+				{t('parcel.origin')}
+				<!-- External link to the carrier: resolve() only applies to Fret's routes. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a href={file.url} rel="noreferrer noopener" target="_blank">{file.url}</a>
 			</p>
@@ -405,6 +438,10 @@
 		top: 44px;
 		background: rgb(244 243 236 / 0.9);
 		transform: rotate(-8deg);
+	}
+	.bcw {
+		padding: 0 12px 2px;
+		margin-top: -10px;
 	}
 	.grid {
 		display: grid;

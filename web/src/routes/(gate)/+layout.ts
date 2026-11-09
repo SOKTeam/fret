@@ -3,7 +3,7 @@ import { resolve } from '$app/paths';
 import { authState } from '#lib/auth.ts';
 import type { LayoutLoad } from './$types';
 
-// Écrans d'accès : inutiles si l'on est déjà entré au quai.
+// Access screens: useless once already inside the dock.
 export const load: LayoutLoad = async ({ url }) => {
 	const state = await authState(true);
 	if (state.authenticated) redirect(307, resolve('/(app)'));

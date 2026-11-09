@@ -1,4 +1,6 @@
-// Statuts du moteur → lexique Fret. Référence : docs/brand/DIRECTION.md, section « Statuts ».
+// Engine statuses → Fret lexicon. Reference: docs/brand/DIRECTION.md, section "Statuses".
+
+import { t, type Key } from './i18n/index.svelte.ts';
 
 export type Status =
 	| 'queued'
@@ -14,41 +16,35 @@ export type Status =
 	| 'corrupted'
 	| 'duplicate';
 
-/** Couleur du tampon : béton, signalisation, douane (bleu), avis (orange), livré (vert), retour (rouge). */
-export type Tone = 'quai' | 'transit' | 'customs' | 'notice' | 'ok' | 'ko';
+/** Stamp colour: concrete, signal yellow, customs (blue), notice (orange), delivered (green), return (red). */
+export type Tone = 'dock' | 'transit' | 'customs' | 'notice' | 'ok' | 'ko';
 
-interface StatusInfo {
-	label: string; // libellé courant
-	stamp: string; // texte du tampon
-	tone: Tone;
-}
-
-export const statuses: Record<Status, StatusInfo> = {
-	queued: { label: 'À quai', stamp: 'À quai', tone: 'quai' },
-	// « Chez le transitaire » quand un transitaire intervient (jalon 3) ; sinon simple prise en charge.
-	resolving: { label: 'Pris en charge', stamp: 'Pris en charge', tone: 'transit' },
-	waiting: { label: 'Retenu en douane', stamp: 'En douane', tone: 'customs' },
-	downloading: { label: 'En transit', stamp: 'En transit', tone: 'transit' },
-	retrying: { label: 'Avis de passage', stamp: 'Avis de passage', tone: 'notice' },
-	paused: { label: 'Bloqué au quai', stamp: 'Bloqué', tone: 'quai' },
-	verifying: { label: 'Contrôle à réception', stamp: 'Contrôle', tone: 'transit' },
-	extracting: { label: 'Déballage', stamp: 'Déballage', tone: 'transit' },
-	finished: { label: 'Livré', stamp: 'Livré', tone: 'ok' },
-	offline: { label: 'Retour expéditeur', stamp: 'Retour expéditeur', tone: 'ko' },
-	corrupted: { label: 'Colis endommagé', stamp: 'Endommagé', tone: 'ko' },
-	duplicate: { label: 'Déjà en entrepôt', stamp: 'Déjà reçu', tone: 'quai' }
+const tones: Record<Status, Tone> = {
+	queued: 'dock',
+	resolving: 'transit',
+	waiting: 'customs',
+	downloading: 'transit',
+	retrying: 'notice',
+	paused: 'dock',
+	verifying: 'transit',
+	extracting: 'transit',
+	finished: 'ok',
+	offline: 'ko',
+	corrupted: 'ko',
+	duplicate: 'dock'
 };
 
-/** Colonnes de l'écran « Le quai ». */
+export const toneOf = (s: Status): Tone => tones[s];
+/** Usual label of a status ("In transit"). */
+export const statusLabel = (s: Status): string => t(`status.${s}` as Key);
+/** Stamp text ("IN TRANSIT"). */
+export const statusStamp = (s: Status): string => t(`stamp.${s}` as Key);
+
+/** Columns of "The dock" screen. */
 export type Stage = 'dock' | 'transit' | 'delivered' | 'unpacked' | 'returns';
 
-export const stages: { id: Stage; label: string }[] = [
-	{ id: 'dock', label: 'À quai' },
-	{ id: 'transit', label: 'En transit' },
-	{ id: 'delivered', label: 'Livré' },
-	{ id: 'unpacked', label: 'Déballé' },
-	{ id: 'returns', label: 'Retours' }
-];
+export const stageIds: Stage[] = ['dock', 'transit', 'delivered', 'unpacked', 'returns'];
+export const stageLabel = (s: Stage): string => t(`stage.${s}` as Key);
 
 export function stageOf(f: { status: Status; unpacked?: boolean }): Stage {
 	if (f.status === 'finished' && f.unpacked) return 'unpacked';
@@ -70,7 +66,7 @@ export function stageOf(f: { status: Status; unpacked?: boolean }): Stage {
 	}
 }
 
-/** Le colis occupe-t-il une porte de quai ? */
+/** Does the file occupy a dock door? */
 export function isActive(s: Status): boolean {
 	return s === 'resolving' || s === 'waiting' || s === 'downloading' || s === 'verifying';
 }
@@ -87,8 +83,6 @@ export const canResume = (s: Status) =>
 
 export type Priority = 'express' | 'standard' | 'night';
 
-export const priorities: { value: Priority; label: string; hint: string }[] = [
-	{ value: 'standard', label: 'Standard', hint: 'à la suite du quai' },
-	{ value: 'express', label: 'Express', hint: 'prochaine porte libre' },
-	{ value: 'night', label: 'De nuit', hint: 'après tous les autres envois' }
-];
+export const priorityIds: Priority[] = ['standard', 'express', 'night'];
+export const priorityLabel = (p: Priority): string => t(`priority.${p}` as Key);
+export const priorityHint = (p: Priority): string => t(`priority.${p}.hint` as Key);

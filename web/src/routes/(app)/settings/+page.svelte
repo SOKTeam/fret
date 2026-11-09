@@ -6,24 +6,32 @@
 		api,
 		ApiError,
 		type ApiToken,
+		type CollectSettings,
 		type CreatedToken,
 		type Health,
-		type CollecteSettings,
 		type QueueSettings,
+		type ScheduleWindow,
 		type UnpackSettings
 	} from '#lib/api.ts';
 	import { setAuthState } from '#lib/auth.ts';
+	import { errorMessage } from '#lib/errors.ts';
+	import { dateTime, NONE, rateUnit } from '#lib/format.ts';
+	import { i18n, t, type Key, type Lang } from '#lib/i18n/index.svelte.ts';
 	import { theme, type ThemeChoice } from '#lib/theme.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
+	import Toggle from '#lib/components/Toggle.svelte';
+	import HoursWeek from '#lib/components/HoursWeek.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const protectedByPassword = $derived(data.auth.mode === 'password');
+	const message = (err: unknown) =>
+		err instanceof ApiError ? errorMessage(err) : t('error.generic');
 
-	const themes: { value: ThemeChoice; label: string; hint: string }[] = [
-		{ value: 'dark', label: 'Quai de nuit', hint: 'sombre' },
-		{ value: 'light', label: 'Quai de jour', hint: 'clair' },
-		{ value: 'auto', label: 'Auto', hint: 'selon le système' }
+	const themes: ThemeChoice[] = ['dark', 'light', 'auto'];
+	const langs: { value: Lang; label: string }[] = [
+		{ value: 'fr', label: 'Français' },
+		{ value: 'en', label: 'English' }
 	];
 
 	let version = $state('');
@@ -32,39 +40,142 @@
 		await loadTokens();
 	});
 
-	const message = (err: unknown) => (err instanceof ApiError ? err.message : 'Erreur inattendue.');
-
-	// ---------- Le quai ----------
-	let slots = $state(3);
-	let speedMB = $state(0); // gabarit en Mo/s, 0 = illimité
-	let segments = $state(4);
-	let open = $state(true);
+	// ---------- The dock: gauge, doors, segments, open: each change applies at once ----------
+	const MB = 1_000_000;
+	let saved = $state<QueueSettings | null>(null); // as the server last answered
 	let qError = $state('');
-	let qSaved = $state(false);
-	let qBusy = $state(false);
+	let qStatus = $state(''); // "saved" message, per section
 
 	onMount(async () => {
 		try {
-			const q = await api.get<QueueSettings>('/settings/queue');
-			slots = q.slots;
-			speedMB = Math.round((q.speedLimit / 1_000_000) * 10) / 10;
-			segments = q.segments;
-			open = q.open;
+			saved = await api.get<QueueSettings>('/settings/queue');
+			schedule = (saved.schedule ?? []).map(withMB);
 		} catch (err) {
 			qError = message(err);
 		}
 	});
 
-	// ---------- Collecte et déballage ----------
-	let collecte = $state<CollecteSettings | null>(null);
+	async function patchQueue(patch: Partial<QueueSettings>, where: string) {
+		if (!saved) return;
+		const before = saved;
+		saved = { ...saved, ...patch }; // optimistic
+		qError = '';
+		try {
+			// The hours being edited are not sent: they have their own save button.
+			saved = await api.put<QueueSettings>('/settings/queue', {
+				...before,
+				...patch,
+				schedule: before.schedule
+			});
+			flash(where);
+		} catch (err) {
+			saved = before;
+			qError = message(err);
+		}
+	}
+
+	let flashTimer: ReturnType<typeof setTimeout> | undefined;
+	function flash(where: string) {
+		qStatus = where;
+		clearTimeout(flashTimer);
+		flashTimer = setTimeout(() => (qStatus = ''), 2000);
+	}
+
+	// Gauge: presets in MB/s, 0 = no limit; any other value shows in the "other" tile.
+	const presets = [20, 40, 80, 120];
+	const gaugeMB = $derived(saved ? Math.round((saved.speedLimit / MB) * 10) / 10 : 0);
+	const custom = $derived(saved !== null && gaugeMB !== 0 && !presets.includes(gaugeMB));
+	let customMB = $state<number | null>(null);
+	let editingCustom = $state(false);
+	const setGauge = (mb: number) => patchQueue({ speedLimit: Math.round(mb * MB) }, 'gauge');
+	function commitCustom(e: SubmitEvent) {
+		e.preventDefault();
+		if (customMB && customMB > 0) setGauge(customMB);
+		editingCustom = false;
+	}
+	const gaugeLabel = $derived(gaugeMB ? `${gaugeMB} ${rateUnit()}` : t('band.unlimited'));
+
+	// Doors: 1 to 12 shown (the server accepts up to 20: a larger value gets its own tile).
+	const doorTiles = $derived.by(() => {
+		const n = Array.from({ length: 12 }, (_, i) => i + 1);
+		if (saved && saved.slots > 12) n.push(saved.slots);
+		return n;
+	});
+
+	let segTimer: ReturnType<typeof setTimeout> | undefined;
+	function stepSegments(delta: number) {
+		if (!saved) return;
+		const n = Math.min(16, Math.max(1, saved.segments + delta));
+		if (n === saved.segments) return;
+		saved = { ...saved, segments: n };
+		clearTimeout(segTimer);
+		segTimer = setTimeout(() => patchQueue({ segments: n }, 'doors'), 400);
+	}
+
+	// ---------- Dock hours: edited locally, previewed on the week, saved with a button ----------
+	type EditWindow = ScheduleWindow & { speedMB: number };
+	const withMB = (w: ScheduleWindow): EditWindow => ({
+		...w,
+		speedMB: Math.round((w.speedLimit / MB) * 10) / 10 || 2
+	});
+	let schedule = $state<EditWindow[]>([]);
+	let hError = $state('');
+	let hBusy = $state(false);
+
+	const days = [1, 2, 3, 4, 5, 6, 7];
+	const dayShort = (d: number) => t(`day.short.${d}` as Key);
+	const dayLong = (d: number) => t(`day.long.${d}` as Key);
+	const toWire = (w: EditWindow): ScheduleWindow => ({
+		days: w.days,
+		start: w.start,
+		end: w.end,
+		action: w.action,
+		speedLimit: w.action === 'limit' ? Math.round((w.speedMB || 0) * MB) : 0
+	});
+	const preview = $derived(schedule.map(toWire));
+	const hoursDirty = $derived(
+		saved !== null && JSON.stringify(preview) !== JSON.stringify(saved.schedule ?? [])
+	);
+
+	function addWindow() {
+		schedule.push({
+			days: [1, 2, 3, 4, 5, 6, 7],
+			start: '01:00',
+			end: '07:00',
+			action: 'night',
+			speedLimit: 0,
+			speedMB: 2
+		});
+	}
+	function toggleDay(w: ScheduleWindow, d: number) {
+		w.days = w.days.includes(d) ? w.days.filter((x) => x !== d) : [...w.days, d].sort();
+	}
+
+	async function saveHours(e: SubmitEvent) {
+		e.preventDefault();
+		if (!saved) return;
+		hBusy = true;
+		hError = '';
+		try {
+			saved = await api.put<QueueSettings>('/settings/queue', { ...saved, schedule: preview });
+			schedule = (saved.schedule ?? []).map(withMB);
+			flash('hours');
+		} catch (err) {
+			hError = message(err);
+		} finally {
+			hBusy = false;
+		}
+	}
+
+	// ---------- Collection and unpacking: switches apply at once ----------
+	let collect = $state<CollectSettings | null>(null);
 	let unpackSet = $state<UnpackSettings | null>(null);
 	let passwordsText = $state('');
 	let pError = $state('');
-	let pSaved = $state(false);
 
 	onMount(async () => {
 		try {
-			collecte = await api.get<CollecteSettings>('/settings/collecte');
+			collect = await api.get<CollectSettings>('/settings/collect');
 			unpackSet = await api.get<UnpackSettings>('/settings/unpack');
 			passwordsText = unpackSet.passwords.join('\n');
 		} catch (err) {
@@ -72,49 +183,55 @@
 		}
 	});
 
-	async function savePost(e: SubmitEvent) {
-		e.preventDefault();
-		if (!collecte || !unpackSet) return;
+	async function patchCollect(patch: Partial<CollectSettings>) {
+		if (!collect) return;
+		const before = collect;
+		collect = { ...collect, ...patch };
 		pError = '';
-		pSaved = false;
 		try {
-			collecte = await api.put<CollecteSettings>('/settings/collecte', {
-				enabled: collecte.enabled,
-				confirm: collecte.confirm
+			collect = await api.put<CollectSettings>('/settings/collect', {
+				enabled: collect.enabled,
+				confirm: collect.confirm
 			});
-			unpackSet = await api.put<UnpackSettings>('/settings/unpack', {
-				auto: unpackSet.auto,
-				deleteArchives: unpackSet.deleteArchives,
-				passwords: passwordsText.split('\n')
-			});
-			passwordsText = unpackSet.passwords.join('\n');
-			pSaved = true;
+			flash('post');
 		} catch (err) {
+			collect = before;
 			pError = message(err);
 		}
 	}
 
-	async function saveQueue(e: SubmitEvent) {
-		e.preventDefault();
-		qBusy = true;
-		qError = '';
-		qSaved = false;
+	async function patchUnpack(patch: Partial<UnpackSettings>) {
+		if (!unpackSet) return;
+		const before = unpackSet;
+		unpackSet = { ...unpackSet, ...patch };
+		pError = '';
 		try {
-			await api.put<QueueSettings>('/settings/queue', {
-				open,
-				slots,
-				segments,
-				speedLimit: Math.round((speedMB || 0) * 1_000_000)
+			unpackSet = await api.put<UnpackSettings>('/settings/unpack', {
+				auto: unpackSet.auto,
+				deleteArchives: unpackSet.deleteArchives,
+				passwords: unpackSet.passwords
 			});
-			qSaved = true;
+			passwordsText = unpackSet.passwords.join('\n');
+			flash('post');
 		} catch (err) {
-			qError = message(err);
-		} finally {
-			qBusy = false;
+			unpackSet = before;
+			pError = message(err);
 		}
 	}
+	const passwordsDirty = $derived(
+		unpackSet !== null &&
+			passwordsText
+				.split('\n')
+				.map((p) => p.trim())
+				.filter(Boolean)
+				.join('\n') !== unpackSet.passwords.join('\n')
+	);
+	function savePasswords(e: SubmitEvent) {
+		e.preventDefault();
+		patchUnpack({ passwords: passwordsText.split('\n') });
+	}
 
-	// ---------- Mot de passe ----------
+	// ---------- Password ----------
 	let current = $state('');
 	let next = $state('');
 	let pwError = $state('');
@@ -126,7 +243,7 @@
 		pwError = '';
 		try {
 			await api.post('/auth/password', { current, next });
-			// Toutes les sessions sont fermées : retour à l'accès.
+			// Every session is closed: back to the access screen.
 			setAuthState(null);
 			await goto(resolve('/(gate)/login'), { replaceState: true });
 		} catch (err) {
@@ -136,7 +253,7 @@
 		}
 	}
 
-	// ---------- Jetons d'API ----------
+	// ---------- API tokens ----------
 	let tokens = $state<ApiToken[]>([]);
 	let tokenName = $state('');
 	let tokenError = $state('');
@@ -164,14 +281,11 @@
 		}
 	}
 
-	async function revoke(t: ApiToken) {
-		if (
-			!confirm(`Révoquer le jeton « ${t.name} » ? Les scripts qui l'utilisent n'auront plus accès.`)
-		)
-			return;
+	async function revoke(tok: ApiToken) {
+		if (!confirm(t('tokens.revokeConfirm', { name: tok.name }))) return;
 		try {
-			await api.delete(`/tokens/${t.id}`);
-			if (created?.token.id === t.id) created = null;
+			await api.delete(`/tokens/${tok.id}`);
+			if (created?.token.id === tok.id) created = null;
 			await loadTokens();
 		} catch (err) {
 			tokenError = message(err);
@@ -188,146 +302,297 @@
 		}
 	}
 
-	const date = (iso: string | null) =>
-		iso
-			? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(
-					new Date(iso)
-				)
-			: 'jamais';
+	const when = (iso: string | null) => (iso ? dateTime(iso) : t('common.never'));
 </script>
 
-<svelte:head><title>Réglages · Fret</title></svelte:head>
+<svelte:head><title>{t('nav.settings')} · Fret</title></svelte:head>
 
-<ScreenTitle title="Réglages" />
+<ScreenTitle title={t('nav.settings')} subtitle={t('settings.subtitle')} />
 
-<div class="grid">
-	<section class="panel" aria-labelledby="s-theme">
-		<h2 class="stencil" id="s-theme">Apparence</h2>
-		<div class="choice" role="radiogroup" aria-label="Thème">
-			{#each themes as t (t.value)}
-				<button
-					type="button"
-					role="radio"
-					aria-checked={theme.choice === t.value}
-					onclick={() => theme.set(t.value)}
-				>
-					<b>{t.label}</b><span>{t.hint}</span>
+{#snippet head(id: string, title: string, sub: string, where: string)}
+	<h2 class="stencil" {id}>
+		{title}
+		<span>
+			{#if qStatus === where}<b class="ok-msg" role="status">{t('common.saved')}</b>{/if}
+			{sub}
+		</span>
+	</h2>
+{/snippet}
+
+<div class="set">
+	{#if qError}<p class="alert" role="alert">{qError}</p>{/if}
+
+	{#if saved}
+		<!-- Gauge -->
+		<section aria-labelledby="s-gauge">
+			{@render head('s-gauge', t('settings.gaugeTitle'), t('settings.gaugeSub'), 'gauge')}
+			<div class="gauge" role="radiogroup" aria-labelledby="s-gauge">
+				{#each presets as mb (mb)}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={gaugeMB === mb}
+						onclick={() => setGauge(mb)}
+					>
+						<b>{mb}</b><span
+							>{rateUnit()}{mb === presets[0] ? ` · ${t('settings.gaugeDiscreet')}` : ''}</span
+						>
+					</button>
+				{/each}
+				<button type="button" role="radio" aria-checked={gaugeMB === 0} onclick={() => setGauge(0)}>
+					<b>∞</b><span>{t('settings.gaugeNoLimit')}</span>
 				</button>
-			{/each}
-		</div>
-	</section>
-
-	<section class="panel wide" aria-labelledby="s-queue">
-		<h2 class="stencil" id="s-queue">Le quai</h2>
-		<form class="queue" onsubmit={saveQueue}>
-			<div class="field">
-				<label for="q-slots">Portes de quai</label>
-				<input
-					id="q-slots"
-					class="input"
-					type="number"
-					min="1"
-					max="20"
-					required
-					bind:value={slots}
-				/>
-				<span class="hint">Colis transportés en même temps (1 à 20).</span>
-			</div>
-			<div class="field">
-				<label for="q-speed">Gabarit (Mo/s)</label>
-				<input id="q-speed" class="input" type="number" min="0" step="0.1" bind:value={speedMB} />
-				<span class="hint">Débit maximal pour tout le quai. 0 : illimité.</span>
-			</div>
-			<div class="field">
-				<label for="q-segments">Segments par colis</label>
-				<input
-					id="q-segments"
-					class="input"
-					type="number"
-					min="1"
-					max="16"
-					required
-					bind:value={segments}
-				/>
-				<span class="hint">Connexions parallèles pour un gros colis (1 à 16).</span>
-			</div>
-			<div class="field">
-				<label for="q-open">Quai</label>
-				<select id="q-open" class="input" bind:value={open}>
-					<option value={true}>Ouvert : les colis partent</option>
-					<option value={false}>Fermé : tout reste à quai</option>
-				</select>
-				<span class="hint">Horaires du quai : version 1.0.</span>
-			</div>
-			<div class="save">
-				<button class="btn btn-secondary" type="submit" disabled={qBusy}>Enregistrer</button>
-				{#if qSaved}<span class="mono ok-msg" role="status">Réglages appliqués</span>{/if}
-			</div>
-		</form>
-		{#if qError}<p class="alert" role="alert">{qError}</p>{/if}
-	</section>
-
-	{#if collecte && unpackSet}
-		<section class="panel wide" aria-labelledby="s-post">
-			<h2 class="stencil" id="s-post">Collecte et déballage</h2>
-			<form class="post" onsubmit={savePost}>
-				<fieldset>
-					<legend class="caps">Collecte (Click'n'Load)</legend>
-					<label class="check">
-						<input type="checkbox" bind:checked={collecte.enabled} />
-						<span>Recevoir les liens envoyés par les sites et extensions</span>
-					</label>
-					<label class="check">
-						<input type="checkbox" bind:checked={collecte.confirm} disabled={!collecte.enabled} />
-						<span>Confirmer chaque envoi collecté avant son départ</span>
-					</label>
-					<p class="hint">
-						{#if collecte.addr}
-							À l'écoute sur <code class="mono">{collecte.addr}</code>. Le navigateur doit pouvoir
-							joindre ce port sur la machine de Fret.
-						{:else}
-							Collecte coupée au démarrage (<code class="mono">FRET_COLLECTE_ADDR=off</code>).
-						{/if}
-						Sans confirmation, n'importe quelle page web visitée peut remplir le quai.
-					</p>
-				</fieldset>
-				<fieldset>
-					<legend class="caps">Déballage</legend>
-					<label class="check">
-						<input type="checkbox" bind:checked={unpackSet.auto} />
-						<span>Déballer automatiquement les archives livrées (ZIP, RAR, 7z)</span>
-					</label>
-					<label class="check">
-						<input type="checkbox" bind:checked={unpackSet.deleteArchives} />
-						<span>Jeter les cartons : supprimer les archives après un déballage réussi</span>
-					</label>
-					<div class="field">
-						<label for="pw-list">Mots de passe enregistrés</label>
-						<textarea
-							id="pw-list"
+				{#if editingCustom}
+					<form class="custom" onsubmit={commitCustom}>
+						<label class="sr-only" for="g-custom">{t('settings.gaugeOther')} ({rateUnit()})</label>
+						<!-- svelte-ignore a11y_autofocus -->
+						<input
+							id="g-custom"
 							class="input"
-							rows="3"
-							spellcheck="false"
-							bind:value={passwordsText}
-							placeholder="un par ligne"></textarea>
-						<span class="hint">Essayés après celui de l'envoi, dans l'ordre.</span>
-					</div>
-				</fieldset>
-				<div class="save">
-					<button class="btn btn-secondary" type="submit">Enregistrer</button>
-					{#if pSaved}<span class="mono ok-msg" role="status">Réglages appliqués</span>{/if}
+							type="number"
+							min="0.1"
+							step="0.1"
+							autofocus
+							bind:value={customMB}
+							onblur={() => (editingCustom = false)}
+						/>
+						<span>{rateUnit()} · ↵</span>
+					</form>
+				{:else}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={custom}
+						onclick={() => {
+							customMB = custom ? gaugeMB : null;
+							editingCustom = true;
+						}}
+					>
+						<b>{custom ? gaugeMB : '…'}</b><span>{rateUnit()} · {t('settings.gaugeOther')}</span>
+					</button>
+				{/if}
+			</div>
+		</section>
+
+		<!-- Dock doors -->
+		<section aria-labelledby="s-doors">
+			{@render head('s-doors', t('settings.doorsTitle'), t('settings.doorsSub'), 'doors')}
+			<div class="door-pick" role="radiogroup" aria-labelledby="s-doors">
+				{#each doorTiles as n (n)}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={saved.slots === n}
+						aria-label={t('settings.doorsCount', { n })}
+						class:on={n <= saved.slots}
+						onclick={() => patchQueue({ slots: n }, 'doors')}
+					>
+						<i aria-hidden="true"></i>{n}
+					</button>
+				{/each}
+			</div>
+			<div class="kvrow">
+				<div>
+					<b id="seg-l">{t('settings.segments')}</b><span>{t('settings.segmentsHint')}</span>
 				</div>
+				<div class="stepper" role="group" aria-labelledby="seg-l">
+					<button
+						type="button"
+						aria-label={t('settings.less')}
+						disabled={saved.segments <= 1}
+						onclick={() => stepSegments(-1)}>−</button
+					>
+					<output class="mono">{saved.segments}</output>
+					<button
+						type="button"
+						aria-label={t('settings.more')}
+						disabled={saved.segments >= 16}
+						onclick={() => stepSegments(1)}>+</button
+					>
+				</div>
+			</div>
+			<div class="kvrow">
+				<div>
+					<b>{t('settings.dockOpenRow')}</b><span
+						>{saved.open ? t('settings.dockOpenHint') : t('settings.dockClosedHint')}</span
+					>
+				</div>
+				<Toggle
+					checked={saved.open}
+					label={t('settings.dockOpenRow')}
+					onchange={(v) => patchQueue({ open: v }, 'doors')}
+				/>
+			</div>
+		</section>
+
+		<!-- Dock hours -->
+		<section aria-labelledby="s-hours">
+			{@render head('s-hours', t('settings.schedule'), t('settings.hoursSub'), 'hours')}
+			<HoursWeek schedule={preview} {gaugeLabel} />
+			<p class="hint">{t('settings.scheduleHint')}</p>
+			<form class="windows" onsubmit={saveHours}>
+				{#each schedule as w, i (i)}
+					<div class="window">
+						<div class="days" role="group" aria-label={t('settings.days')}>
+							{#each days as d (d)}
+								<button
+									type="button"
+									aria-pressed={w.days.includes(d)}
+									title={dayLong(d)}
+									aria-label={dayLong(d)}
+									onclick={() => toggleDay(w, d)}>{dayShort(d)}</button
+								>
+							{/each}
+						</div>
+						<label class="time">
+							<span class="sr-only">{t('settings.from')}</span>
+							<input class="input" type="time" required bind:value={w.start} />
+						</label>
+						<span class="arrow" aria-hidden="true">→</span>
+						<label class="time">
+							<span class="sr-only">{t('settings.to')}</span>
+							<input class="input" type="time" required bind:value={w.end} />
+						</label>
+						<label>
+							<span class="sr-only">{t('settings.action')}</span>
+							<select class="input" bind:value={w.action}>
+								<option value="night">{t('settings.action.night')}</option>
+								<option value="limit">{t('settings.action.limit')}</option>
+								<option value="close">{t('settings.action.close')}</option>
+							</select>
+						</label>
+						{#if w.action === 'limit'}
+							<label class="mb">
+								<span class="sr-only">{t('settings.gaugeTitle')} ({rateUnit()})</span>
+								<input class="input" type="number" min="0.1" step="0.1" bind:value={w.speedMB} />
+								<span class="mono">{rateUnit()}</span>
+							</label>
+						{/if}
+						<button class="btn btn-ghost danger" type="button" onclick={() => schedule.splice(i, 1)}
+							>{t('common.delete')}</button
+						>
+					</div>
+				{/each}
+				<div class="row">
+					<button class="btn btn-ghost" type="button" onclick={addWindow}
+						>+ {t('settings.addWindow')}</button
+					>
+					<button class="btn btn-secondary" type="submit" disabled={hBusy || !hoursDirty}
+						>{t('settings.saveHours')}</button
+					>
+					{#if hoursDirty}<span class="mono dirty">{t('settings.unsaved')}</span>{/if}
+				</div>
+				{#if hError}<p class="alert" role="alert">{hError}</p>{/if}
+			</form>
+		</section>
+	{/if}
+
+	<!-- Collection and unpacking -->
+	{#if collect && unpackSet}
+		<section aria-labelledby="s-post">
+			{@render head('s-post', t('settings.collectUnpack'), '', 'post')}
+			<div class="kvrow">
+				<div>
+					<b>{t('settings.collect')}</b><span
+						>{collect.addr
+							? t('settings.collectListening', { addr: collect.addr })
+							: t('settings.collectOff')}</span
+					>
+				</div>
+				<Toggle
+					checked={collect.enabled}
+					label={t('settings.collect')}
+					onchange={(v) => patchCollect({ enabled: v })}
+				/>
+			</div>
+			<div class="kvrow">
+				<div>
+					<b>{t('settings.collectConfirmRow')}</b><span>{t('settings.collectWarning')}</span>
+				</div>
+				<Toggle
+					checked={collect.confirm}
+					disabled={!collect.enabled}
+					label={t('settings.collectConfirmRow')}
+					onchange={(v) => patchCollect({ confirm: v })}
+				/>
+			</div>
+			<div class="kvrow">
+				<div>
+					<b>{t('settings.unpackAutoRow')}</b><span>{t('settings.unpackAutoHint')}</span>
+				</div>
+				<Toggle
+					checked={unpackSet.auto}
+					label={t('settings.unpackAutoRow')}
+					onchange={(v) => patchUnpack({ auto: v })}
+				/>
+			</div>
+			<div class="kvrow">
+				<div>
+					<b>{t('settings.unpackDeleteRow')}</b><span>{t('settings.unpackDeleteHint')}</span>
+				</div>
+				<Toggle
+					checked={unpackSet.deleteArchives}
+					label={t('settings.unpackDeleteRow')}
+					onchange={(v) => patchUnpack({ deleteArchives: v })}
+				/>
+			</div>
+			<form class="kvrow passwords" onsubmit={savePasswords}>
+				<div class="field">
+					<label for="pw-list"><b>{t('settings.passwords')}</b></label>
+					<span>{t('settings.passwordsHint')}</span>
+					<textarea
+						id="pw-list"
+						class="input"
+						rows="3"
+						spellcheck="false"
+						bind:value={passwordsText}
+						placeholder={t('settings.passwordsPlaceholder')}></textarea>
+				</div>
+				<button class="btn btn-secondary" type="submit" disabled={!passwordsDirty}
+					>{t('common.save')}</button
+				>
 			</form>
 			{#if pError}<p class="alert" role="alert">{pError}</p>{/if}
 		</section>
 	{/if}
 
-	<section class="panel" aria-labelledby="s-access">
-		<h2 class="stencil" id="s-access">Accès au quai</h2>
+	<!-- Appearance -->
+	<section aria-labelledby="s-theme">
+		{@render head('s-theme', t('settings.appearance'), t('settings.appearanceSub'), '')}
+		<div class="choice" role="radiogroup" aria-label={t('settings.theme')}>
+			{#each themes as th (th)}
+				<button
+					type="button"
+					role="radio"
+					aria-checked={theme.choice === th}
+					onclick={() => theme.set(th)}
+				>
+					<b>{t(`theme.${th}` as Key)}</b><span>{t(`theme.${th}.hint` as Key)}</span>
+				</button>
+			{/each}
+		</div>
+		<div class="choice two" role="radiogroup" aria-label={t('settings.language')}>
+			{#each langs as l (l.value)}
+				<button
+					type="button"
+					role="radio"
+					lang={l.value}
+					aria-checked={i18n.lang === l.value}
+					onclick={() => i18n.set(l.value)}
+				>
+					<b>{l.label}</b>
+				</button>
+			{/each}
+		</div>
+	</section>
+
+	<!-- Access -->
+	<section aria-labelledby="s-access">
+		{@render head('s-access', t('settings.access'), '', '')}
 		{#if protectedByPassword}
-			<form class="stack" onsubmit={changePassword}>
+			<form class="pw" onsubmit={changePassword}>
 				<div class="field">
-					<label for="pw-current">Mot de passe actuel</label>
+					<label for="pw-current">{t('settings.currentPassword')}</label>
 					<input
 						id="pw-current"
 						class="input"
@@ -338,7 +603,7 @@
 					/>
 				</div>
 				<div class="field">
-					<label for="pw-next">Nouveau mot de passe</label>
+					<label for="pw-next">{t('settings.newPassword')}</label>
 					<input
 						id="pw-next"
 						class="input"
@@ -348,55 +613,50 @@
 						required
 						bind:value={next}
 					/>
-					<span class="hint">Au moins 8 caractères. Tous les appareils devront se reconnecter.</span
-					>
+					<span class="hint">{t('settings.newPasswordHint')}</span>
 				</div>
-				{#if pwError}<p class="alert" role="alert">{pwError}</p>{/if}
 				<div>
 					<button class="btn btn-secondary" type="submit" disabled={pwBusy || !current || !next}>
-						Changer le mot de passe
+						{t('settings.changePassword')}
 					</button>
 				</div>
 			</form>
+			{#if pwError}<p class="alert" role="alert">{pwError}</p>{/if}
 		{:else}
-			<p class="muted">
-				L'authentification est désactivée (<code class="mono">FRET_AUTH=none</code>). Fret doit être
-				protégé par ton reverse proxy.
-			</p>
+			<p class="muted">{t('settings.authDisabled')}</p>
 		{/if}
 	</section>
 
-	<section class="panel wide" aria-labelledby="s-tokens">
-		<h2 class="stencil" id="s-tokens">Jetons d'API</h2>
+	<!-- API tokens -->
+	<section aria-labelledby="s-tokens">
+		{@render head('s-tokens', t('tokens.title'), '', '')}
 		<p class="muted">
-			Pour la ligne de commande et les scripts : en-tête <code class="mono"
-				>Authorization: Bearer &lt;jeton&gt;</code
-			>.
+			{t('tokens.hint')} <code class="mono">Authorization: Bearer &lt;token&gt;</code>
 		</p>
 
 		<form class="inline" onsubmit={createToken}>
 			<div class="field">
-				<label for="token-name">Nom du jeton</label>
+				<label for="token-name">{t('tokens.name')}</label>
 				<input
 					id="token-name"
 					class="input"
 					maxlength="60"
-					placeholder="ex. CLI du NAS"
+					placeholder={t('tokens.namePlaceholder')}
 					bind:value={tokenName}
 				/>
 			</div>
-			<button class="btn btn-secondary" type="submit" disabled={!tokenName.trim()}>Créer</button>
+			<button class="btn btn-secondary" type="submit" disabled={!tokenName.trim()}
+				>{t('tokens.create')}</button
+			>
 		</form>
 
 		{#if created}
 			<div class="secret" role="status">
-				<p>
-					Jeton <b>{created.token.name}</b> créé. Copie-le maintenant : il ne sera plus jamais affiché.
-				</p>
+				<p>{t('tokens.created', { name: created.token.name })}</p>
 				<div class="row">
 					<code class="mono">{created.secret}</code>
 					<button class="btn btn-secondary" type="button" onclick={copySecret}>
-						{copied ? 'Copié' : 'Copier'}
+						{copied ? t('tokens.copied') : t('tokens.copy')}
 					</button>
 				</div>
 			</div>
@@ -408,18 +668,21 @@
 			<div class="table-wrap">
 				<table>
 					<thead>
-						<tr><th>Nom</th><th>Début</th><th>Créé</th><th>Dernier usage</th><th></th></tr>
+						<tr>
+							<th>{t('tokens.name')}</th><th>{t('tokens.start')}</th><th>{t('tokens.createdAt')}</th
+							><th>{t('tokens.lastUsed')}</th><th></th>
+						</tr>
 					</thead>
 					<tbody>
-						{#each tokens as t (t.id)}
+						{#each tokens as tok (tok.id)}
 							<tr>
-								<td>{t.name}</td>
-								<td class="mono">{t.prefix}…</td>
-								<td class="mono">{date(t.createdAt)}</td>
-								<td class="mono">{date(t.lastUsedAt)}</td>
+								<td>{tok.name}</td>
+								<td class="mono">{tok.prefix}…</td>
+								<td class="mono">{when(tok.createdAt)}</td>
+								<td class="mono">{when(tok.lastUsedAt)}</td>
 								<td>
-									<button class="btn btn-ghost" type="button" onclick={() => revoke(t)}>
-										Révoquer
+									<button class="btn btn-ghost" type="button" onclick={() => revoke(tok)}>
+										{t('tokens.revoke')}
 									</button>
 								</td>
 							</tr>
@@ -428,129 +691,294 @@
 				</table>
 			</div>
 		{:else}
-			<p class="muted">Aucun jeton.</p>
+			<p class="muted">{t('tokens.none')}</p>
 		{/if}
 	</section>
 
-	<section class="panel" aria-labelledby="s-about">
-		<h2 class="stencil" id="s-about">À propos</h2>
-		<dl>
-			<dt class="caps">Version</dt>
-			<dd class="mono">{version || '-'}</dd>
-			<dt class="caps">Accès</dt>
-			<dd>{protectedByPassword ? 'Mot de passe' : 'Aucun (reverse proxy)'}</dd>
-		</dl>
+	<!-- About -->
+	<section aria-labelledby="s-about">
+		{@render head('s-about', t('settings.about'), '', '')}
+		<div class="kvrow">
+			<div><b>{t('settings.version')}</b></div>
+			<span class="mono">{version || NONE}</span>
+		</div>
+		<div class="kvrow">
+			<div><b>{t('settings.accessMode')}</b></div>
+			<span>{protectedByPassword ? t('common.password') : t('settings.accessNone')}</span>
+		</div>
 	</section>
 </div>
 
 <style>
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 20px;
-		align-items: start;
-	}
-	.wide {
-		grid-column: 1 / -1;
-	}
-	.panel {
+	.set {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 34px;
+		max-width: 960px;
+	}
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
 		min-width: 0;
 	}
 	h2 {
 		margin: 0;
 		font-size: var(--fs-h2);
 		line-height: 1;
-	}
-	.muted {
-		margin: 0;
-		color: var(--text-2);
-		font-size: 14px;
-	}
-	.stack {
 		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
-	.post {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px 24px;
-	}
-	.post fieldset {
-		border: 0;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
+		justify-content: space-between;
+		align-items: baseline;
 		gap: 10px;
-		min-width: 0;
+		flex-wrap: wrap;
+		padding-bottom: 8px;
+		border-bottom: 3px solid var(--text);
 	}
-	.post legend {
-		padding: 0;
-		margin-bottom: 4px;
-	}
-	.post .save {
-		grid-column: 1 / -1;
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-	.check {
-		display: flex;
-		gap: 10px;
-		align-items: flex-start;
-		font-size: 14px;
-	}
-	.check input {
-		accent-color: var(--accent);
-		width: 16px;
-		height: 16px;
-		margin-top: 2px;
-		flex: none;
-	}
-	.hint {
-		margin: 0;
+	h2 span {
+		font-family: var(--font-body);
+		font-weight: 600;
 		font-size: 13px;
 		color: var(--text-2);
-	}
-	.queue {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 14px;
-		align-items: start;
-	}
-	.queue .save {
-		grid-column: 1 / -1;
+		text-transform: none;
 		display: flex;
-		align-items: center;
 		gap: 12px;
+		align-items: baseline;
 	}
 	.ok-msg {
 		color: var(--ok);
+		font-family: var(--font-mono);
+		font-weight: 500;
 	}
-	.inline {
+	.muted,
+	.hint {
+		margin: 0;
+		color: var(--text-2);
+		font-size: 13px;
+	}
+
+	/* Gauge tiles */
+	.gauge {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.gauge button,
+	.gauge .custom {
+		font: inherit;
+		color: var(--text);
+		text-align: left;
+		border: 1px solid var(--line-2);
+		border-radius: 0;
+		padding: 12px;
+		background: var(--surface);
+		cursor: pointer;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+	.gauge b {
+		display: block;
+		font-family: var(--font-stencil);
+		font-weight: 900;
+		font-size: 34px;
+		line-height: 1;
+	}
+	.gauge span {
+		font-size: 12px;
+		color: var(--text-2);
+	}
+	.gauge [aria-checked='true'],
+	.gauge .custom {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+		background: var(--accent-soft);
+	}
+	.gauge [aria-checked='true'] span {
+		color: var(--accent-text);
+	}
+	.gauge .custom .input {
+		font-family: var(--font-stencil);
+		font-weight: 900;
+		font-size: 26px;
+		padding: 0 4px;
+		height: 34px;
+	}
+
+	/* Dock doors */
+	.door-pick {
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.door-pick button {
+		width: 58px;
+		height: 70px;
+		border: 1px solid var(--line-2);
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		align-items: center;
+		padding: 6px 0;
+		font-family: var(--font-stencil);
+		font-weight: 900;
+		font-size: 20px;
+		color: var(--text);
+		background: var(--surface);
+		cursor: pointer;
+	}
+	.door-pick i {
+		width: 40px;
+		height: 30px;
+		background: repeating-linear-gradient(180deg, var(--surface-3) 0 5px, var(--line-2) 5px 6px);
+	}
+	.door-pick .on {
+		background: var(--accent);
+		color: var(--accent-ink);
+		border-color: var(--accent);
+	}
+	.door-pick .on i {
+		background: #111213;
+	}
+	.door-pick [aria-checked='true'] {
+		box-shadow:
+			0 0 0 2px var(--bg),
+			0 0 0 4px var(--accent);
+	}
+
+	/* Rows: label + hint on the left, control on the right */
+	.kvrow {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 14px;
+		align-items: center;
+		padding: 12px 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.kvrow b {
+		display: block;
+		font-size: 15px;
+	}
+	.kvrow span {
+		font-size: 13px;
+		color: var(--text-2);
+	}
+	.passwords {
+		align-items: end;
+	}
+	.passwords .field {
+		gap: 4px;
+	}
+	.passwords label {
+		text-transform: none;
+		letter-spacing: 0;
+		font-family: var(--font-body);
+		color: var(--text);
+	}
+	.stepper {
+		display: flex;
+		align-items: center;
+		border: 1px solid var(--line-2);
+	}
+	.stepper button {
+		width: 34px;
+		height: 32px;
+		border: 0;
+		background: var(--surface);
+		color: var(--text);
+		font: 700 18px var(--font-mono);
+		cursor: pointer;
+	}
+	.stepper button:disabled {
+		color: var(--text-3);
+		cursor: not-allowed;
+	}
+	.stepper output {
+		min-width: 34px;
+		text-align: center;
+		font-weight: 700;
+	}
+
+	/* Dock hours editor */
+	.windows {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.window {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding: 8px;
+		background: var(--surface-2);
+		border: 1px solid var(--line);
+	}
+	.days {
+		display: flex;
+		gap: 2px;
+	}
+	.days button {
+		font: 700 12px var(--font-mono);
+		width: 30px;
+		height: 30px;
+		border: 1px solid var(--line-2);
+		border-radius: var(--r-sm);
+		background: transparent;
+		color: var(--text-2);
+		cursor: pointer;
+	}
+	.days button[aria-pressed='true'] {
+		background: var(--accent);
+		color: var(--accent-ink);
+		border-color: var(--accent);
+	}
+	.window .input {
+		width: auto;
+		padding: 6px 8px;
+	}
+	.time .input {
+		width: 110px;
+	}
+	.mb {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.mb .input {
+		width: 80px;
+	}
+	.arrow {
+		color: var(--text-3);
+	}
+	.row {
 		display: flex;
 		gap: 10px;
-		align-items: flex-end;
+		align-items: center;
+		flex-wrap: wrap;
 	}
-	.inline .field {
-		flex: 1;
-		max-width: 360px;
+	.dirty {
+		font-size: 12px;
+		color: var(--warn);
 	}
+	.danger {
+		color: var(--err);
+	}
+
+	/* Appearance */
 	.choice {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
 	}
+	.choice.two {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 	.choice button {
 		font: inherit;
 		color: var(--text);
-		background: var(--surface-2);
+		background: var(--surface);
 		border: 1px solid var(--line-2);
-		border-radius: var(--r);
 		padding: 10px 12px;
 		text-align: left;
 		display: flex;
@@ -564,8 +992,28 @@
 	}
 	.choice button[aria-checked='true'] {
 		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
 		background: var(--accent-soft);
+	}
+
+	/* Access, tokens */
+	.pw {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
+		align-items: start;
+	}
+	.pw > div:last-child {
+		grid-column: 1 / -1;
+	}
+	.inline {
+		display: flex;
+		gap: 10px;
+		align-items: flex-end;
+	}
+	.inline .field {
+		flex: 1;
+		max-width: 360px;
 	}
 	.secret {
 		background: var(--label);
@@ -580,13 +1028,7 @@
 		margin: 0;
 		font-size: 14px;
 	}
-	.secret .row {
-		display: flex;
-		gap: 10px;
-		align-items: center;
-		flex-wrap: wrap;
-	}
-	.secret code {
+	.secret .row code {
 		word-break: break-all;
 		flex: 1;
 		min-width: 0;
@@ -622,27 +1064,13 @@
 	td:last-child {
 		text-align: right;
 	}
-	dl {
-		margin: 0;
-		display: grid;
-		grid-template-columns: auto 1fr;
-		gap: 8px 16px;
-		align-items: baseline;
-	}
-	dd {
-		margin: 0;
-	}
-	@media (max-width: 980px) {
-		.queue {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
+
 	@media (max-width: 760px) {
-		.grid {
-			grid-template-columns: minmax(0, 1fr);
+		.gauge {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
-		.queue,
-		.post {
+		.choice,
+		.pw {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.inline {
@@ -652,8 +1080,9 @@
 		.inline .field {
 			max-width: none;
 		}
-		.choice {
+		.passwords {
 			grid-template-columns: minmax(0, 1fr);
+			align-items: stretch;
 		}
 	}
 </style>

@@ -1,2 +1,2 @@
-// Polices auto-hébergées : chaque import (ex. « @fontsource/ibm-plex-mono/400 ») charge une feuille CSS.
+// Self-hosted fonts: each import (e.g. "@fontsource/ibm-plex-mono/400") loads a CSS sheet.
 declare module '@fontsource/*';

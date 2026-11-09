@@ -2,7 +2,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-// En développement, Vite (port 5173) relaie l'API vers le binaire Go (port 8080).
+// In development, Vite (port 5173) proxies the API to the Go binary (port 8080).
 const api = process.env.FRET_API ?? 'http://localhost:8080';
 
 export default defineConfig({
@@ -13,7 +13,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// Application monopage : une coque 200.html que le binaire Go sert pour toute route inconnue.
+			// Single-page app: a 200.html shell the Go binary serves for any unknown route.
 			adapter: adapter({ fallback: '200.html' })
 		})
 	],

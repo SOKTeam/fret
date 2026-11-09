@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { api, ApiError, type AuthState } from '#lib/api.ts';
 	import { setAuthState } from '#lib/auth.ts';
+	import { errorMessage } from '#lib/errors.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
 
 	let password = $state('');
 	let error = $state('');
@@ -16,7 +18,7 @@
 			setAuthState(await api.post<AuthState>('/auth/login', { password }));
 			await goto(resolve('/(app)'), { replaceState: true });
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Connexion impossible.';
+			error = err instanceof ApiError ? errorMessage(err) : t('login.failed');
 			password = '';
 		} finally {
 			busy = false;
@@ -24,16 +26,16 @@
 	}
 </script>
 
-<svelte:head><title>Connexion · Fret</title></svelte:head>
+<svelte:head><title>{t('login.title')} · Fret</title></svelte:head>
 
 <form onsubmit={submit}>
-	<div class="head"><span>Badge d'accès</span><span>Sur présentation</span></div>
-	<h1 class="stencil">Entrer<br />au quai</h1>
-	<span class="stamp">Contrôle</span>
-	<p class="lead">Présente ton mot de passe pour accéder aux envois.</p>
+	<div class="head"><span>{t('login.badge')}</span><span>{t('login.badge2')}</span></div>
+	<h1 class="stencil">{t('login.heading1')}<br />{t('login.heading2')}</h1>
+	<span class="stamp">{t('login.stamp')}</span>
+	<p class="lead">{t('login.lead')}</p>
 
 	<div class="field">
-		<label for="password">Mot de passe</label>
+		<label for="password">{t('common.password')}</label>
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			id="password"
@@ -51,6 +53,6 @@
 	{#if error}<p class="alert" id="login-error" role="alert">{error}</p>{/if}
 
 	<button class="btn btn-primary btn-big" type="submit" disabled={busy || !password}>
-		{busy ? 'Vérification…' : 'Entrer au quai'}
+		{busy ? t('common.checking') : t('login.submit')}
 	</button>
 </form>

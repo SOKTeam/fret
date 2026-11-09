@@ -1,3 +1,3 @@
-// Application monopage : tout est rendu dans le navigateur, le binaire Go ne sert que des fichiers.
+// Single-page app: everything renders in the browser, the Go binary only serves files.
 export const ssr = false;
 export const prerender = false;

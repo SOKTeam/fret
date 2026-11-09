@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Logo from '#lib/components/Logo.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -15,7 +16,7 @@
 		<div class="card">
 			{@render children()}
 		</div>
-		<p class="foot mono">Quai privé · accès réservé</p>
+		<p class="foot mono">{t('gate.footer')}</p>
 	</main>
 </div>
 
@@ -52,7 +53,7 @@
 		position: relative;
 		overflow: hidden;
 	}
-	/* Contenu de l'étiquette d'accès, commun à la connexion et au premier lancement. */
+	/* Content of the access label, shared by sign-in and first run. */
 	.card :global(form) {
 		display: flex;
 		flex-direction: column;

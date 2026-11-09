@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { api, ApiError, type AccountView, type CarrierView } from '#lib/api.ts';
+	import { errorMessage } from '#lib/errors.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
 
-	// Carte d'un transporteur ou d'un transitaire : son compte, son état (tampon), ses actions.
+	// Card of a carrier or forwarder: its account, its state (stamp), its actions.
 	let {
 		carrier,
 		color,
@@ -20,18 +22,30 @@
 		short: string;
 		subtitle: string;
 		stamp: string;
-		tone: 'ok' | 'ko' | 'quai' | 'customs' | 'notice';
+		tone: 'ok' | 'ko' | 'dock' | 'customs' | 'notice';
 		facts: [string, string][];
 		keyHelp: string;
 		onchange: () => void;
 		children?: Snippet;
 	} = $props();
 
-	// Un compte par service dans l'interface (l'API en accepte plusieurs).
+	// One account per service in the UI (the API accepts several).
 	const account = $derived<AccountView | undefined>(carrier.accounts[0]);
+	// Services that ask for a user name, and what goes with it (password or premium key).
+	const withLogin = $derived(
+		carrier.credentials === 'login_password' || carrier.credentials === 'login_key'
+	);
+	const secretLabel = $derived(
+		carrier.credentials === 'login_password'
+			? t('carrier.password')
+			: carrier.credentials === 'login_key'
+				? t('carrier.premiumKey')
+				: t('carrier.apiKey')
+	);
 
 	let editing = $state(false);
 	let key = $state('');
+	let login = $state('');
 	let busy = $state(false);
 	let error = $state('');
 
@@ -42,9 +56,10 @@
 			await fn();
 			editing = false;
 			key = '';
+			login = '';
 			onchange();
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Action impossible.';
+			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		} finally {
 			busy = false;
 		}
@@ -52,19 +67,23 @@
 
 	function save(e: SubmitEvent) {
 		e.preventDefault();
-		if (!key.trim()) return;
+		if (!ready) return;
+		const body: Record<string, string> = { apiKey: key };
+		if (withLogin) body.login = login.trim() || account?.login || '';
 		run(() =>
 			account
-				? api.patch(`/accounts/${account.id}`, { apiKey: key })
-				: api.post('/accounts', { plugin: carrier.name, apiKey: key })
+				? api.patch(`/accounts/${account.id}`, body)
+				: api.post('/accounts', { plugin: carrier.name, ...body })
 		);
 	}
+	// A user name is needed for a new account; when replacing, the saved one is kept if left empty.
+	const ready = $derived(!!key.trim() && (!withLogin || !!login.trim() || !!account?.login));
 	const check = () => run(() => api.post(`/accounts/${account!.id}/check`));
 	const toggle = () =>
 		run(() => api.patch(`/accounts/${account!.id}`, { enabled: !account!.enabled }));
 	function remove() {
 		if (!account) return;
-		if (!confirm(`Retirer le compte ${carrier.title} ? La clé sera effacée de Fret.`)) return;
+		if (!confirm(t('carrier.removeConfirm', { name: carrier.title }))) return;
 		run(() => api.delete(`/accounts/${account.id}`));
 	}
 </script>
@@ -93,24 +112,40 @@
 	{/if}
 	{@render children?.()}
 
-	{#if editing || !account}
+	{#if carrier.credentials === 'none'}
+		<p class="help">{keyHelp}</p>
+	{:else if editing || !account}
 		<form class="key" onsubmit={save}>
-			<label class="sr-only" for="key-{carrier.name}">Clé d'API {carrier.title}</label>
+			{#if withLogin}
+				<label class="sr-only" for="login-{carrier.name}"
+					>{t('carrier.login')} {carrier.title}</label
+				>
+				<input
+					id="login-{carrier.name}"
+					class="input"
+					type="text"
+					autocomplete="username"
+					spellcheck="false"
+					placeholder={account?.login || t('carrier.login')}
+					bind:value={login}
+				/>
+			{/if}
+			<label class="sr-only" for="key-{carrier.name}">{secretLabel} {carrier.title}</label>
 			<input
 				id="key-{carrier.name}"
 				class="input"
 				type="password"
-				autocomplete="off"
+				autocomplete={carrier.credentials === 'login_password' ? 'current-password' : 'off'}
 				spellcheck="false"
-				placeholder={account ? 'Nouvelle clé d’API' : 'Clé d’API'}
+				placeholder={account && !withLogin ? t('carrier.newApiKey') : secretLabel}
 				bind:value={key}
 			/>
-			<button class="btn btn-secondary" type="submit" disabled={busy || !key.trim()}>
-				{busy ? 'Vérification…' : account ? 'Remplacer' : 'Ajouter'}
+			<button class="btn btn-secondary" type="submit" disabled={busy || !ready}>
+				{busy ? t('common.checking') : account ? t('carrier.replace') : t('carrier.add')}
 			</button>
 			{#if account}
 				<button class="btn btn-ghost" type="button" onclick={() => (editing = false)}
-					>Annuler</button
+					>{t('common.cancel')}</button
 				>
 			{/if}
 		</form>
@@ -118,16 +153,16 @@
 	{:else}
 		<div class="row">
 			<button class="btn btn-secondary" type="button" onclick={check} disabled={busy}>
-				{busy ? 'Vérification…' : 'Tester'}
+				{busy ? t('common.checking') : t('carrier.test')}
 			</button>
 			<button class="btn btn-ghost" type="button" onclick={() => (editing = true)} disabled={busy}>
-				Changer la clé
+				{withLogin ? t('carrier.changeLogin') : t('carrier.changeKey')}
 			</button>
 			<button class="btn btn-ghost" type="button" onclick={toggle} disabled={busy}>
-				{account.enabled ? 'Désactiver' : 'Activer'}
+				{account.enabled ? t('carrier.disable') : t('carrier.enable')}
 			</button>
 			<button class="btn btn-ghost danger" type="button" onclick={remove} disabled={busy}>
-				Retirer
+				{t('carrier.remove')}
 			</button>
 		</div>
 	{/if}
@@ -187,7 +222,7 @@
 	.tone-ko {
 		color: var(--err);
 	}
-	.tone-quai {
+	.tone-dock {
 		color: var(--text-2);
 	}
 	.tone-customs {
@@ -223,10 +258,11 @@
 	}
 	.key {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 8px;
 	}
 	.key .input {
-		flex: 1;
+		flex: 1 1 140px;
 		min-width: 0;
 		font-family: var(--font-mono);
 		font-size: 13px;

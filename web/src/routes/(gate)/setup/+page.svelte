@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { api, ApiError, type AuthState } from '#lib/api.ts';
 	import { setAuthState } from '#lib/auth.ts';
+	import { errorMessage } from '#lib/errors.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
 
 	const MIN = 8;
 
@@ -24,25 +26,23 @@
 			setAuthState(await api.post<AuthState>('/auth/setup', { password }));
 			await goto(resolve('/(app)'), { replaceState: true });
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : "Impossible d'ouvrir le quai.";
+			error = err instanceof ApiError ? errorMessage(err) : t('setup.failed');
 		} finally {
 			busy = false;
 		}
 	}
 </script>
 
-<svelte:head><title>Premier lancement · Fret</title></svelte:head>
+<svelte:head><title>{t('setup.title')} · Fret</title></svelte:head>
 
 <form onsubmit={submit}>
-	<div class="head"><span>Premier lancement</span><span>N° 0001</span></div>
-	<h1 class="stencil">Ouvrir<br />le quai</h1>
-	<span class="stamp">Nouveau</span>
-	<p class="lead">
-		Choisis le mot de passe qui protégera Fret. Il te sera demandé à chaque nouvel appareil.
-	</p>
+	<div class="head"><span>{t('setup.title')}</span><span>N° 0001</span></div>
+	<h1 class="stencil">{t('setup.heading1')}<br />{t('setup.heading2')}</h1>
+	<span class="stamp">{t('setup.stamp')}</span>
+	<p class="lead">{t('setup.lead')}</p>
 
 	<div class="field">
-		<label for="password">Mot de passe</label>
+		<label for="password">{t('common.password')}</label>
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			id="password"
@@ -55,11 +55,11 @@
 			aria-invalid={tooShort ? 'true' : undefined}
 			aria-describedby="password-hint"
 		/>
-		<span class="hint" id="password-hint">Au moins {MIN} caractères.</span>
+		<span class="hint" id="password-hint">{t('setup.min', { n: MIN })}</span>
 	</div>
 
 	<div class="field">
-		<label for="confirm">Confirmation</label>
+		<label for="confirm">{t('setup.confirm')}</label>
 		<input
 			id="confirm"
 			class="input"
@@ -70,13 +70,12 @@
 			aria-invalid={mismatch ? 'true' : undefined}
 			aria-describedby={mismatch ? 'confirm-error' : undefined}
 		/>
-		{#if mismatch}<span class="hint" id="confirm-error">Les deux mots de passe diffèrent.</span
-			>{/if}
+		{#if mismatch}<span class="hint" id="confirm-error">{t('setup.mismatch')}</span>{/if}
 	</div>
 
 	{#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 	<button class="btn btn-primary btn-big" type="submit" disabled={busy || !ready}>
-		{busy ? 'Ouverture…' : 'Ouvrir le quai'}
+		{busy ? t('setup.opening') : t('setup.submit')}
 	</button>
 </form>

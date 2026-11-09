@@ -1,33 +1,40 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { FileView } from '#lib/api.ts';
-	import { bytes, clock, percent, speed } from '#lib/format.ts';
+	import { bytes, clock, parcelDir, percent, speed } from '#lib/format.ts';
 	import Stamp from './Stamp.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import { carrierTitle } from '#lib/carriers.svelte.ts';
 
-	// Petite étiquette de colis, pour les colonnes du quai.
+	// Small parcel label, for the dock columns.
 	let { file }: { file: FileView } = $props();
 
 	const ko = $derived(
 		file.status === 'offline' || file.status === 'corrupted' || file.status === 'duplicate'
 	);
 	const moving = $derived(file.status === 'downloading' || file.status === 'paused');
+	const dir = $derived(parcelDir(file));
 	const p = $derived(percent(file.received, file.size));
 	const meta = $derived.by(() => {
 		if (file.status === 'downloading')
 			return `${bytes(file.received)} / ${bytes(file.size)} · ${speed(file.speed)}`;
 		if (file.status === 'retrying' && file.waitUntil)
-			return `Nouvel essai à ${clock(file.waitUntil)}`;
+			return t('card.retryAt', { time: clock(file.waitUntil) });
 		if (file.status === 'waiting' && file.waitUntil)
-			return `En douane jusqu'à ${clock(file.waitUntil)}`;
+			return t('card.customsUntil', { time: clock(file.waitUntil) });
 		if (file.status === 'finished' && file.unpackError) return file.unpackError;
 		if (file.error) return file.error;
-		return [file.hoster, file.size >= 0 ? bytes(file.size) : ''].filter(Boolean).join(' · ');
+		return [carrierTitle(file.hoster), file.size >= 0 ? bytes(file.size) : '']
+			.filter(Boolean)
+			.join(' · ');
 	});
 </script>
 
 <a class="mini" class:ko href={resolve('/(app)/parcels/[id]', { id: file.number })}>
-	<span class="n">{file.number}</span>
-	<b>{file.name || file.url}</b>
+	<span class="n">{t('card.number', { number: file.number })}</span>
+	<b
+		>{#if dir}<span class="sd">{dir}/</span>{/if}{file.name || file.url}</b
+	>
 	<span class="m">{meta}</span>
 	{#if moving && file.size > 0}
 		<span
@@ -69,6 +76,10 @@
 		font-size: 14px;
 		line-height: 1.2;
 		word-break: break-all;
+	}
+	.sd {
+		font-weight: 400;
+		color: var(--text-2);
 	}
 	.m {
 		font-size: 12px;

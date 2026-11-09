@@ -2,8 +2,11 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { api, ApiError, type CheckResult, type PackageView } from '#lib/api.ts';
-	import { bytes } from '#lib/format.ts';
-	import { priorities, type Priority } from '#lib/statuses.ts';
+	import { bytes, NONE } from '#lib/format.ts';
+	import { priorityHint, priorityIds, priorityLabel, type Priority } from '#lib/statuses.ts';
+	import { errorMessage } from '#lib/errors.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
+	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 
 	let text = $state('');
@@ -20,10 +23,10 @@
 		host: string;
 	}
 
-	// Même règle que le serveur : liens http(s), sans doublons, le reste est ignoré.
+	// Same rule as the server: http(s) links, no duplicates, the rest is ignored.
 	const parsed = $derived.by(() => {
 		const links: Parsed[] = [];
-		// Variables locales au calcul : pas besoin de réactivité.
+		// Variables local to the computation: no reactivity needed.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const seen = new Set<string>();
 		let ignored = 0;
@@ -46,14 +49,14 @@
 			const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? '');
 			links.push({
 				url: u.href,
-				name: last || '(nom donné au départ)',
+				name: last || t('shipment.nameAtDeparture'),
 				host: u.hostname.replace(/^www\./, '')
 			});
 		}
 		return { links, ignored };
 	});
 
-	// Vérification des liens auprès des transporteurs, 0,7 s après la dernière frappe.
+	// Links are checked with the carriers 0.7 s after the last keystroke.
 
 	let checks = $state(new Map<string, CheckResult>());
 	let checking = $state(false);
@@ -75,7 +78,7 @@
 				for (const r of res.results) next.set(r.url, r);
 				checks = next;
 			} catch {
-				// vérification indicative : l'envoi reste possible
+				// indicative check: shipping is still possible
 			} finally {
 				if (seq === checkSeq) checking = false;
 			}
@@ -93,12 +96,15 @@
 	);
 	const count = $derived(sendable.length);
 	const hosts = $derived([
-		...new Set(parsed.links.map((l) => checks.get(l.url)?.hoster || l.host))
+		...new Set(parsed.links.map((l) => carrierTitle(checks.get(l.url)?.hoster || l.host)))
 	]);
 	const defaultName = $derived(
-		count === 1 ? parsed.links[0].name : count > 1 ? `Envoi de ${count} colis` : 'Nouvel envoi'
+		count === 1
+			? parsed.links[0].name
+			: count > 1
+				? t('shipment.defaultName', { n: count })
+				: t('shipment.new')
 	);
-	const priorityLabel = $derived(priorities.find((p) => p.value === priority)?.label ?? '');
 
 	async function ship(e: SubmitEvent) {
 		e.preventDefault();
@@ -115,28 +121,25 @@
 			});
 			await goto(resolve('/(app)'));
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : "L'envoi n'a pas pu partir.";
+			error = err instanceof ApiError ? errorMessage(err) : t('shipment.failed');
 		} finally {
 			busy = false;
 		}
 	}
 </script>
 
-<svelte:head><title>Nouvel envoi · Fret</title></svelte:head>
+<svelte:head><title>{t('shipment.new')} · Fret</title></svelte:head>
 
 <div>
-	<a class="crumb mono" href={resolve('/(app)')}>← Le quai</a>
-	<ScreenTitle
-		title="Nouvel envoi"
-		subtitle="Colle des liens : Fret reconnaît chaque colis et prépare l'étiquette."
-	/>
+	<a class="crumb mono" href={resolve('/(app)')}>← {t('nav.dock')}</a>
+	<ScreenTitle title={t('shipment.new')} subtitle={t('shipment.subtitle')} />
 </div>
 
 <form class="ship" onsubmit={ship}>
 	<div class="col">
 		<section class="step">
-			<h2 class="stencil"><span>1</span>Bordereau</h2>
-			<label class="sr-only" for="links">Liens à expédier</label>
+			<h2 class="stencil"><span>1</span>{t('shipment.step1')}</h2>
+			<label class="sr-only" for="links">{t('shipment.linksLabel')}</label>
 			<!-- svelte-ignore a11y_autofocus -->
 			<textarea
 				id="links"
@@ -144,35 +147,35 @@
 				bind:value={text}
 				autofocus
 				spellcheck="false"
-				placeholder="https://exemple.fr/fichier.zip&#10;https://exemple.fr/autre-fichier.iso"
+				placeholder="https://example.com/file.zip&#10;https://example.com/other-file.iso"
 			></textarea>
 			<p class="hint mono">
-				{count} colis détecté{count > 1 ? 's' : ''}{parsed.ignored
-					? ` · ${parsed.ignored} fragment${parsed.ignored > 1 ? 's' : ''} ignoré${parsed.ignored > 1 ? 's' : ''}`
-					: ''}{checking ? ' · vérification…' : ''}
+				{t('shipment.detected', { n: count })}{parsed.ignored
+					? ` · ${t('shipment.ignored', { n: parsed.ignored })}`
+					: ''}{checking ? ` · ${t('common.checking')}` : ''}
 			</p>
 			{#if count}
 				<div class="parsed-wrap">
 					<div class="parsed">
 						<div class="h">
-							<span>Colis détecté</span><span>Transporteur</span><span>Poids</span><span
-								>Disponibilité</span
-							>
+							<span>{t('shipment.col.parcel')}</span><span>{t('label.carrier')}</span><span
+								>{t('label.weight')}</span
+							><span>{t('shipment.col.availability')}</span>
 						</div>
 						{#each parsed.links as l (l.url)}
 							{@const c = checks.get(l.url)}
 							<div>
 								<span class="fn" title={c?.note || l.url}>{c?.name || l.name}</span>
-								<span>{c?.hoster || l.host}</span>
-								<span class="mono">{c && c.size > 0 ? bytes(c.size) : '-'}</span>
+								<span>{carrierTitle(c?.hoster || l.host)}</span>
+								<span class="mono">{c && c.size > 0 ? bytes(c.size) : NONE}</span>
 								{#if !c}
 									<span class="mono muted">…</span>
 								{:else if c.online === 'online'}
-									<span class="ok">● Disponible</span>
+									<span class="ok">● {t('shipment.online')}</span>
 								{:else if c.online === 'offline'}
-									<span class="ko">● Introuvable</span>
+									<span class="ko">● {t('shipment.offline')}</span>
 								{:else}
-									<span class="muted" title={c.note}>○ Au départ</span>
+									<span class="muted" title={c.note}>○ {t('shipment.unknown')}</span>
 								{/if}
 							</div>
 						{/each}
@@ -182,10 +185,10 @@
 		</section>
 
 		<section class="step">
-			<h2 class="stencil"><span>2</span>Expédition</h2>
+			<h2 class="stencil"><span>2</span>{t('shipment.step2')}</h2>
 			<div class="opts">
 				<div class="field">
-					<label for="name">Nom de l'envoi</label>
+					<label for="name">{t('shipment.name')}</label>
 					<input
 						id="name"
 						class="input"
@@ -195,48 +198,46 @@
 					/>
 				</div>
 				<div class="field">
-					<label for="password">Mot de passe</label>
+					<label for="password">{t('common.password')}</label>
 					<input
 						id="password"
 						class="input"
 						type="password"
 						autocomplete="off"
 						bind:value={password}
-						placeholder="aucun"
+						placeholder={t('common.none')}
 						aria-describedby="password-hint"
 					/>
-					<span class="hint" id="password-hint">Liens protégés (et archives, en 0.4).</span>
+					<span class="hint" id="password-hint">{t('shipment.passwordHint')}</span>
 				</div>
 				<div class="field">
-					<label for="dir">Entrepôt</label>
+					<label for="dir">{t('label.warehouse')}</label>
 					<div class="dir">
-						<span class="mono">entrepôt/</span>
+						<span class="mono">{t('shipment.warehousePrefix')}</span>
 						<input
 							id="dir"
 							class="input"
 							bind:value={dir}
-							placeholder="dossier (facultatif)"
+							placeholder={t('shipment.dirPlaceholder')}
 							aria-describedby="dir-hint"
 						/>
 					</div>
-					<span class="hint" id="dir-hint"
-						>Ex. « séries/doc ». Vide : à la racine de l'entrepôt.</span
-					>
+					<span class="hint" id="dir-hint">{t('shipment.dirHint')}</span>
 				</div>
 			</div>
 		</section>
 
 		<section class="step">
-			<h2 class="stencil"><span>3</span>Priorité</h2>
-			<div class="choice" role="radiogroup" aria-label="Priorité">
-				{#each priorities as p (p.value)}
+			<h2 class="stencil"><span>3</span>{t('label.priority')}</h2>
+			<div class="choice" role="radiogroup" aria-label={t('label.priority')}>
+				{#each priorityIds as p (p)}
 					<button
 						type="button"
 						role="radio"
-						aria-checked={priority === p.value}
-						onclick={() => (priority = p.value)}
+						aria-checked={priority === p}
+						onclick={() => (priority = p)}
 					>
-						<b>{p.label}</b><span>{p.hint}</span>
+						<b>{priorityLabel(p)}</b><span>{priorityHint(p)}</span>
 					</button>
 				{/each}
 			</div>
@@ -244,37 +245,46 @@
 	</div>
 
 	<aside class="preview">
-		<span class="caps">Aperçu de l'étiquette</span>
+		<span class="caps">{t('shipment.preview')}</span>
 		<div class="lbl">
-			<div class="r1"><b>ENVOI · N° AU DÉPART</b><span>{count} colis</span></div>
+			<div class="r1">
+				<b>{t('shipment.previewHead')}</b><span>{t('dock.parcels', { n: count })}</span>
+			</div>
 			<div class="fn">{name || defaultName}</div>
-			<span class="stamp">{count ? 'Prêt' : 'Vide'}</span>
+			<span class="stamp">{count ? t('shipment.ready') : t('shipment.empty')}</span>
 			<div class="grid">
 				<div>
-					<small>Transporteur</small>{hosts.length
+					<small>{t('label.carrier')}</small>{hosts.length
 						? hosts.slice(0, 2).join(', ') + (hosts.length > 2 ? '…' : '')
-						: '-'}
+						: NONE}
 				</div>
-				<div><small>Priorité</small>{priorityLabel}</div>
-				<div><small>Poids total</small>{totalSize > 0 ? bytes(totalSize) : '-'}</div>
-				<div><small>Mot de passe</small>{password ? 'oui' : 'aucun'}</div>
-				<div class="wide"><small>Entrepôt</small>entrepôt/{dir.trim()}</div>
+				<div><small>{t('label.priority')}</small>{priorityLabel(priority)}</div>
+				<div>
+					<small>{t('label.totalWeight')}</small>{totalSize > 0 ? bytes(totalSize) : NONE}
+				</div>
+				<div>
+					<small>{t('common.password')}</small>{password ? t('common.yes') : t('common.none')}
+				</div>
+				<div class="wide">
+					<small>{t('label.warehouse')}</small>{t('shipment.warehousePrefix')}{dir.trim()}
+				</div>
 			</div>
 			<div class="track">
-				<span><i></i>Pris en charge</span><span><i></i>En transit</span><span><i></i>Livré</span
-				><span><i></i>Déballé</span>
+				<span><i></i>{t('track.taken')}</span><span><i></i>{t('track.transit')}</span><span
+					><i></i>{t('track.delivered')}</span
+				><span><i></i>{t('track.unpacked')}</span>
 			</div>
 		</div>
 		{#if error}<p class="alert" role="alert">{error}</p>{/if}
 		<button class="btn btn-primary btn-big" type="submit" disabled={!count || busy}>
-			{busy ? 'Expédition…' : count ? `Expédier ${count} colis` : 'Expédier'}
+			{busy
+				? t('shipment.shipping')
+				: count
+					? t('shipment.shipN', { n: count })
+					: t('shipment.ship')}
 		</button>
 		{#if offline.length}
-			<span class="mono note"
-				>{offline.length} colis introuvable{offline.length > 1
-					? 's seront écartés'
-					: ' sera écarté'}</span
-			>
+			<span class="mono note">{t('shipment.dropped', { n: offline.length })}</span>
 		{/if}
 	</aside>
 </form>

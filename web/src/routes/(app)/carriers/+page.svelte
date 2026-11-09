@@ -8,6 +8,9 @@
 		type CarriersResponse
 	} from '#lib/api.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
+	import { errorMessage } from '#lib/errors.ts';
+	import { day, NONE } from '#lib/format.ts';
+	import { t, type Key } from '#lib/i18n/index.svelte.ts';
 	import CarrierCard from '#lib/components/CarrierCard.svelte';
 
 	let data = $state<CarriersResponse | null>(null);
@@ -18,58 +21,58 @@
 			data = await api.get<CarriersResponse>('/carriers');
 			error = '';
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Transporteurs illisibles.';
+			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		}
 	}
 	onMount(load);
 
-	// Identité de chaque service : couleur de bande, sigle, où trouver la clé.
-	const brand: Record<string, { color: string; short: string; help: string }> = {
-		alldebrid: {
-			color: '#ffc400',
-			short: 'AD',
-			help: 'Clé à créer sur alldebrid.com, rubrique « Clés API » de ton compte.'
-		},
-		realdebrid: {
-			color: '#3dbe74',
-			short: 'RD',
-			help: 'Jeton privé sur real-debrid.com/apitoken.'
-		},
-		'1fichier': {
-			color: '#ff8a3d',
-			short: '1F',
-			help: 'Clé d’API dans les paramètres de ton compte 1fichier (réservée aux abonnés). Sans clé, Fret utilise le mode gratuit.'
-		}
+	// Identity of each service: band colour, initials, where to find the key.
+	// noFree: the carrier has no free mode Fret can use (an account or a forwarder is needed).
+	// customs: its free mode imposes a wait between two parcels.
+	type Brand = { color: string; short: string; help: Key; noFree?: boolean; customs?: boolean };
+	const brand: Record<string, Brand> = {
+		alldebrid: { color: '#ffc400', short: 'AD', help: 'carrier.help.alldebrid' },
+		realdebrid: { color: '#3dbe74', short: 'RD', help: 'carrier.help.realdebrid' },
+		'1fichier': { color: '#ff8a3d', short: '1F', help: 'carrier.help.1fichier', customs: true },
+		rapidgator: { color: '#c77dff', short: 'RG', help: 'carrier.help.rapidgator', noFree: true },
+		mega: { color: '#e5343a', short: 'MG', help: 'carrier.help.mega' },
+		googledrive: { color: '#34a853', short: 'GD', help: 'carrier.help.public' },
+		dropbox: { color: '#3d7eff', short: 'DB', help: 'carrier.help.public' },
+		mediafire: { color: '#7cc4ff', short: 'MF', help: 'carrier.help.public' },
+		pixeldrain: { color: '#2bb4a0', short: 'PD', help: 'carrier.help.pixeldrain' },
+		wetransfer: { color: '#ff6fb5', short: 'WT', help: 'carrier.help.public' }
 	};
-	const brandOf = (c: CarrierView) =>
-		brand[c.name] ?? { color: '#a3a199', short: c.title.slice(0, 2).toUpperCase(), help: '' };
+	const brandOf = (c: CarrierView) => {
+		const b = brand[c.name];
+		return b
+			? { ...b, help: t(b.help) }
+			: { color: '#a3a199', short: c.title.slice(0, 2).toUpperCase(), help: '' };
+	};
 
-	const date = (iso: string | null) =>
-		iso
-			? new Date(iso).toLocaleDateString('fr-FR', {
-					day: 'numeric',
-					month: 'short',
-					year: 'numeric'
-				})
-			: '-';
+	const date = (iso: string | null) => (iso ? day(iso) : NONE);
 
-	type Tone = 'ok' | 'ko' | 'quai' | 'customs' | 'notice';
+	type Tone = 'ok' | 'ko' | 'dock' | 'customs' | 'notice';
 	function accountStamp(a?: AccountView): { stamp: string; tone: Tone; sub: string } {
-		if (!a) return { stamp: 'Sans compte', tone: 'quai', sub: 'Aucun compte' };
-		if (!a.enabled) return { stamp: 'Désactivé', tone: 'quai', sub: 'Compte désactivé' };
+		const s = (id: string, tone: Tone) => ({
+			stamp: t(`account.${id}.stamp` as Key),
+			sub: t(`account.${id}.sub` as Key),
+			tone
+		});
+		if (!a) return s('none', 'dock');
+		if (!a.enabled) return s('disabled', 'dock');
 		switch (a.status) {
 			case 'ok':
-				return { stamp: 'Agréé', tone: 'ok', sub: 'Compte premium' };
+				return s('ok', 'ok');
 			case 'free':
-				return { stamp: 'Non premium', tone: 'notice', sub: 'Compte sans abonnement' };
+				return s('free', 'notice');
 			case 'expired':
-				return { stamp: 'Expiré', tone: 'ko', sub: 'Abonnement échu' };
+				return s('expired', 'ko');
 			case 'invalid':
-				return { stamp: 'Refusé', tone: 'ko', sub: 'Clé refusée' };
+				return s('invalid', 'ko');
 			case 'error':
-				return { stamp: 'Injoignable', tone: 'notice', sub: 'Vérification impossible' };
+				return s('error', 'notice');
 			default:
-				return { stamp: 'À vérifier', tone: 'quai', sub: 'Compte enregistré' };
+				return s('unknown', 'dock');
 		}
 	}
 
@@ -81,22 +84,25 @@
 		const a = d.accounts[0];
 		const facts: [string, string][] = [];
 		if (a) {
-			if (a.expiresAt) facts.push(['Valide jusqu’au', date(a.expiresAt)]);
-			if (a.username) facts.push(['Compte', a.username]);
-			if (a.detail) facts.push(['Info', a.detail]);
-			if (a.keyHint) facts.push(['Clé', a.keyHint]);
+			if (a.expiresAt) facts.push([t('carrier.validUntil'), date(a.expiresAt)]);
+			if (a.username) facts.push([t('carrier.account'), a.username]);
+			if (a.detail) facts.push([t('carrier.info'), a.detail]);
+			if (a.keyHint) facts.push([t('carrier.key'), a.keyHint]);
 		} else {
-			facts.push(['Rôle', 'débride les liens des hébergeurs pris en charge']);
+			facts.push([t('carrier.role'), t('carrier.roleDebrid')]);
 		}
-		if (d.hosts) facts.push(['Hébergeurs couverts', String(d.hosts)]);
+		if (d.hosts) facts.push([t('carrier.hostsCovered'), String(d.hosts)]);
 		return facts;
 	}
 
 	function hosterView(h: CarrierView) {
 		const a = h.accounts[0];
-		const st = accountStamp(a);
+		const st =
+			h.credentials === 'none'
+				? { stamp: t('carrier.public'), tone: 'ok' as Tone, sub: t('carrier.publicSub') }
+				: accountStamp(a);
 		if ((!a || st.tone !== 'ok') && agreedDebrids.length) {
-			return { ...st, stamp: 'Via transitaire', tone: 'customs' as Tone };
+			return { ...st, stamp: t('carrier.viaForwarder'), tone: 'customs' as Tone };
 		}
 		return st;
 	}
@@ -106,37 +112,37 @@
 		const premium = a?.enabled && a.status === 'ok';
 		const facts: [string, string][] = [];
 		if (premium) {
-			if (a!.expiresAt) facts.push(['Valide jusqu’au', date(a!.expiresAt)]);
-			if (a!.username) facts.push(['Compte', a!.username]);
-			facts.push(['Portes', 'sans limite']);
+			if (a!.expiresAt) facts.push([t('carrier.validUntil'), date(a!.expiresAt)]);
+			if (a!.username) facts.push([t('carrier.account'), a!.username]);
+			facts.push([t('carrier.doors'), t('carrier.unlimited')]);
 		} else if (agreedDebrids.length) {
-			facts.push(['Transitaire', agreedDebrids.map((d) => d.title).join(', ')]);
-			facts.push(['Portes', 'sans limite']);
+			facts.push([t('label.forwarder'), agreedDebrids.map((d) => d.title).join(', ')]);
+			facts.push([t('carrier.doors'), t('carrier.unlimited')]);
+		} else if (brand[h.name]?.noFree) {
+			facts.push([t('carrier.doors'), t('carrier.accountNeeded')]);
 		} else {
 			facts.push([
-				'Portes',
-				h.freeSlots ? `${h.freeSlots} à la fois sans abonnement` : 'sans limite'
+				t('carrier.doors'),
+				h.freeSlots ? t('carrier.freeSlots', { n: h.freeSlots }) : t('carrier.unlimited')
 			]);
-			facts.push(['Douane', 'attente imposée entre deux colis']);
+			if (brand[h.name]?.customs) facts.push([t('carrier.customs'), t('carrier.customsHint')]);
 		}
-		facts.push(['Domaines', String(h.domains?.length ?? 0)]);
+		if (h.folders) facts.push([t('carrier.folders'), t('carrier.foldersHint')]);
+		facts.push([t('carrier.domains'), String(h.domains?.length ?? 0)]);
 		return facts;
 	}
 </script>
 
-<svelte:head><title>Transporteurs · Fret</title></svelte:head>
+<svelte:head><title>{t('nav.carriers')} · Fret</title></svelte:head>
 
-<ScreenTitle
-	title="Transporteurs"
-	subtitle="Les hébergeurs qui acheminent tes colis, et les transitaires qui les débloquent."
-/>
+<ScreenTitle title={t('nav.carriers')} subtitle={t('carrier.subtitle')} />
 
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 {#if data}
 	<section class="carriers" aria-labelledby="h-deb">
 		<h2 class="stencil" id="h-deb">
-			Transitaires <span>services debrid · utilisés en priorité</span>
+			{t('carrier.forwarders')} <span>{t('carrier.forwardersHint')}</span>
 		</h2>
 		<div class="cgrid two">
 			{#each data.debrids as d (d.name)}
@@ -158,7 +164,7 @@
 
 	<section class="carriers" aria-labelledby="h-car">
 		<h2 class="stencil" id="h-car">
-			Transporteurs <span>hébergeurs reconnus · {data.hosters.length}</span>
+			{t('nav.carriers')} <span>{t('carrier.hostersHint', { n: data.hosters.length })}</span>
 		</h2>
 		<div class="cgrid">
 			{#each data.hosters as h (h.name)}
@@ -176,12 +182,11 @@
 				/>
 			{/each}
 			<article class="direct">
-				<div class="nm"><i aria-hidden="true">↓</i><b class="stencil">Liens directs</b></div>
-				<span class="stamp">Ouvert</span>
-				<p>
-					Tout lien http(s) qui mène directement à un fichier. Les autres hébergeurs passent par un
-					transitaire.
-				</p>
+				<div class="nm">
+					<i aria-hidden="true">↓</i><b class="stencil">{t('carrier.direct')}</b>
+				</div>
+				<span class="stamp">{t('carrier.open')}</span>
+				<p>{t('carrier.directHint')}</p>
 			</article>
 		</div>
 	</section>
@@ -235,7 +240,7 @@
 		place-items: center;
 		background: var(--text-3);
 		color: #111213;
-		font-weight: 900;
+		font-weight: 700;
 		font-style: normal;
 	}
 	.direct .nm b {

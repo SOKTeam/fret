@@ -1,5 +1,5 @@
-// Thème de l'interface : quai de nuit, quai de jour, ou selon le système.
-// Le choix est une préférence locale au navigateur ; app.html l'applique avant le premier rendu.
+// UI theme: night dock, day dock, or following the system.
+// The choice is a per-browser preference; app.html applies it before the first render.
 
 export type ThemeChoice = 'auto' | 'dark' | 'light';
 
@@ -11,7 +11,7 @@ function read(): ThemeChoice {
 		const v = localStorage.getItem(KEY);
 		if (v === 'dark' || v === 'light') return v;
 	} catch {
-		// stockage indisponible (navigation privée…) : thème du système
+		// storage unavailable (private browsing…): system theme
 	}
 	return 'auto';
 }
@@ -36,7 +36,7 @@ class Theme {
 			if (choice === 'auto') localStorage.removeItem(KEY);
 			else localStorage.setItem(KEY, choice);
 		} catch {
-			// préférence non mémorisée, mais appliquée
+			// preference not remembered, but applied
 		}
 		apply(choice);
 	}

@@ -1,6 +1,6 @@
 import type { Priority, Status } from './statuses.ts';
 
-// Client de l'API Fret (/api/v1). Toutes les erreurs arrivent sous la forme {"error": {code, message}}.
+// Fret API client (/api/v1). Every error arrives as {"error": {code, message}}.
 
 export class ApiError extends Error {
 	constructor(
@@ -23,7 +23,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 			body: body === undefined ? undefined : JSON.stringify(body)
 		});
 	} catch {
-		throw new ApiError(0, 'network', 'Fret ne répond pas. Le serveur est-il démarré ?');
+		throw new ApiError(0, 'network', 'Fret is not responding.');
 	}
 
 	if (res.status === 204) return undefined as T;
@@ -31,7 +31,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 	const data = await res.json().catch(() => null);
 	if (!res.ok) {
 		const err = data?.error;
-		throw new ApiError(res.status, err?.code ?? 'unknown', err?.message ?? `Erreur ${res.status}`);
+		throw new ApiError(res.status, err?.code ?? 'unknown', err?.message ?? `Error ${res.status}`);
 	}
 	return data as T;
 }
@@ -44,7 +44,7 @@ export const api = {
 	delete: <T = void>(path: string) => request<T>('DELETE', path)
 };
 
-// ---------- Types de l'API ----------
+// ---------- API types ----------
 
 export type AuthMode = 'password' | 'none';
 
@@ -72,17 +72,34 @@ export interface CreatedToken {
 	secret: string;
 }
 
-// ---------- Quai ----------
+// ---------- Queue (dock) ----------
+
+export interface ScheduleWindow {
+	days: number[]; // 1 = Monday … 7 = Sunday
+	start: string; // HH:MM
+	end: string; // HH:MM, before start: runs past midnight
+	action: 'close' | 'limit' | 'night';
+	speedLimit: number;
+}
 
 export interface QueueSettings {
 	open: boolean;
 	slots: number;
-	speedLimit: number; // octets/s, 0 = illimité
+	speedLimit: number; // bytes/s, 0 = unlimited
 	segments: number;
+	schedule: ScheduleWindow[];
+}
+
+export interface EffectiveState {
+	open: boolean;
+	speedLimit: number;
+	night: boolean;
+	scheduled: boolean;
 }
 
 export interface QueueState {
 	settings: QueueSettings;
+	effective: EffectiveState;
 	active: number;
 	speed: number;
 }
@@ -93,6 +110,7 @@ export interface FileView {
 	packageId: number;
 	url: string;
 	name: string;
+	subdir: string; // place in a consignment's folder tree, '' at the shipment root
 	size: number;
 	received: number;
 	speed: number;
@@ -134,6 +152,8 @@ export interface SegmentView {
 
 export interface EventView {
 	status: Status;
+	code: string;
+	args: Record<string, string>;
 	message: string;
 	at: string;
 }
@@ -150,7 +170,7 @@ export interface ProgressEvent {
 	speed: number;
 }
 
-// ---------- Transporteurs et transitaires ----------
+// ---------- Carriers and forwarders ----------
 
 export type AccountStatus = 'unknown' | 'ok' | 'free' | 'expired' | 'invalid' | 'error';
 
@@ -168,7 +188,12 @@ export interface AccountView {
 	expiresAt: string | null;
 	checkedAt: string | null;
 	keyHint: string;
+	login?: string;
 }
+
+// What an account of a service is made of: an API key, a user name with a password or a premium
+// key, or nothing (free mode only).
+export type Credentials = 'key' | 'login_password' | 'login_key' | 'none';
 
 export interface CarrierView {
 	name: string;
@@ -176,6 +201,8 @@ export interface CarrierView {
 	domains?: string[];
 	freeSlots?: number;
 	hosts?: number;
+	credentials: Credentials;
+	folders?: boolean;
 	accounts: AccountView[];
 }
 
@@ -193,7 +220,7 @@ export interface CheckResult {
 	note: string;
 }
 
-// ---------- Collecte et déballage ----------
+// ---------- Collection and unpacking ----------
 
 export interface UnpackSettings {
 	auto: boolean;
@@ -201,7 +228,7 @@ export interface UnpackSettings {
 	passwords: string[];
 }
 
-export interface CollecteSettings {
+export interface CollectSettings {
 	enabled: boolean;
 	confirm: boolean;
 	addr: string;

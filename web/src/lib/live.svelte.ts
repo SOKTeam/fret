@@ -1,5 +1,5 @@
-// Liaison temps réel avec le moteur (flux SSE /api/v1/events).
-// Le navigateur se reconnecte tout seul ; on expose seulement l'état de la liaison.
+// Real-time link with the engine (SSE stream /api/v1/events).
+// The browser reconnects on its own; only the link state is exposed.
 
 export type LinkState = 'connecting' | 'open' | 'lost';
 
@@ -10,7 +10,7 @@ class Live {
 	version = $state('');
 
 	#source: EventSource | null = null;
-	// Registre interne des abonnés : pas un état affiché, donc pas de réactivité.
+	// Internal subscriber registry: not displayed state, so no reactivity.
 	#handlers = new Map<string, Set<Handler>>();
 
 	connect() {
@@ -21,7 +21,7 @@ class Live {
 
 		src.addEventListener('open', () => (this.state = 'open'));
 		src.addEventListener('error', () => {
-			// CONNECTING : le navigateur réessaie ; CLOSED : abandon (ex. session expirée).
+			// CONNECTING: the browser retries; CLOSED: given up (e.g. expired session).
 			this.state = src.readyState === EventSource.CLOSED ? 'lost' : 'connecting';
 		});
 		src.addEventListener('hello', (e) => {
@@ -37,7 +37,7 @@ class Live {
 		this.state = 'connecting';
 	}
 
-	/** S'abonne à un type d'événement ; renvoie la fonction de désabonnement. */
+	/** Subscribes to an event type; returns the unsubscribe function. */
 	on(type: string, fn: Handler): () => void {
 		let set = this.#handlers.get(type);
 		if (!set) {

@@ -1,5 +1,5 @@
-// État du quai côté navigateur : chargé une fois (GET /queue), puis tenu à jour par le flux SSE.
-// À chaque (re)connexion du flux, l'état complet est rechargé pour ne rien manquer.
+// Queue state in the browser: loaded once (GET /queue), then kept up to date by the SSE stream.
+// On every (re)connection of the stream, the full state is reloaded so nothing is missed.
 
 import {
 	api,
@@ -10,6 +10,9 @@ import {
 	type Snapshot
 } from './api.ts';
 import { live } from './live.svelte.ts';
+import { ApiError } from './api.ts';
+import { errorMessage } from './errors.ts';
+import { t } from './i18n/index.svelte.ts';
 
 class QueueStore {
 	state = $state<QueueState | null>(null);
@@ -20,7 +23,7 @@ class QueueStore {
 	#started = false;
 	#stops: (() => void)[] = [];
 
-	/** Tous les colis, dans l'ordre du quai. */
+	/** Every file, in queue order. */
 	files = $derived(this.packages.flatMap((p) => p.files));
 
 	start() {
@@ -59,7 +62,7 @@ class QueueStore {
 			this.packages = snap.packages;
 			this.error = '';
 		} catch (err) {
-			this.error = err instanceof Error ? err.message : 'Quai illisible.';
+			this.error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
 		} finally {
 			this.loaded = true;
 		}
@@ -82,7 +85,7 @@ class QueueStore {
 	#upsertFile(f: FileView) {
 		const p = this.packages.find((p) => p.id === f.packageId);
 		if (!p) {
-			// Envoi pas encore connu (course avec package.updated) : il arrivera par le rechargement.
+			// Package not known yet (race with package.updated): it will arrive with the reload.
 			this.load();
 			return;
 		}

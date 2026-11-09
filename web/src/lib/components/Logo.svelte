@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Icône Fret (docs/brand/logo/fret-icon.svg) : plaque jaune, F pochoir, code-barres.
+	// Fret icon (docs/brand/logo/fret-icon.svg): yellow plate, stencil F, barcode.
 	let { size = 30 }: { size?: number } = $props();
 </script>
 

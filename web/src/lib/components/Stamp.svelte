@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { statuses, type Status } from '#lib/statuses.ts';
+	import { statusLabel, statusStamp, toneOf, type Status } from '#lib/statuses.ts';
+	import { t } from '#lib/i18n/index.svelte.ts';
 
 	let {
 		status,
@@ -8,8 +9,8 @@
 	}: { status: Status; size?: number; unpacked?: boolean } = $props();
 	const info = $derived(
 		status === 'finished' && unpacked
-			? { label: 'Livré et déballé', stamp: 'Déballé', tone: 'ok' as const }
-			: statuses[status]
+			? { label: t('status.unpacked'), stamp: t('stamp.unpacked'), tone: 'ok' as const }
+			: { label: statusLabel(status), stamp: statusStamp(status), tone: toneOf(status) }
 	);
 </script>
 
@@ -18,8 +19,8 @@
 >
 
 <style>
-	/* Sur papier d'étiquette : couleurs fixes, lisibles dans les deux thèmes. */
-	.tone-quai {
+	/* On label paper: fixed colours, readable in both themes. */
+	.tone-dock {
 		color: #5d5c57;
 	}
 	.tone-transit {
