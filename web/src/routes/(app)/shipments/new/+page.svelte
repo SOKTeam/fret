@@ -33,7 +33,6 @@
 		for (const tok of text.split(/\s+/).filter(Boolean)) {
 			let u: URL;
 			try {
-				// eslint-disable-next-line svelte/prefer-svelte-reactivity
 				u = new URL(tok);
 			} catch {
 				ignored++;

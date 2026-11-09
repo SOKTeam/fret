@@ -17,6 +17,7 @@
 
 	const nav = $derived([
 		{ href: resolve('/(app)'), label: t('nav.dock') },
+		{ href: resolve('/(app)/warehouse'), label: t('nav.warehouse') },
 		{ href: resolve('/(app)/carriers'), label: t('nav.carriers') },
 		{ href: resolve('/(app)/settings'), label: t('nav.settings') }
 	]);

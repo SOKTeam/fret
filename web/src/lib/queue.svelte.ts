@@ -22,6 +22,8 @@ class QueueStore {
 
 	#started = false;
 	#stops: (() => void)[] = [];
+	// Shipments stored in the warehouse during this session (their parcels no longer belong here).
+	#stored = new Set<number>();
 
 	/** Every file, in queue order. */
 	files = $derived(this.packages.flatMap((p) => p.files));
@@ -36,6 +38,12 @@ class QueueStore {
 			live.on('package.updated', (d) => this.#upsertPackage(d as PackageView)),
 			live.on('package.removed', (d) => {
 				const { id } = d as { id: number };
+				this.packages = this.packages.filter((p) => p.id !== id);
+			}),
+			// A stored shipment leaves the dock; later news of its parcels (unpacking again) is ignored.
+			live.on('package.stored', (d) => {
+				const { id } = d as { id: number };
+				this.#stored.add(id);
 				this.packages = this.packages.filter((p) => p.id !== id);
 			}),
 			live.on('file.updated', (d) => this.#upsertFile(d as FileView)),
@@ -77,6 +85,11 @@ class QueueStore {
 	}
 
 	#upsertPackage(pkg: PackageView) {
+		if (pkg.storedAt) {
+			this.#stored.add(pkg.id);
+			this.packages = this.packages.filter((p) => p.id !== pkg.id);
+			return;
+		}
 		const i = this.packages.findIndex((p) => p.id === pkg.id);
 		if (i >= 0) this.packages[i] = pkg;
 		else this.packages.push(pkg);
@@ -84,6 +97,7 @@ class QueueStore {
 
 	#upsertFile(f: FileView) {
 		const p = this.packages.find((p) => p.id === f.packageId);
+		if (!p && this.#stored.has(f.packageId)) return;
 		if (!p) {
 			// Package not known yet (race with package.updated): it will arrive with the reload.
 			this.load();

@@ -88,6 +88,7 @@ export interface QueueSettings {
 	speedLimit: number; // bytes/s, 0 = unlimited
 	segments: number;
 	schedule: ScheduleWindow[];
+	storeAfter: number; // hours before a delivered shipment is stored, 0 = never
 }
 
 export interface EffectiveState {
@@ -135,6 +136,7 @@ export interface PackageView {
 	held: boolean;
 	source: string;
 	createdAt: string;
+	storedAt: string | null; // stored in the warehouse, null while on the dock
 	files: FileView[];
 }
 
@@ -233,3 +235,30 @@ export interface CollectSettings {
 	confirm: boolean;
 	addr: string;
 }
+
+// ---------- Warehouse ----------
+
+export interface WarehousePage {
+	total: number;
+	packages: PackageView[];
+}
+
+export interface StockCount {
+	shipments?: number;
+	parcels: number;
+	bytes: number;
+}
+
+export interface Stock {
+	root: string;
+	disk: { free: number; total: number } | null;
+	stored: StockCount;
+	week: StockCount;
+	dirs: { dir: string; shipments: number; bytes: number }[];
+}
+
+/** A shipment can be stored when every parcel is delivered (or already in the warehouse). */
+export const storable = (p: PackageView) =>
+	!p.storedAt &&
+	p.files.length > 0 &&
+	p.files.every((f) => f.status === 'finished' || f.status === 'duplicate');

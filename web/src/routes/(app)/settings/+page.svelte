@@ -112,6 +112,20 @@
 		segTimer = setTimeout(() => patchQueue({ segments: n }, 'doors'), 400);
 	}
 
+	// ---------- Warehouse: delay before a delivered shipment leaves the dock ----------
+	const storeChoices = [0, 1, 6, 24, 72, 168];
+	const storeOptions = $derived(
+		saved && !storeChoices.includes(saved.storeAfter)
+			? [...storeChoices, saved.storeAfter].sort((a, b) => a - b)
+			: storeChoices
+	);
+	const storeLabel = (h: number) =>
+		h === 0
+			? t('settings.storeNever')
+			: h % 24 === 0
+				? t('settings.storeDays', { n: h / 24 })
+				: t('settings.storeHours', { n: h });
+
 	// ---------- Dock hours: edited locally, previewed on the week, saved with a button ----------
 	type EditWindow = ScheduleWindow & { speedMB: number };
 	const withMB = (w: ScheduleWindow): EditWindow => ({
@@ -484,6 +498,30 @@
 				</div>
 				{#if hError}<p class="alert" role="alert">{hError}</p>{/if}
 			</form>
+		</section>
+	{/if}
+
+	<!-- Warehouse -->
+	{#if saved}
+		<section aria-labelledby="s-store">
+			{@render head('s-store', t('nav.warehouse'), t('settings.storeSub'), 'store')}
+			<div class="kvrow">
+				<div>
+					<b id="store-l">{t('settings.storeRow')}</b><span
+						>{saved.storeAfter ? t('settings.storeHint') : t('settings.storeHintNever')}</span
+					>
+				</div>
+			</div>
+			<div class="periods" role="radiogroup" aria-labelledby="store-l">
+				{#each storeOptions as h (h)}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={saved.storeAfter === h}
+						onclick={() => patchQueue({ storeAfter: h }, 'store')}>{storeLabel(h)}</button
+					>
+				{/each}
+			</div>
 		</section>
 	{/if}
 
@@ -897,6 +935,30 @@
 		min-width: 34px;
 		text-align: center;
 		font-weight: 700;
+	}
+
+	/* Storing delay */
+	.periods {
+		display: flex;
+		flex-wrap: wrap;
+		border: 1px solid var(--line-2);
+		align-self: flex-start;
+	}
+	.periods button {
+		font: 600 14px var(--font-body);
+		padding: 8px 14px;
+		border: 0;
+		border-right: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--text-2);
+		cursor: pointer;
+	}
+	.periods button:last-child {
+		border-right: 0;
+	}
+	.periods button[aria-checked='true'] {
+		background: var(--accent);
+		color: var(--accent-ink);
 	}
 
 	/* Dock hours editor */

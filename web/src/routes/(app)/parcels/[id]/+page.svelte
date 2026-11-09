@@ -3,8 +3,26 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { api, ApiError, type FileDetail, type FileView, type ProgressEvent } from '#lib/api.ts';
-	import { bytes, clockSeconds, dateTime, eta, NONE, pct, percent, speed } from '#lib/format.ts';
+	import {
+		api,
+		ApiError,
+		storable,
+		type FileDetail,
+		type FileView,
+		type ProgressEvent
+	} from '#lib/api.ts';
+	import { queue } from '#lib/queue.svelte.ts';
+	import {
+		bytes,
+		clockSeconds,
+		dateTime,
+		day,
+		eta,
+		NONE,
+		pct,
+		percent,
+		speed
+	} from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import {
 		canPause,
@@ -113,6 +131,12 @@
 			)
 		);
 	const resumePackage = () => act(() => api.post(`/packages/${detail!.package.id}/resume`));
+	// The shipment as the dock knows it (with all its parcels): can it go to the warehouse?
+	const canStore = $derived.by(() => {
+		const p = queue.packages.find((x) => x.id === detail?.package.id);
+		return p ? storable(p) : false;
+	});
+	const storePackage = () => act(() => api.post(`/packages/${detail!.package.id}/store`));
 	async function removePackage() {
 		if (!detail) return;
 		if (!confirm(t('package.removeConfirm', { name: detail.package.name }))) return;
@@ -283,36 +307,55 @@
 			<section class="panel pkg" aria-labelledby="pkg-title">
 				<h2 class="caps" id="pkg-title">{t('package.title')}</h2>
 				<b>{detail.package.name}</b>
-				<div class="prio" role="radiogroup" aria-label={t('label.priority')}>
-					{#each priorityIds as pr (pr)}
-						<button
-							type="button"
-							role="radio"
-							aria-checked={detail.package.priority === pr}
-							disabled={busy}
-							onclick={() => setPriority(pr)}>{priorityLabel(pr)}</button
+				{#if detail.package.storedAt}
+					<p class="stored">
+						{t('package.storedOn', { date: day(detail.package.storedAt) })}
+						<a href="{resolve('/(app)/warehouse')}?q={encodeURIComponent(detail.package.name)}"
+							>{t('package.seeInWarehouse')}</a
 						>
-					{/each}
-				</div>
-				<div class="actions">
-					<button class="btn btn-secondary" type="button" onclick={toFront} disabled={busy}>
-						{t('package.toFront')}
-					</button>
-					<button class="btn btn-ghost" type="button" onclick={pausePackage} disabled={busy}>
-						{t('package.blockAll')}
-					</button>
-					<button class="btn btn-ghost" type="button" onclick={resumePackage} disabled={busy}>
-						{t('package.unblockAll')}
-					</button>
-					<button
-						class="btn btn-ghost danger"
-						type="button"
-						onclick={removePackage}
-						disabled={busy}
-					>
-						{t('package.remove')}
-					</button>
-				</div>
+					</p>
+				{:else}
+					<div class="prio" role="radiogroup" aria-label={t('label.priority')}>
+						{#each priorityIds as pr (pr)}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={detail.package.priority === pr}
+								disabled={busy}
+								onclick={() => setPriority(pr)}>{priorityLabel(pr)}</button
+							>
+						{/each}
+					</div>
+					<div class="actions">
+						{#if canStore}
+							<button
+								class="btn btn-secondary"
+								type="button"
+								onclick={storePackage}
+								disabled={busy}
+							>
+								{t('package.store')}
+							</button>
+						{/if}
+						<button class="btn btn-secondary" type="button" onclick={toFront} disabled={busy}>
+							{t('package.toFront')}
+						</button>
+						<button class="btn btn-ghost" type="button" onclick={pausePackage} disabled={busy}>
+							{t('package.blockAll')}
+						</button>
+						<button class="btn btn-ghost" type="button" onclick={resumePackage} disabled={busy}>
+							{t('package.unblockAll')}
+						</button>
+						<button
+							class="btn btn-ghost danger"
+							type="button"
+							onclick={removePackage}
+							disabled={busy}
+						>
+							{t('package.remove')}
+						</button>
+					</div>
+				{/if}
 			</section>
 		</div>
 
@@ -538,6 +581,14 @@
 		flex-direction: column;
 		gap: 10px;
 		padding: 16px;
+	}
+	.stored {
+		margin: 0;
+		font-size: 14px;
+		color: var(--text-2);
+	}
+	.stored a {
+		color: var(--accent-text);
 	}
 	.pkg h2 {
 		margin: 0;

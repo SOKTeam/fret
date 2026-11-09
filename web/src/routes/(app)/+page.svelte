@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { api, ApiError, type QueueSettings } from '#lib/api.ts';
+	import { api, ApiError, storable, type QueueSettings } from '#lib/api.ts';
 	import { arrival, bytes, NONE, speed } from '#lib/format.ts';
 	import { queue } from '#lib/queue.svelte.ts';
 	import { isActive, stageIds, stageLabel, stageOf, type Stage } from '#lib/statuses.ts';
@@ -59,6 +59,21 @@
 
 	// Packages received by collection, awaiting confirmation.
 	const held = $derived(queue.packages.filter((p) => p.held));
+
+	// Delivered shipments ready to leave the dock for the warehouse.
+	const storableCount = $derived(queue.packages.filter(storable).length);
+	let storing = $state(false);
+	async function storeAll() {
+		storing = true;
+		try {
+			await api.post('/warehouse/store');
+			error = '';
+		} catch (err) {
+			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
+		} finally {
+			storing = false;
+		}
+	}
 	let confirming = $state(0);
 	async function confirmPackage(id: number) {
 		confirming = id;
@@ -175,6 +190,14 @@
 					aria-label={stageLabel(stage)}
 				>
 					<h2><span>{stageLabel(stage)}</span><span>{list.length}</span></h2>
+					{#if stage === 'delivered' && storableCount > 0}
+						<button
+							class="btn btn-secondary store"
+							type="button"
+							disabled={storing}
+							onclick={storeAll}>{t('dock.store', { n: storableCount })}</button
+						>
+					{/if}
 					{#each list.slice(0, MAX_PER_STAGE) as file (file.id)}
 						<ParcelCard {file} />
 					{:else}
@@ -322,6 +345,11 @@
 	.stage.bad h2 {
 		border-color: var(--err);
 		color: var(--err);
+	}
+	.store {
+		width: 100%;
+		margin-bottom: 8px;
+		font-size: 13px;
 	}
 	.none {
 		border: 1px dashed var(--line-2);
