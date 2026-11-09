@@ -1,9 +1,9 @@
-<title>Fret · identité</title>
+<title>Fret · identity</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800;900&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;700&family=Libre+Barcode+128&display=swap">
 <style>
-/* Layout: dark-first Fret system page - hazard-striped masthead, then stacked spec sections (logo, colour, type, statuses, components) and a tabbed screen bench with its own light/dark switch */
+/* Layout: dark-first Fret system page: hazard-striped masthead, then stacked spec sections (logo, colour, type, statuses, components) and a tabbed screen bench with its own light/dark switch */
 :root{
   --bg:#111213; --surface:#18191b; --surface-2:#202124; --surface-3:#2a2b2e;
   --line:rgba(239,238,232,.10); --line-2:rgba(239,238,232,.20);
@@ -22,7 +22,7 @@
   --bg:#ebebe6; --surface:#ffffff; --surface-2:#f4f4f0; --surface-3:#e4e4de;
   --line:rgba(17,18,19,.10); --line-2:rgba(17,18,19,.22);
   --tx:#111213; --tx-2:#55544f; --tx-3:#8a8982;
-  --hz:#ffc400; --hz-ink:#111213; --hz-tx:#8a6a00; --hz-soft:rgba(255,196,0,.22);
+  --hz:#ffc400; --hz-ink:#111213; --hz-tx:#7a5d00; --hz-soft:rgba(255,196,0,.22);
   --label:#ffffff; --label-ink:#111213; --label-2:#5d5c57; --label-line:rgba(17,18,19,.18);
   --ok:#1f8a4e; --err:#d3341f; --warn:#c46a00; --info:#2b6fd6;
   --shadow:0 20px 40px -26px rgba(17,18,19,.35); color-scheme:light}}
@@ -30,13 +30,13 @@
   --bg:#ebebe6; --surface:#ffffff; --surface-2:#f4f4f0; --surface-3:#e4e4de;
   --line:rgba(17,18,19,.10); --line-2:rgba(17,18,19,.22);
   --tx:#111213; --tx-2:#55544f; --tx-3:#8a8982;
-  --hz:#ffc400; --hz-ink:#111213; --hz-tx:#8a6a00; --hz-soft:rgba(255,196,0,.22);
+  --hz:#ffc400; --hz-ink:#111213; --hz-tx:#7a5d00; --hz-soft:rgba(255,196,0,.22);
   --label:#ffffff; --label-ink:#111213; --label-2:#5d5c57; --label-line:rgba(17,18,19,.18);
   --ok:#1f8a4e; --err:#d3341f; --warn:#c46a00; --info:#2b6fd6;
   --shadow:0 20px 40px -26px rgba(17,18,19,.35); color-scheme:light}
 /* screen bench can force a mode independently of the viewer */
 .bench[data-mode="dark"]{--bg:#111213;--surface:#18191b;--surface-2:#202124;--surface-3:#2a2b2e;--line:rgba(239,238,232,.10);--line-2:rgba(239,238,232,.20);--tx:#efeee8;--tx-2:#a3a199;--tx-3:#73726b;--hz-tx:#ffc400;--hz-soft:rgba(255,196,0,.12);--label:#f4f3ec;--ok:#3dbe74;--err:#ff5a43;--warn:#ff9a2e;--info:#7db4ff;color-scheme:dark}
-.bench[data-mode="light"]{--bg:#ebebe6;--surface:#ffffff;--surface-2:#f4f4f0;--surface-3:#e4e4de;--line:rgba(17,18,19,.10);--line-2:rgba(17,18,19,.22);--tx:#111213;--tx-2:#55544f;--tx-3:#8a8982;--hz-tx:#8a6a00;--hz-soft:rgba(255,196,0,.22);--label:#ffffff;--ok:#1f8a4e;--err:#d3341f;--warn:#c46a00;--info:#2b6fd6;color-scheme:light}
+.bench[data-mode="light"]{--bg:#ebebe6;--surface:#ffffff;--surface-2:#f4f4f0;--surface-3:#e4e4de;--line:rgba(17,18,19,.10);--line-2:rgba(17,18,19,.22);--tx:#111213;--tx-2:#55544f;--tx-3:#8a8982;--hz-tx:#7a5d00;--hz-soft:rgba(255,196,0,.22);--label:#ffffff;--ok:#1f8a4e;--err:#d3341f;--warn:#c46a00;--info:#2b6fd6;color-scheme:light}
 
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -130,7 +130,7 @@ section.sec{padding-block:56px;border-bottom:1px solid var(--line)}
 
 /* ---------- stamps / statuses ---------- */
 .stamp{display:inline-block;border:2.5px solid currentColor;padding:1px 8px 0;font-family:var(--f-st);font-weight:800;font-size:17px;text-transform:uppercase;letter-spacing:.03em;line-height:1.15;transform:rotate(-4deg);white-space:nowrap}
-.s-quai{color:var(--tx-2)} .s-trans{color:var(--hz-tx)} .s-dou{color:var(--info)} .s-ok{color:var(--ok)} .s-ko{color:var(--err)} .s-warn{color:var(--warn)}
+.s-dock{color:var(--tx-2)} .s-trans{color:var(--hz-tx)} .s-customs{color:var(--info)} .s-ok{color:var(--ok)} .s-ko{color:var(--err)} .s-warn{color:var(--warn)}
 .stt{width:100%;border-collapse:collapse;min-width:720px;font-size:14px}
 .stt th{font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--tx-2);text-align:left;padding:8px 12px;border-bottom:2px solid var(--hz)}
 .stt td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -166,7 +166,7 @@ section.sec{padding-block:56px;border-bottom:1px solid var(--line)}
 .empty .st{font-size:30px}
 .empty p{margin:0;color:var(--tx-2);font-size:14px;max-width:40ch}
 
-/* label card (colis) */
+/* label card (parcel) */
 .lbl{background:var(--label);color:var(--label-ink);border:1px solid var(--label-line);border-radius:3px;display:flex;flex-direction:column;position:relative;overflow:hidden;min-width:0;box-shadow:var(--shadow)}
 .lbl .r1{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;border-bottom:2px solid var(--label-ink);font-family:var(--f-mono);font-size:12px}
 .lbl .r1 b{font-weight:700;letter-spacing:.04em}
@@ -183,7 +183,7 @@ section.sec{padding-block:56px;border-bottom:1px solid var(--line)}
 .lbl .track span.on{color:#111213}
 .lbl .track span.cur i::after{background:#ffc400}
 .lbl .stamp{position:absolute;right:10px;top:44px;background:rgba(244,243,236,.9);font-size:19px;transform:rotate(-8deg)}
-.lbl .stamp.s-trans{color:#9a7400}.lbl .stamp.s-ok{color:#1f8a4e}.lbl .stamp.s-ko{color:#d3341f}.lbl .stamp.s-quai{color:#5d5c57}.lbl .stamp.s-dou{color:#2b6fd6}.lbl .stamp.s-warn{color:#c46a00}
+.lbl .stamp.s-trans{color:#9a7400}.lbl .stamp.s-ok{color:#1f8a4e}.lbl .stamp.s-ko{color:#d3341f}.lbl .stamp.s-dock{color:#5d5c57}.lbl .stamp.s-customs{color:#2b6fd6}.lbl .stamp.s-warn{color:#c46a00}
 .lbl.ko .fn,.lbl.ko .bc{opacity:.45;text-decoration:line-through}
 
 /* door */
@@ -217,6 +217,7 @@ section.sec{padding-block:56px;border-bottom:1px solid var(--line)}
 .top nav span.on{background:var(--tx);color:var(--bg);font-weight:600}
 .top .r{margin-left:auto;display:flex;gap:10px;align-items:center}
 .body{padding:24px 22px 30px;display:flex;flex-direction:column;gap:20px;background:var(--bg)}
+.body[hidden]{display:none}
 .ttl{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .ttl h3{margin:0;font-size:clamp(46px,6vw,68px);line-height:.85}
 .ttl p{margin:6px 0 0;color:var(--tx-2);font-size:14px}
@@ -238,10 +239,10 @@ section.sec{padding-block:56px;border-bottom:1px solid var(--line)}
 .mini .bar{height:4px;background:#dddbd2;position:relative}
 .mini .bar::after{content:"";position:absolute;inset:0;width:var(--p);background:#111213}
 .mini .stamp{align-self:flex-start;font-size:14px;margin-top:3px}
-.mini .stamp.s-ok{color:#1f8a4e}.mini .stamp.s-ko{color:#d3341f}.mini .stamp.s-dou{color:#2b6fd6}
+.mini .stamp.s-ok{color:#1f8a4e}.mini .stamp.s-ko{color:#d3341f}.mini .stamp.s-customs{color:#2b6fd6}
 .mini.ko b{text-decoration:line-through;opacity:.6}
 
-/* nouvel envoi */
+/* new shipment */
 .ship{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px}
 @media (max-width:900px){.ship{grid-template-columns:minmax(0,1fr)}}
 .ship .col{display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -300,22 +301,22 @@ textarea.input{min-height:120px;font-family:var(--f-mono);font-size:13px;line-he
 .car .kv b{color:var(--tx);font-weight:600}
 .car .row .btn{font-size:13px;padding:6px 10px}
 
-/* reglages */
+/* settings */
 .set{display:flex;flex-direction:column;gap:34px;max-width:960px}
 .set h4{margin:0 0 4px;font-size:30px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:3px solid var(--tx)}
 .set h4 span{font-family:var(--f-tx);font-weight:600;font-size:13px;color:var(--tx-2);text-transform:none}
-.gab{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
-@media (max-width:620px){.gab{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.gab div{border:1px solid var(--line-2);padding:12px;background:var(--surface)}
-.gab div b{display:block;font-family:var(--f-st);font-weight:900;font-size:34px;line-height:1}
-.gab div span{font-size:12px;color:var(--tx-2)}
-.gab div.on{border-color:var(--hz);box-shadow:0 0 0 1px var(--hz);background:var(--hz-soft)}
-.gab div.on span{color:var(--hz-tx)}
-.portes{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.portes div{width:58px;height:70px;border:1px solid var(--line-2);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 0;font-family:var(--f-st);font-weight:900;font-size:20px;background:var(--surface)}
-.portes div i{width:40px;height:30px;background:repeating-linear-gradient(180deg,var(--surface-3) 0 5px,var(--line-2) 5px 6px)}
-.portes div.on{background:var(--hz);color:var(--hz-ink);border-color:var(--hz)}
-.portes div.on i{background:#111213}
+.gauge{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:620px){.gauge{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gauge div{border:1px solid var(--line-2);padding:12px;background:var(--surface)}
+.gauge div b{display:block;font-family:var(--f-st);font-weight:900;font-size:34px;line-height:1}
+.gauge div span{font-size:12px;color:var(--tx-2)}
+.gauge div.on{border-color:var(--hz);box-shadow:0 0 0 1px var(--hz);background:var(--hz-soft)}
+.gauge div.on span{color:var(--hz-tx)}
+.door-pick{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.door-pick div{width:58px;height:70px;border:1px solid var(--line-2);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 0;font-family:var(--f-st);font-weight:900;font-size:20px;background:var(--surface)}
+.door-pick div i{width:40px;height:30px;background:repeating-linear-gradient(180deg,var(--surface-3) 0 5px,var(--line-2) 5px 6px)}
+.door-pick div.on{background:var(--hz);color:var(--hz-ink);border-color:var(--hz)}
+.door-pick div.on i{background:#111213}
 .hours{margin-top:12px;background:var(--surface);border:1px solid var(--line);padding:16px}
 .hours .ax{display:grid;grid-template-columns:repeat(6,1fr);font-family:var(--f-mono);font-size:11px;color:var(--tx-2)}
 .hours .tr{height:28px;margin:6px 0;background:var(--surface-3);position:relative}
@@ -353,21 +354,21 @@ textarea.input{min-height:120px;font-family:var(--f-mono);font-size:13px;line-he
   <div class="in">
     <div>
       <div class="lock"><svg aria-hidden="true"><use href="#fret"/></svg><h1 class="st">Fret</h1></div>
-      <p>Chaque fichier voyage en colis. Tu suis l'envoi, du transporteur jusqu'au déballage.</p>
+      <p>Every file travels as a parcel. You track the shipment, from the carrier to the unpacking.</p>
     </div>
-    <div class="meta">IDENTITÉ v1 · 07.11.2026<br>GESTIONNAIRE DE TÉLÉCHARGEMENTS<br>AUTO-HÉBERGÉ · ALTERNATIVE À PYLOAD</div>
+    <div class="meta">IDENTITY v1 · 2026-11-07<br>SELF-HOSTED<br>DOWNLOAD MANAGER · PYLOAD ALTERNATIVE</div>
   </div>
 </header>
-<nav class="toc gut" aria-label="Sommaire"><div class="in" style="display:flex;gap:6px;flex-wrap:wrap"><a href="#logo">Logo</a><a href="#couleurs">Couleurs</a><a href="#typo">Typographie</a><a href="#statuts">Statuts</a><a href="#composants">Composants</a><a href="#ecrans">Écrans</a></div></nav>
+<nav class="toc gut" aria-label="Contents"><div class="in" style="display:flex;gap:6px;flex-wrap:wrap"><a href="#logo">Logo</a><a href="#colours">Colours</a><a href="#typo">Typography</a><a href="#statuses">Statuses</a><a href="#components">Components</a><a href="#screens">Screens</a></div></nav>
 
 <!-- ============ LOGO ============ -->
 <section class="sec gut" id="logo">
   <div class="in">
-    <div class="sh"><h2 class="st">Logo</h2><span>Plaque · pochoir · étiquette</span></div>
-    <p class="lead">Le logo reprend trois éléments d'un colis : une plaque jaune de signalisation, un F au pochoir (avec les ponts de matière typiques du pochoir) et le code-barres d'une étiquette d'expédition, qui forme le pied de la lettre. Il reste lisible en 16 px grâce à une version simplifiée.</p>
+    <div class="sh"><h2 class="st">Logo</h2><span>Plate · stencil · label</span></div>
+    <p class="lead">The logo takes three elements of a parcel: a yellow signal plate, a stencilled F (with the material bridges typical of stencils) and the barcode of a shipping label, which forms the foot of the letter. A simplified version keeps it readable at 16 px.</p>
     <div class="logo-grid">
       <div class="construct">
-        <svg viewBox="0 0 64 64" role="img" aria-label="Construction du logo sur grille de 64">
+        <svg viewBox="0 0 64 64" role="img" aria-label="Logo construction on a 64 grid">
           <rect width="64" height="64" rx="6" fill="#ffc400"/>
           <g stroke="#111213" stroke-opacity=".18" stroke-width=".25">
             <path d="M8 0v64M16 0v64M24 0v64M32 0v64M40 0v64M48 0v64M56 0v64M0 8h64M0 16h64M0 24h64M0 32h64M0 40h64M0 48h64M0 56h64"/>
@@ -381,61 +382,61 @@ textarea.input{min-height:120px;font-family:var(--f-mono);font-size:13px;line-he
           <text x="25" y="36.5" font-size="2.6" fill="#d3341f" font-family="IBM Plex Mono,monospace">ponts 3</text>
         </svg>
         <ul>
-          <li><b>Grille de 64</b>, marges de 11 en haut et en bas, 13 à gauche.</li>
-          <li><b>Ponts de pochoir de 3</b> : entre la hampe et les bras, et au milieu de la hampe.</li>
-          <li><b>Code-barres</b> de 7 barres, aligné sur le pied de la hampe.</li>
-          <li><b>Rayon de 6</b> sur la plaque : un coin presque carré, comme une plaque métallique.</li>
+          <li><b>64 grid</b>, margins of 11 at the top and bottom, 13 on the left.</li>
+          <li><b>Stencil bridges of 3</b>: between the stem and the arms, and in the middle of the stem.</li>
+          <li><b>Barcode</b> of 7 bars, aligned with the foot of the stem.</li>
+          <li><b>Radius of 6</b> on the plate: an almost square corner, like a metal plate.</li>
         </ul>
       </div>
       <div class="variants">
-        <figure class="var" style="margin:0"><div class="tile v-dark"><svg width="96" height="96" aria-label="Icône sur fond sombre" role="img"><use href="#fret"/></svg></div><figcaption>Icône · référence</figcaption></figure>
-        <figure class="var" style="margin:0"><div class="tile v-yel"><svg width="96" height="96" style="--plate:#111213;--ink:#ffc400" aria-label="Icône inversée" role="img"><use href="#fret"/></svg></div><figcaption>Inversée · sur jaune</figcaption></figure>
-        <figure class="var" style="margin:0"><div class="tile v-white"><svg width="96" height="96" style="--plate:#ffffff;--ink:#111213;outline:2px solid #111213;outline-offset:-2px;border-radius:6px" aria-label="Icône monochrome" role="img"><use href="#fret"/></svg></div><figcaption>Monochrome · impression</figcaption></figure>
-        <figure class="var v-wide" style="margin:0"><div class="tile v-dark" style="aspect-ratio:auto;padding:28px"><div class="lockup-h"><svg aria-hidden="true"><use href="#fret"/></svg><span class="wm" style="color:#efeee8">Fret</span></div></div><figcaption>Logotype horizontal · barre de navigation, README</figcaption></figure>
-        <figure class="var" style="margin:0"><div class="tile v-paper"><div class="sizes"><div><svg width="64" height="64"><use href="#fret"/></svg>64</div><div><svg width="32" height="32"><use href="#fret"/></svg>32</div><div><svg width="16" height="16"><use href="#fret-fav"/></svg>16</div></div></div><figcaption>Tailles · favicon simplifié en 16</figcaption></figure>
-        <figure class="var" style="margin:0;grid-column:span 2"><div class="tile v-dark" style="aspect-ratio:auto;padding:22px"><div class="labelmark"><div class="ic"><svg aria-hidden="true"><use href="#fret"/></svg></div><div><small>EXPÉDITEUR · INTERNET → DESTINATAIRE · TON SERVEUR</small><span class="wm">Fret</span><div class="bc">FRET0000001</div></div></div></div><figcaption>Étiquette · écran de connexion, réseaux sociaux, goodies</figcaption></figure>
+        <figure class="var" style="margin:0"><div class="tile v-dark"><svg width="96" height="96" aria-label="Icon on a dark background" role="img"><use href="#fret"/></svg></div><figcaption>Icon · reference</figcaption></figure>
+        <figure class="var" style="margin:0"><div class="tile v-yel"><svg width="96" height="96" style="--plate:#111213;--ink:#ffc400" aria-label="Inverted icon" role="img"><use href="#fret"/></svg></div><figcaption>Inverted · on yellow</figcaption></figure>
+        <figure class="var" style="margin:0"><div class="tile v-white"><svg width="96" height="96" style="--plate:#ffffff;--ink:#111213;outline:2px solid #111213;outline-offset:-2px;border-radius:6px" aria-label="Monochrome icon" role="img"><use href="#fret"/></svg></div><figcaption>Monochrome · print</figcaption></figure>
+        <figure class="var v-wide" style="margin:0"><div class="tile v-dark" style="aspect-ratio:auto;padding:28px"><div class="lockup-h"><svg aria-hidden="true"><use href="#fret"/></svg><span class="wm" style="color:#efeee8">Fret</span></div></div><figcaption>Horizontal logotype · navigation bar, README</figcaption></figure>
+        <figure class="var" style="margin:0"><div class="tile v-paper"><div class="sizes"><div><svg width="64" height="64"><use href="#fret"/></svg>64</div><div><svg width="32" height="32"><use href="#fret"/></svg>32</div><div><svg width="16" height="16"><use href="#fret-fav"/></svg>16</div></div></div><figcaption>Sizes · simplified favicon at 16</figcaption></figure>
+        <figure class="var" style="margin:0;grid-column:span 2"><div class="tile v-dark" style="aspect-ratio:auto;padding:22px"><div class="labelmark"><div class="ic"><svg aria-hidden="true"><use href="#fret"/></svg></div><div><small>SENDER · INTERNET → RECIPIENT · YOUR SERVER</small><span class="wm">Fret</span><div class="bc">FRET0000001</div></div></div></div><figcaption>Label · sign-in screen, social networks, goodies</figcaption></figure>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============ COULEURS ============ -->
-<section class="sec gut" id="couleurs">
+<!-- ============ COLOURS ============ -->
+<section class="sec gut" id="colours">
   <div class="in">
-    <div class="sh"><h2 class="st">Couleurs</h2><span>Deux quais · un même jaune</span></div>
-    <p class="lead">Le thème sombre (« quai de nuit ») est le thème par défaut. Le thème clair (« quai de jour ») reprend les mêmes rôles. Le jaune de signalisation reste identique dans les deux thèmes, mais il sert uniquement de fond, toujours avec un texte asphalte. Pour un texte d'accent sur fond clair, on passe à un jaune foncé.</p>
+    <div class="sh"><h2 class="st">Colours</h2><span>Two docks · one yellow</span></div>
+    <p class="lead">The dark theme ("night dock") is the default. The light theme ("day dock") keeps the same roles. Signal yellow is identical in both themes, but it is only used as a background, always with asphalt text. For accent text on a light background, a dark yellow takes over.</p>
     <div class="pals">
       <div class="pal night">
-        <div class="ph"><b>Quai de nuit</b><span>défaut</span></div>
+        <div class="ph"><b>Night dock</b><span>default</span></div>
         <div class="swl">
-          <div class="sw"><i style="background:#111213"></i><b>Asphalte</b><span>#111213 · fond</span></div>
-          <div class="sw"><i style="background:#18191b"></i><b>Bitume</b><span>#18191B · surface</span></div>
-          <div class="sw"><i style="background:#efeee8"></i><b>Craie</b><span>#EFEEE8 · texte</span></div>
-          <div class="sw"><i style="background:#a3a199"></i><b>Béton</b><span>#A3A199 · secondaire</span></div>
-          <div class="sw"><i style="background:#ffc400"></i><b>Signalisation</b><span>#FFC400 · action</span></div>
-          <div class="sw"><i style="background:#f4f3ec"></i><b>Étiquette</b><span>#F4F3EC · colis</span></div>
-          <div class="sw"><i style="background:#3dbe74"></i><b>Livré</b><span>#3DBE74</span></div>
-          <div class="sw"><i style="background:#ff5a43"></i><b>Retour</b><span>#FF5A43</span></div>
+          <div class="sw"><i style="background:#111213"></i><b>Asphalt</b><span>#111213 · background</span></div>
+          <div class="sw"><i style="background:#18191b"></i><b>Bitumen</b><span>#18191B · surface</span></div>
+          <div class="sw"><i style="background:#efeee8"></i><b>Chalk</b><span>#EFEEE8 · text</span></div>
+          <div class="sw"><i style="background:#a3a199"></i><b>Concrete</b><span>#A3A199 · secondary</span></div>
+          <div class="sw"><i style="background:#ffc400"></i><b>Signal yellow</b><span>#FFC400 · action</span></div>
+          <div class="sw"><i style="background:#f4f3ec"></i><b>Label</b><span>#F4F3EC · parcel</span></div>
+          <div class="sw"><i style="background:#3dbe74"></i><b>Delivered</b><span>#3DBE74</span></div>
+          <div class="sw"><i style="background:#ff5a43"></i><b>Return</b><span>#FF5A43</span></div>
         </div>
       </div>
       <div class="pal day">
-        <div class="ph"><b>Quai de jour</b><span>clair</span></div>
+        <div class="ph"><b>Day dock</b><span>light</span></div>
         <div class="swl">
-          <div class="sw"><i style="background:#ebebe6"></i><b>Dalle</b><span>#EBEBE6 · fond</span></div>
-          <div class="sw"><i style="background:#ffffff"></i><b>Carton blanc</b><span>#FFFFFF · surface</span></div>
-          <div class="sw"><i style="background:#111213"></i><b>Asphalte</b><span>#111213 · texte</span></div>
-          <div class="sw"><i style="background:#55544f"></i><b>Béton</b><span>#55544F · secondaire</span></div>
-          <div class="sw"><i style="background:#ffc400"></i><b>Signalisation</b><span>#FFC400 · action</span></div>
-          <div class="sw"><i style="background:#8a6a00"></i><b>Ocre</b><span>#8A6A00 · texte accent</span></div>
-          <div class="sw"><i style="background:#1f8a4e"></i><b>Livré</b><span>#1F8A4E</span></div>
-          <div class="sw"><i style="background:#d3341f"></i><b>Retour</b><span>#D3341F</span></div>
+          <div class="sw"><i style="background:#ebebe6"></i><b>Slab</b><span>#EBEBE6 · background</span></div>
+          <div class="sw"><i style="background:#ffffff"></i><b>White cardboard</b><span>#FFFFFF · surface</span></div>
+          <div class="sw"><i style="background:#111213"></i><b>Asphalt</b><span>#111213 · text</span></div>
+          <div class="sw"><i style="background:#55544f"></i><b>Concrete</b><span>#55544F · secondary</span></div>
+          <div class="sw"><i style="background:#ffc400"></i><b>Signal yellow</b><span>#FFC400 · action</span></div>
+          <div class="sw"><i style="background:#7a5d00"></i><b>Ochre</b><span>#7A5D00 · accent text</span></div>
+          <div class="sw"><i style="background:#1f8a4e"></i><b>Delivered</b><span>#1F8A4E</span></div>
+          <div class="sw"><i style="background:#d3341f"></i><b>Return</b><span>#D3341F</span></div>
         </div>
       </div>
     </div>
     <div class="rules">
-      <div><b>Le jaune, c'est l'action</b>Boutons principaux, porte active, bandeau d'état du quai. Jamais pour du texte courant.</div>
-      <div><b>L'étiquette, c'est le colis</b>Tout fichier s'affiche sur papier d'étiquette, quel que soit le thème. C'est la signature visuelle.</div>
-      <div><b>Les tampons, c'est l'état</b>Vert livré, rouge retour, bleu douane, orange avis de passage. Toujours accompagnés d'un mot.</div>
+      <div><b>Yellow is action</b>Main buttons, active door, dock status band. Never for running text.</div>
+      <div><b>The label is the parcel</b>Every file is shown on label paper, whatever the theme. It is the visual signature.</div>
+      <div><b>Stamps are state</b>Green delivered, red return, blue customs, orange missed delivery. Always with a word.</div>
     </div>
   </div>
 </section>
@@ -443,226 +444,226 @@ textarea.input{min-height:120px;font-family:var(--f-mono);font-size:13px;line-he
 <!-- ============ TYPO ============ -->
 <section class="sec gut" id="typo">
   <div class="in">
-    <div class="sh"><h2 class="st">Typographie</h2><span>4 familles · 4 rôles</span></div>
+    <div class="sh"><h2 class="st">Typography</h2><span>4 families · 4 roles</span></div>
     <div class="types">
-      <div class="ty"><span class="k"><span>Titres · pochoir</span><span>Big Shoulders Stencil Display 900</span></span><span class="st" style="font-size:64px;line-height:.85">Le quai</span><p>Titres d'écran, tampons, numéros de porte. Toujours en capitales, jamais pour un texte de plus de 4 mots.</p></div>
-      <div class="ty"><span class="k"><span>Texte · interface</span><span>IBM Plex Sans Condensed</span></span><span style="font-size:22px;font-weight:600;line-height:1.25">ubuntu-24.04.3-desktop-amd64.iso<br><span style="font-weight:400;font-size:16px;color:var(--tx-2)">Pris en charge par HTTP direct, en transit sur la porte 01.</span></span><p>Libellés, boutons, phrases. La version condensée fait tenir les longs noms de fichiers.</p></div>
-      <div class="ty"><span class="k"><span>Données · numéros</span><span>IBM Plex Mono</span></span><span class="mono" style="font-size:20px">FR-0042-UB · 38,4 Mo/s · 14:09</span><p>Numéros de colis, débits, heures, tailles, chemins de l'entrepôt. Chiffres à chasse fixe.</p></div>
-      <div class="ty"><span class="k"><span>Code-barres · décor</span><span>Libre Barcode 128</span></span><span style="font-family:var(--f-bc);font-size:56px;line-height:1">FR0042UB</span><p>Uniquement sur les étiquettes, et toujours généré à partir du vrai numéro de colis.</p></div>
+      <div class="ty"><span class="k"><span>Titles · stencil</span><span>Big Shoulders Stencil Display 900</span></span><span class="st" style="font-size:64px;line-height:.85">The dock</span><p>Screen titles, stamps, door numbers. Always in capitals, never for text longer than 4 words.</p></div>
+      <div class="ty"><span class="k"><span>Text · interface</span><span>IBM Plex Sans Condensed</span></span><span style="font-size:22px;font-weight:600;line-height:1.25">ubuntu-24.04.3-desktop-amd64.iso<br><span style="font-weight:400;font-size:16px;color:var(--tx-2)">Picked up by direct HTTP, in transit at door 01.</span></span><p>Labels, buttons, sentences. The condensed version fits long file names.</p></div>
+      <div class="ty"><span class="k"><span>Data · numbers</span><span>IBM Plex Mono</span></span><span class="mono" style="font-size:20px">FR-0042-UB · 38.4 MB/s · 14:09</span><p>Parcel numbers, speeds, times, sizes, warehouse paths. Fixed-width figures.</p></div>
+      <div class="ty"><span class="k"><span>Barcode · decoration</span><span>Libre Barcode 128</span></span><span style="font-family:var(--f-bc);font-size:56px;line-height:1">FR0042UB</span><p>Only on labels, and always generated from the real parcel number.</p></div>
     </div>
     <div class="scale">
-      <div><code>display · 68</code><span class="st" style="font-size:52px;line-height:.9">Nouvel envoi</span></div>
-      <div><code>h2 · 30</code><span class="st" style="font-size:30px">Portes de quai</span></div>
-      <div><code>h3 · 17 / 700</code><span style="font-size:17px;font-weight:700">Projet-Montage-2025.part1.rar</span></div>
-      <div><code>body · 15</code><span>Le transitaire AllDebrid a débloqué le colis. Transit en 4 segments.</span></div>
-      <div><code>data · 12 mono</code><span class="mono" style="font-size:12px">COLIS N° FR-0043-PM · 4,0 GO · ARRIVÉE ESTIMÉE 14:13</span></div>
+      <div><code>display · 68</code><span class="st" style="font-size:52px;line-height:.9">New shipment</span></div>
+      <div><code>h2 · 30</code><span class="st" style="font-size:30px">Dock doors</span></div>
+      <div><code>h3 · 17 / 700</code><span style="font-size:17px;font-weight:700">Editing-Project-2025.part1.rar</span></div>
+      <div><code>body · 15</code><span>The forwarder AllDebrid unlocked the parcel. Transit in 4 segments.</span></div>
+      <div><code>data · 12 mono</code><span class="mono" style="font-size:12px">PARCEL NO. FR-0043-PM · 4.0 GB · ESTIMATED ARRIVAL 14:13</span></div>
     </div>
   </div>
 </section>
 
-<!-- ============ STATUTS ============ -->
-<section class="sec gut" id="statuts">
+<!-- ============ STATUSES ============ -->
+<section class="sec gut" id="statuses">
   <div class="in">
-    <div class="sh"><h2 class="st">Statuts</h2><span>Chaque état technique a son tampon</span></div>
-    <p class="lead">Chaque état interne du moteur a un nom dans l'univers Fret et un tampon. C'est ce tableau qui fera foi dans le code (fichiers de libellés FR/EN).</p>
+    <div class="sh"><h2 class="st">Statuses</h2><span>Each technical state has its stamp</span></div>
+    <p class="lead">Each internal engine state has a name in the Fret universe and a stamp. This table is the reference for the code (EN/FR label files).</p>
     <div class="tw"><table class="stt">
-      <thead><tr><th>État moteur</th><th>Dans Fret</th><th>Tampon</th><th>Ce que voit l'utilisateur</th></tr></thead>
+      <thead><tr><th>Engine state</th><th>In Fret</th><th>Stamp</th><th>What the user sees</th></tr></thead>
       <tbody>
-        <tr><td>queued</td><td class="t">À quai</td><td><span class="stamp s-quai">À quai</span></td><td class="d">En attente d'une porte de quai libre.</td></tr>
-        <tr><td>resolving</td><td class="t">Chez le transitaire</td><td><span class="stamp s-dou">Transitaire</span></td><td class="d">Le debrid génère le lien direct.</td></tr>
-        <tr><td>waiting</td><td class="t">Retenu en douane</td><td><span class="stamp s-dou">En douane · 45 s</span></td><td class="d">Temps d'attente imposé par l'hébergeur (compte gratuit, limite).</td></tr>
-        <tr><td>downloading</td><td class="t">En transit</td><td><span class="stamp s-trans">En transit</span></td><td class="d">Téléchargement en cours, segments en parallèle.</td></tr>
-        <tr><td>retrying</td><td class="t">Avis de passage</td><td><span class="stamp s-warn">Avis de passage</span></td><td class="d">Erreur temporaire, nouvelle tentative programmée.</td></tr>
-        <tr><td>paused</td><td class="t">Bloqué au quai</td><td><span class="stamp s-quai">Bloqué</span></td><td class="d">Mis en pause par l'utilisateur ou par l'horaire du quai.</td></tr>
-        <tr><td>verifying</td><td class="t">Contrôle à réception</td><td><span class="stamp s-trans">Contrôle</span></td><td class="d">Vérification CRC / MD5 / SHA.</td></tr>
-        <tr><td>extracting</td><td class="t">Déballage</td><td><span class="stamp s-trans">Déballage</span></td><td class="d">Extraction de l'archive dans l'entrepôt.</td></tr>
-        <tr><td>finished</td><td class="t">Livré · déballé</td><td><span class="stamp s-ok">Livré</span></td><td class="d">Fichier prêt dans l'entrepôt.</td></tr>
-        <tr><td>offline</td><td class="t">Retour expéditeur</td><td><span class="stamp s-ko">Retour expéditeur</span></td><td class="d">Lien mort ou fichier supprimé chez l'hébergeur.</td></tr>
-        <tr><td>corrupted</td><td class="t">Colis endommagé</td><td><span class="stamp s-ko">Endommagé</span></td><td class="d">Contrôle échoué : à réexpédier.</td></tr>
-        <tr><td>duplicate</td><td class="t">Déjà en entrepôt</td><td><span class="stamp s-quai">Déjà reçu</span></td><td class="d">Le fichier existe déjà, envoi ignoré.</td></tr>
+        <tr><td>queued</td><td class="t">At the dock</td><td><span class="stamp s-dock">At the dock</span></td><td class="d">Waiting for a free dock door.</td></tr>
+        <tr><td>resolving</td><td class="t">Picked up</td><td><span class="stamp s-customs">Picked up</span></td><td class="d">The debrid service generates the direct link.</td></tr>
+        <tr><td>waiting</td><td class="t">Held at customs</td><td><span class="stamp s-customs">Customs · 45 s</span></td><td class="d">Wait imposed by the hoster (free account, limit).</td></tr>
+        <tr><td>downloading</td><td class="t">In transit</td><td><span class="stamp s-trans">In transit</span></td><td class="d">Download running, segments in parallel.</td></tr>
+        <tr><td>retrying</td><td class="t">Missed delivery</td><td><span class="stamp s-warn">Missed delivery</span></td><td class="d">Temporary error, new attempt scheduled.</td></tr>
+        <tr><td>paused</td><td class="t">Held at the dock</td><td><span class="stamp s-dock">Held</span></td><td class="d">Paused by the user or by the dock hours.</td></tr>
+        <tr><td>verifying</td><td class="t">Inspection on arrival</td><td><span class="stamp s-trans">Inspection</span></td><td class="d">Size and checksum check.</td></tr>
+        <tr><td>extracting</td><td class="t">Unpacking</td><td><span class="stamp s-trans">Unpacking</span></td><td class="d">Archive extracted into the warehouse.</td></tr>
+        <tr><td>finished</td><td class="t">Delivered · unpacked</td><td><span class="stamp s-ok">Delivered</span></td><td class="d">File ready in the warehouse.</td></tr>
+        <tr><td>offline</td><td class="t">Return to sender</td><td><span class="stamp s-ko">Return to sender</span></td><td class="d">Dead link or file deleted at the hoster.</td></tr>
+        <tr><td>corrupted</td><td class="t">Damaged parcel</td><td><span class="stamp s-ko">Damaged</span></td><td class="d">Inspection failed: to be shipped again.</td></tr>
+        <tr><td>duplicate</td><td class="t">Already in the warehouse</td><td><span class="stamp s-dock">Already received</span></td><td class="d">The file already exists, skipped.</td></tr>
       </tbody>
     </table></div>
   </div>
 </section>
 
-<!-- ============ COMPOSANTS ============ -->
-<section class="sec gut" id="composants">
+<!-- ============ COMPONENTS ============ -->
+<section class="sec gut" id="components">
   <div class="in">
-    <div class="sh"><h2 class="st">Composants</h2><span>Les briques de l'interface</span></div>
+    <div class="sh"><h2 class="st">Components</h2><span>The building blocks of the interface</span></div>
     <div class="comps">
       <div class="comp">
-        <h3>Boutons</h3>
-        <div class="row"><button class="btn btn-p btn-big" type="button">+ Nouvel envoi</button><button class="btn btn-p" type="button">Expédier 3 colis</button></div>
-        <div class="row"><button class="btn btn-s" type="button">Mettre au quai</button><button class="btn btn-g" type="button">Annuler</button><button class="btn btn-d" type="button">Détruire le colis</button></div>
+        <h3>Buttons</h3>
+        <div class="row"><button class="btn btn-p btn-big" type="button">+ New shipment</button><button class="btn btn-p" type="button">Ship 3 parcels</button></div>
+        <div class="row"><button class="btn btn-s" type="button">Send to the dock</button><button class="btn btn-g" type="button">Cancel</button><button class="btn btn-d" type="button">Destroy the parcel</button></div>
       </div>
       <div class="comp">
-        <h3>Champs</h3>
-        <div class="field"><label for="f1">Entrepôt</label><input class="input focus" id="f1" value="/downloads/montage" readonly></div>
-        <div class="row" style="gap:22px"><span class="toggle"><i></i>Déballage automatique</span><span class="toggle off"><i></i>Supprimer les archives</span></div>
+        <h3>Fields</h3>
+        <div class="field"><label for="f1">Warehouse</label><input class="input focus" id="f1" value="/downloads/editing" readonly></div>
+        <div class="row" style="gap:22px"><span class="toggle"><i></i>Automatic unpacking</span><span class="toggle off"><i></i>Delete archives</span></div>
       </div>
       <div class="comp">
-        <h3>Étiquette de colis</h3>
+        <h3>Parcel label</h3>
         <div id="c-label"></div>
       </div>
       <div class="comp">
-        <h3>Porte de quai · occupée / libre</h3>
+        <h3>Dock door · busy / free</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" id="c-doors"></div>
-        <h3 style="margin-top:6px">Bandeau d'état du quai</h3>
-        <div class="band"><b>QUAI OUVERT</b><span>Collecte active</span><span>Gabarit 80 Mo/s</span></div>
+        <h3 style="margin-top:6px">Dock status band</h3>
+        <div class="band"><b>DOCK OPEN</b><span>Collection on</span><span>Gauge 80 MB/s</span></div>
         <div class="hazard" aria-hidden="true" style="height:10px"></div>
       </div>
       <div class="comp">
         <h3>Notifications</h3>
-        <div class="toast"><span class="stamp s-ok" style="font-size:14px;color:#1f8a4e">Livré</span><div><b>debian-12.8.0-amd64-netinst.iso</b><br><span class="mono">FR-0041-DB · déballé dans /downloads · 14:04</span></div></div>
-        <div class="toast ko"><span class="stamp s-ko" style="font-size:14px;color:#d3341f">Retour</span><div><b>archive-photos-2019.zip</b><br><span class="mono">Uptobox ne répond plus · lien hors ligne</span></div></div>
+        <div class="toast"><span class="stamp s-ok" style="font-size:14px;color:#1f8a4e">Delivered</span><div><b>debian-12.8.0-amd64-netinst.iso</b><br><span class="mono">FR-0041-DB · unpacked in /downloads · 14:04</span></div></div>
+        <div class="toast ko"><span class="stamp s-ko" style="font-size:14px;color:#d3341f">Return</span><div><b>archive-photos-2019.zip</b><br><span class="mono">Uptobox no longer answers · link offline</span></div></div>
       </div>
       <div class="comp">
-        <h3>État vide</h3>
-        <div class="empty"><span class="st">Quai vide</span><p>Aucun colis en attente. Colle des liens dans un nouvel envoi, ou active la collecte depuis ton navigateur.</p><button class="btn btn-p" type="button">+ Nouvel envoi</button></div>
+        <h3>Empty state</h3>
+        <div class="empty"><span class="st">Empty dock</span><p>No parcel waiting. Paste links into a new shipment, or turn on collection from your browser.</p><button class="btn btn-p" type="button">+ New shipment</button></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============ ÉCRANS ============ -->
-<section class="sec gut bench" id="ecrans" data-mode="">
+<!-- ============ SCREENS ============ -->
+<section class="sec gut bench" id="screens" data-mode="">
   <div class="in">
-    <div class="sh"><h2 class="st">Écrans</h2><span>5 écrans · même jeu de données</span></div>
+    <div class="sh"><h2 class="st">Screens</h2><span>5 screens · same data set</span></div>
     <div class="benchbar">
-      <div class="tabs" role="tablist" aria-label="Écrans">
-        <button type="button" role="tab" id="t-quai" aria-selected="true" data-v="quai">Le quai</button>
-        <button type="button" role="tab" id="t-envoi" aria-selected="false" data-v="envoi">Nouvel envoi</button>
-        <button type="button" role="tab" id="t-colis" aria-selected="false" data-v="colis">Détail du colis</button>
-        <button type="button" role="tab" id="t-trans" aria-selected="false" data-v="trans">Transporteurs</button>
-        <button type="button" role="tab" id="t-regl" aria-selected="false" data-v="regl">Réglages</button>
+      <div class="tabs" role="tablist" aria-label="Screens">
+        <button type="button" role="tab" id="t-dock" aria-selected="true" data-v="dock">The dock</button>
+        <button type="button" role="tab" id="t-ship" aria-selected="false" data-v="ship">New shipment</button>
+        <button type="button" role="tab" id="t-parcel" aria-selected="false" data-v="parcel">Parcel detail</button>
+        <button type="button" role="tab" id="t-carriers" aria-selected="false" data-v="carriers">Carriers</button>
+        <button type="button" role="tab" id="t-settings" aria-selected="false" data-v="settings">Settings</button>
       </div>
-      <div class="modes" role="group" aria-label="Thème des écrans"><button type="button" id="m-auto" data-m="" aria-pressed="true">Auto</button><button type="button" id="m-dark" data-m="dark" aria-pressed="false">Nuit</button><button type="button" id="m-light" data-m="light" aria-pressed="false">Jour</button></div>
+      <div class="modes" role="group" aria-label="Screen theme"><button type="button" id="m-auto" data-m="" aria-pressed="true">Auto</button><button type="button" id="m-dark" data-m="dark" aria-pressed="false">Night</button><button type="button" id="m-light" data-m="light" aria-pressed="false">Day</button></div>
     </div>
     <div class="app">
       <div class="top">
         <span class="lg st"><svg aria-hidden="true"><use href="#fret"/></svg>Fret</span>
-        <nav id="nav"><span data-v="quai">Le quai</span><span data-v="entrepot">Entrepôt</span><span data-v="trans">Transporteurs</span><span data-v="regl">Réglages</span></nav>
-        <div class="r"><span class="mono" style="font-size:12px;color:var(--tx-2)">50,5 Mo/s</span><button class="btn btn-p" type="button" data-go="envoi">+ Nouvel envoi</button></div>
+        <nav id="nav"><span data-v="dock">The dock</span><span data-v="warehouse">Warehouse</span><span data-v="carriers">Carriers</span><span data-v="settings">Settings</span></nav>
+        <div class="r"><span class="mono" style="font-size:12px;color:var(--tx-2)">50.5 MB/s</span><button class="btn btn-p" type="button" data-go="ship">+ New shipment</button></div>
       </div>
 
-      <!-- LE QUAI -->
-      <div class="body" data-view="quai">
-        <div class="ttl"><div><h3 class="st">Le quai</h3><p>5 colis · 2 en transit · 2 portes libres sur 4 · arrivée du dernier colis vers 14:20</p></div><span class="mono" style="font-size:12px;color:var(--tx-2)">entrepôt 412 Go libres</span></div>
-        <div class="band"><b>QUAI OUVERT</b><span>Collecte Click'n'Load active</span><span>Gabarit 80 Mo/s</span><span>Déballage automatique</span></div>
+      <!-- THE DOCK -->
+      <div class="body" data-view="dock">
+        <div class="ttl"><div><h3 class="st">The dock</h3><p>5 parcels · 2 in transit · 2 of 4 doors free · last parcel arriving around 14:20</p></div><span class="mono" style="font-size:12px;color:var(--tx-2)">warehouse 412 GB free</span></div>
+        <div class="band"><b>DOCK OPEN</b><span>Click'n'Load collection on</span><span>Gauge 80 MB/s</span><span>Automatic unpacking</span></div>
         <div class="doors" id="v-doors"></div>
         <div class="tw"><div class="stages" id="v-stages"></div></div>
       </div>
 
-      <!-- NOUVEL ENVOI -->
-      <div class="body" data-view="envoi" hidden>
-        <div><span class="crumb">← Le quai</span><div class="ttl"><div><h3 class="st">Nouvel envoi</h3><p>Colle des liens : Fret reconnaît le transporteur, vérifie chaque colis et prépare l'étiquette.</p></div></div></div>
+      <!-- NEW SHIPMENT -->
+      <div class="body" data-view="ship" hidden>
+        <div><span class="crumb">← The dock</span><div class="ttl"><div><h3 class="st">New shipment</h3><p>Paste links: Fret recognises the carrier, checks each parcel and prepares the label.</p></div></div></div>
         <div class="ship">
           <div class="col">
-            <div class="step"><h4 class="st"><span>1</span>Bordereau</h4>
-              <textarea class="input" id="links" aria-label="Liens à expédier" readonly>https://1fichier.com/?a8f2k1c9
+            <div class="step"><h4 class="st"><span>1</span>Waybill</h4>
+              <textarea class="input" id="links" aria-label="Links to ship" readonly>https://1fichier.com/?a8f2k1c9
 https://1fichier.com/?b72jd0x1
 https://uptobox.com/x91kfm2</textarea>
               <div class="tw" style="margin-top:10px"><div class="parsed">
-                <div class="h"><span>Colis détecté</span><span>Transporteur</span><span>Poids</span><span>Disponibilité</span></div>
-                <div><span class="fn">serie-doc-s01e01.mkv</span><span>1fichier</span><span class="mono">1,4 Go</span><span class="ok">● Disponible</span></div>
-                <div><span class="fn">serie-doc-s01e02.mkv</span><span>1fichier</span><span class="mono">1,5 Go</span><span class="ok">● Disponible</span></div>
-                <div><span class="fn">bonus-making-of.mkv</span><span>Uptobox</span><span class="mono">-</span><span class="ko">● Introuvable</span></div>
+                <div class="h"><span>Detected parcel</span><span>Carrier</span><span>Weight</span><span>Availability</span></div>
+                <div><span class="fn">doc-series-s01e01.mkv</span><span>1fichier</span><span class="mono">1.4 GB</span><span class="ok">● Available</span></div>
+                <div><span class="fn">doc-series-s01e02.mkv</span><span>1fichier</span><span class="mono">1.5 GB</span><span class="ok">● Available</span></div>
+                <div><span class="fn">bonus-making-of.mkv</span><span>Uptobox</span><span class="mono">-</span><span class="ko">● Not found</span></div>
               </div></div>
             </div>
-            <div class="step"><h4 class="st"><span>2</span>Expédition</h4>
+            <div class="step"><h4 class="st"><span>2</span>Shipping</h4>
               <div class="opts">
-                <div class="field"><label for="e-name">Nom de l'envoi</label><input class="input" id="e-name" value="Série doc · saison 1" readonly></div>
-                <div class="field"><label for="e-dir">Entrepôt</label><input class="input" id="e-dir" value="/downloads/series/serie-doc" readonly></div>
-                <div class="field"><label for="e-pass">Mot de passe des archives</label><input class="input" id="e-pass" placeholder="aucun" readonly></div>
-                <div class="field"><label>Transitaire</label><div class="choice"><div class="ch on"><b>AllDebrid</b><span>premium · plus rapide</span></div><div class="ch"><b>Aucun</b><span>direct, avec douane</span></div></div></div>
+                <div class="field"><label for="e-name">Shipment name</label><input class="input" id="e-name" value="Doc series · season 1" readonly></div>
+                <div class="field"><label for="e-dir">Warehouse</label><input class="input" id="e-dir" value="/downloads/series/doc-series" readonly></div>
+                <div class="field"><label for="e-pass">Archive password</label><input class="input" id="e-pass" placeholder="none" readonly></div>
+                <div class="field"><label>Forwarder</label><div class="choice"><div class="ch on"><b>AllDebrid</b><span>premium · faster</span></div><div class="ch"><b>None</b><span>direct, with customs</span></div></div></div>
               </div>
             </div>
-            <div class="step"><h4 class="st"><span>3</span>Priorité</h4>
-              <div class="choice" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="ch on"><b>Standard</b><span>à la suite du quai</span></div><div class="ch"><b>Express</b><span>prochaine porte libre</span></div><div class="ch"><b>De nuit</b><span>horaire du quai 01:00–07:00</span></div></div>
+            <div class="step"><h4 class="st"><span>3</span>Priority</h4>
+              <div class="choice" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="ch on"><b>Standard</b><span>next in line</span></div><div class="ch"><b>Express</b><span>next free door</span></div><div class="ch"><b>Overnight</b><span>dock hours 01:00–07:00</span></div></div>
             </div>
           </div>
           <aside class="preview">
-            <span class="cap">Aperçu de l'étiquette</span>
+            <span class="cap">Label preview</span>
             <div class="lbl">
-              <div class="r1"><b>ENVOI N° FR-0046</b><span>2 colis</span></div>
-              <div class="fn">Série doc · saison 1</div>
+              <div class="r1"><b>SHIPMENT NO. FR-0046</b><span>2 parcels</span></div>
+              <div class="fn">Doc series · season 1</div>
               <div class="bc">FR0046SD</div>
-              <span class="stamp s-quai">Prêt</span>
-              <div class="grid"><div><small>Transporteur</small>1fichier</div><div><small>Transitaire</small>AllDebrid</div><div><small>Poids total</small>2,9 Go</div><div><small>Arrivée estimée</small>14:38</div></div>
-              <div class="track"><span><i></i>Pris en charge</span><span><i></i>En transit</span><span><i></i>Livré</span><span><i></i>Déballé</span></div>
+              <span class="stamp s-dock">Ready</span>
+              <div class="grid"><div><small>Carrier</small>1fichier</div><div><small>Forwarder</small>AllDebrid</div><div><small>Total weight</small>2.9 GB</div><div><small>Estimated arrival</small>14:38</div></div>
+              <div class="track"><span><i></i>Picked up</span><span><i></i>In transit</span><span><i></i>Delivered</span><span><i></i>Unpacked</span></div>
             </div>
-            <button class="btn btn-p btn-big" type="button" style="justify-content:center">Expédier 2 colis</button>
-            <span class="mono" style="font-size:12px;color:var(--tx-2);text-align:center">1 colis introuvable sera écarté</span>
+            <button class="btn btn-p btn-big" type="button" style="justify-content:center">Ship 2 parcels</button>
+            <span class="mono" style="font-size:12px;color:var(--tx-2);text-align:center">1 parcel not found will be left out</span>
           </aside>
         </div>
       </div>
 
-      <!-- DÉTAIL DU COLIS -->
-      <div class="body" data-view="colis" hidden>
-        <div><span class="crumb">← Le quai · Envoi « Projet-Montage-2025 »</span><div class="ttl"><div><h3 class="st">Colis FR-0043</h3><p>Projet-Montage-2025.part1.rar · voiture 1 sur 2 de l'envoi</p></div><div class="row"><button class="btn btn-s" type="button">Bloquer au quai</button><button class="btn btn-s" type="button">Réexpédier</button><button class="btn btn-d" type="button">Détruire</button></div></div></div>
+      <!-- PARCEL DETAIL -->
+      <div class="body" data-view="parcel" hidden>
+        <div><span class="crumb">← The dock · Shipment "Editing-Project-2025"</span><div class="ttl"><div><h3 class="st">Parcel FR-0043</h3><p>Editing-Project-2025.part1.rar · part 1 of 2 of the shipment</p></div><div class="row"><button class="btn btn-s" type="button">Hold at the dock</button><button class="btn btn-s" type="button">Ship again</button><button class="btn btn-d" type="button">Destroy</button></div></div></div>
         <div class="det">
           <div style="display:flex;flex-direction:column;gap:16px">
             <div id="d-label"></div>
-            <div class="segs"><h5>Transit · 4 segments en parallèle</h5>
-              <div class="seg"><span>seg. 1</span><i style="--p:31%"></i><span>3,4 Mo/s</span></div>
-              <div class="seg"><span>seg. 2</span><i style="--p:26%"></i><span>3,1 Mo/s</span></div>
-              <div class="seg"><span>seg. 3</span><i style="--p:19%"></i><span>2,9 Mo/s</span></div>
-              <div class="seg"><span>seg. 4</span><i style="--p:16%"></i><span>2,7 Mo/s</span></div>
+            <div class="segs"><h5>Transit · 4 segments in parallel</h5>
+              <div class="seg"><span>seg. 1</span><i style="--p:31%"></i><span>3.4 MB/s</span></div>
+              <div class="seg"><span>seg. 2</span><i style="--p:26%"></i><span>3.1 MB/s</span></div>
+              <div class="seg"><span>seg. 3</span><i style="--p:19%"></i><span>2.9 MB/s</span></div>
+              <div class="seg"><span>seg. 4</span><i style="--p:16%"></i><span>2.7 MB/s</span></div>
             </div>
           </div>
           <div>
-            <h4 class="st" style="margin:0 0 14px;font-size:30px">Historique de suivi</h4>
+            <h4 class="st" style="margin:0 0 14px;font-size:30px">Tracking history</h4>
             <div class="timeline">
-              <div class="ev done"><span class="t">14:02:11</span><i class="d"></i><div><b>Pris en charge</b><span>Lien reçu par la collecte (Click'n'Load, Firefox).</span></div></div>
-              <div class="ev done"><span class="t">14:02:12</span><i class="d"></i><div><b>Identifié chez 1fichier</b><span>4,0 Go · fichier disponible · compte gratuit.</span></div></div>
-              <div class="ev done"><span class="t">14:02:14</span><i class="d"></i><div><b>Confié au transitaire AllDebrid</b><span>Lien direct généré, douane évitée.</span></div></div>
-              <div class="ev done"><span class="t">14:02:15</span><i class="d"></i><div><b>En transit · porte 02</b><span>Ouverture de 4 segments.</span></div></div>
-              <div class="ev warn"><span class="t">14:05:40</span><i class="d"></i><div><b>Avis de passage</b><span>Segment 3 interrompu (connexion réinitialisée). Reprise à 14:05:50, sans perte.</span></div></div>
-              <div class="ev now"><span class="t">14:07:31</span><i class="d"></i><div><b>En transit · 23 %</b><span>12,1 Mo/s, plus lent que prévu. Arrivée estimée 14:13.</span></div></div>
-              <div class="ev"><span class="t">-</span><i class="d"></i><div><b>Contrôle à réception</b><span>Vérification CRC prévue.</span></div></div>
-              <div class="ev"><span class="t">-</span><i class="d"></i><div><b>Déballage</b><span>Après réception de la partie 2, dans /downloads/montage.</span></div></div>
+              <div class="ev done"><span class="t">14:02:11</span><i class="d"></i><div><b>Picked up</b><span>Link received by collection (Click'n'Load, Firefox).</span></div></div>
+              <div class="ev done"><span class="t">14:02:12</span><i class="d"></i><div><b>Identified at 1fichier</b><span>4.0 GB · file available · free account.</span></div></div>
+              <div class="ev done"><span class="t">14:02:14</span><i class="d"></i><div><b>Handed to the forwarder AllDebrid</b><span>Direct link generated, customs avoided.</span></div></div>
+              <div class="ev done"><span class="t">14:02:15</span><i class="d"></i><div><b>In transit · door 02</b><span>Opening 4 segments.</span></div></div>
+              <div class="ev warn"><span class="t">14:05:40</span><i class="d"></i><div><b>Missed delivery</b><span>Segment 3 interrupted (connection reset). Resumed at 14:05:50, nothing lost.</span></div></div>
+              <div class="ev now"><span class="t">14:07:31</span><i class="d"></i><div><b>In transit · 23%</b><span>12.1 MB/s, slower than expected. Estimated arrival 14:13.</span></div></div>
+              <div class="ev"><span class="t">-</span><i class="d"></i><div><b>Inspection on arrival</b><span>Size check planned.</span></div></div>
+              <div class="ev"><span class="t">-</span><i class="d"></i><div><b>Unpacking</b><span>After part 2 arrives, into /downloads/editing.</span></div></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- TRANSPORTEURS -->
-      <div class="body" data-view="trans" hidden>
-        <div class="ttl"><div><h3 class="st">Transporteurs</h3><p>Les hébergeurs qui acheminent tes colis, et les transitaires qui les débloquent.</p></div><button class="btn btn-s" type="button">+ Ajouter un compte</button></div>
+      <!-- CARRIERS -->
+      <div class="body" data-view="carriers" hidden>
+        <div class="ttl"><div><h3 class="st">Carriers</h3><p>The hosters that carry your parcels, and the forwarders that unlock them.</p></div><button class="btn btn-s" type="button">+ Add an account</button></div>
         <div class="carriers">
-          <h4 class="st">Transitaires <span>services debrid · utilisés en priorité</span></h4>
+          <h4 class="st">Forwarders <span>debrid services · used first</span></h4>
           <div class="cgrid" style="grid-template-columns:repeat(2,minmax(0,1fr))" id="v-deb"></div>
         </div>
         <div class="carriers">
-          <h4 class="st">Transporteurs <span>hébergeurs reconnus · 4 sur 38</span></h4>
+          <h4 class="st">Carriers <span>recognised hosters · 4 of 38</span></h4>
           <div class="cgrid" id="v-car"></div>
         </div>
       </div>
 
-      <!-- RÉGLAGES -->
-      <div class="body" data-view="regl" hidden>
-        <div class="ttl"><div><h3 class="st">Réglages</h3><p>Le fonctionnement du quai : débit, portes, horaires et entrepôt.</p></div></div>
+      <!-- SETTINGS -->
+      <div class="body" data-view="settings" hidden>
+        <div class="ttl"><div><h3 class="st">Settings</h3><p>How the dock runs: speed, doors, hours and warehouse.</p></div></div>
         <div class="set">
-          <div><h4 class="st">Gabarit <span>débit maximal du quai</span></h4>
-            <div class="gab"><div><b>20</b><span>Mo/s · discret</span></div><div><b>40</b><span>Mo/s</span></div><div class="on"><b>80</b><span>Mo/s · conseillé</span></div><div><b>120</b><span>Mo/s</span></div><div><b>∞</b><span>sans limite</span></div></div>
+          <div><h4 class="st">Gauge <span>maximum speed of the dock</span></h4>
+            <div class="gauge"><div><b>20</b><span>MB/s · discreet</span></div><div><b>40</b><span>MB/s</span></div><div class="on"><b>80</b><span>MB/s · recommended</span></div><div><b>120</b><span>MB/s</span></div><div><b>∞</b><span>no limit</span></div></div>
           </div>
-          <div><h4 class="st">Portes de quai <span>téléchargements simultanés</span></h4>
-            <div class="portes"><div class="on"><i></i>1</div><div class="on"><i></i>2</div><div class="on"><i></i>3</div><div class="on"><i></i>4</div><div><i></i>5</div><div><i></i>6</div><div><i></i>7</div><div><i></i>8</div></div>
-            <div class="kvrow"><div><b>Portes par transporteur</b><span>1fichier sans transitaire n'accepte qu'un colis à la fois</span></div><span class="mono">1 par défaut</span></div>
-            <div class="kvrow"><div><b>Segments par colis</b><span>connexions parallèles pour un même fichier</span></div><span class="mono">4</span></div>
+          <div><h4 class="st">Dock doors <span>simultaneous downloads</span></h4>
+            <div class="door-pick"><div class="on"><i></i>1</div><div class="on"><i></i>2</div><div class="on"><i></i>3</div><div class="on"><i></i>4</div><div><i></i>5</div><div><i></i>6</div><div><i></i>7</div><div><i></i>8</div></div>
+            <div class="kvrow"><div><b>Doors per carrier</b><span>1fichier without a forwarder only accepts one parcel at a time</span></div><span class="mono">1 by default</span></div>
+            <div class="kvrow"><div><b>Segments per parcel</b><span>parallel connections for a single file</span></div><span class="mono">4</span></div>
           </div>
-          <div><h4 class="st">Horaires du quai <span>quand le quai tourne à plein régime</span></h4>
+          <div><h4 class="st">Dock hours <span>when the dock runs at full speed</span></h4>
             <div class="hours">
               <div class="ax"><span>00 h</span><span>04 h</span><span>08 h</span><span>12 h</span><span>16 h</span><span>20 h</span></div>
               <div class="tr"><i class="full" style="left:4.17%;width:25%"></i><i class="half" style="left:29.17%;width:62.5%"></i><i class="full" style="left:91.67%;width:8.33%"></i></div>
-              <div class="leg"><span><i class="full" style="background:var(--hz)"></i>Plein gabarit · 80 Mo/s</span><span><i style="background:repeating-linear-gradient(-45deg,var(--hz) 0 3px,transparent 3px 6px)"></i>Gabarit réduit · 20 Mo/s en journée</span><span><i style="background:var(--surface-3)"></i>Quai fermé</span></div>
+              <div class="leg"><span><i class="full" style="background:var(--hz)"></i>Full gauge · 80 MB/s</span><span><i style="background:repeating-linear-gradient(-45deg,var(--hz) 0 3px,transparent 3px 6px)"></i>Reduced gauge · 20 MB/s during the day</span><span><i style="background:var(--surface-3)"></i>Dock closed</span></div>
             </div>
           </div>
-          <div><h4 class="st">Entrepôt &amp; collecte</h4>
-            <div class="kvrow"><div><b>Entrepôt</b><span class="mono">/downloads · 412 Go libres sur 2 To</span></div><button class="btn btn-s" type="button">Changer</button></div>
-            <div class="kvrow"><div><b>Collecte Click'n'Load</b><span>écoute sur le port 9666 pour les liens envoyés par le navigateur</span></div><span class="toggle"><i></i></span></div>
-            <div class="kvrow"><div><b>Déballage automatique</b><span>zip, 7z, rar · mots de passe essayés depuis ta liste</span></div><span class="toggle"><i></i></span></div>
-            <div class="kvrow"><div><b>Jeter les cartons</b><span>supprimer les archives après un déballage réussi</span></div><span class="toggle off"><i></i></span></div>
+          <div><h4 class="st">Warehouse &amp; collection</h4>
+            <div class="kvrow"><div><b>Warehouse</b><span class="mono">/downloads · 412 GB free of 2 TB</span></div><button class="btn btn-s" type="button">Change</button></div>
+            <div class="kvrow"><div><b>Click'n'Load collection</b><span>listens on port 9666 for links sent by the browser</span></div><span class="toggle"><i></i></span></div>
+            <div class="kvrow"><div><b>Automatic unpacking</b><span>zip, 7z, rar · passwords tried from your list</span></div><span class="toggle"><i></i></span></div>
+            <div class="kvrow"><div><b>Discard the boxes</b><span>delete archives after a successful unpacking</span></div><span class="toggle off"><i></i></span></div>
           </div>
         </div>
       </div>
@@ -670,54 +671,54 @@ https://uptobox.com/x91kfm2</textarea>
   </div>
 </section>
 
-<footer class="foot gut"><div class="in"><span>Après validation, cette identité sera versée dans le dépôt : logos SVG dans <span class="mono">docs/brand/logo/</span>, couleurs et typographies dans <span class="mono">docs/brand/tokens.css</span>, statuts et libellés dans <span class="mono">docs/brand/DIRECTION.md</span>.</span></div></footer>
+<footer class="foot gut"><div class="in"><span>This identity lives in the repository: SVG logos in <span class="mono">docs/brand/logo/</span>, colours and type in <span class="mono">docs/brand/tokens.css</span>, statuses and lexicon in <span class="mono">docs/brand/DIRECTION.md</span>.</span></div></footer>
 
 <script>
 const D=[
-  {id:"0042-UB",f:"ubuntu-24.04.3-desktop-amd64.iso",host:"HTTP direct",deb:"",size:"5,9 Go",p:52,speed:"38,4 Mo/s",eta:"14:09",state:"run"},
-  {id:"0043-PM",f:"Projet-Montage-2025.part1.rar",host:"1fichier",deb:"AllDebrid",size:"4,0 Go",p:23,speed:"12,1 Mo/s",eta:"14:13",state:"run"},
-  {id:"0044-PM",f:"Projet-Montage-2025.part2.rar",host:"1fichier",deb:"AllDebrid",size:"4,0 Go",p:0,speed:"",eta:"14:20",state:"wait"},
-  {id:"0045-AP",f:"archive-photos-2019.zip",host:"Uptobox",deb:"",size:"2,2 Go",p:0,speed:"",eta:"-",state:"ko"},
-  {id:"0041-DB",f:"debian-12.8.0-amd64-netinst.iso",host:"Real-Debrid",deb:"Real-Debrid",size:"631 Mo",p:100,speed:"",eta:"14:04",state:"ok"},
+  {id:"0042-UB",f:"ubuntu-24.04.3-desktop-amd64.iso",host:"HTTP direct",deb:"",size:"5.9 GB",p:52,speed:"38.4 MB/s",eta:"14:09",state:"run"},
+  {id:"0043-PM",f:"Editing-Project-2025.part1.rar",host:"1fichier",deb:"AllDebrid",size:"4.0 GB",p:23,speed:"12.1 MB/s",eta:"14:13",state:"run"},
+  {id:"0044-PM",f:"Editing-Project-2025.part2.rar",host:"1fichier",deb:"AllDebrid",size:"4.0 GB",p:0,speed:"",eta:"14:20",state:"wait"},
+  {id:"0045-AP",f:"archive-photos-2019.zip",host:"Uptobox",deb:"",size:"2.2 GB",p:0,speed:"",eta:"-",state:"ko"},
+  {id:"0041-DB",f:"debian-12.8.0-amd64-netinst.iso",host:"Real-Debrid",deb:"Real-Debrid",size:"631 MB",p:100,speed:"",eta:"14:04",state:"ok"},
 ];
-const stampOf={run:["s-trans","En transit"],wait:["s-quai","À quai"],ko:["s-ko","Retour expéditeur"],ok:["s-ok","Livré · déballé"]};
-const steps=d=>{const n=["Pris en charge","En transit","Livré","Déballé"];const f=d.state==="ok"?[100,100,100,100]:d.state==="run"?[100,d.p,0,0]:[100,0,0,0];
+const stampOf={run:["s-trans","In transit"],wait:["s-dock","At the dock"],ko:["s-ko","Return to sender"],ok:["s-ok","Delivered · unpacked"]};
+const steps=d=>{const n=["Picked up","In transit","Delivered","Unpacked"];const f=d.state==="ok"?[100,100,100,100]:d.state==="run"?[100,d.p,0,0]:[100,0,0,0];
   return n.map((t,i)=>`<span class="${f[i]>0?'on':''} ${i===1&&d.state==='run'?'cur':''}"><i style="--p:${f[i]}%"></i>${t}</span>`).join('')};
-const label=d=>`<article class="lbl ${d.state==='ko'?'ko':''}"><div class="r1"><b>COLIS N° FR-${d.id}</b><span>${d.size}</span></div><div class="fn">${d.f}</div><div class="bc">FR${d.id.replace('-','')}</div><span class="stamp ${stampOf[d.state][0]}">${stampOf[d.state][1]}</span><div class="grid"><div><small>Transporteur</small>${d.host}</div><div><small>Transitaire</small>${d.deb||'-'}</div><div><small>Cadence</small>${d.speed||'-'}</div><div><small>${d.state==='ok'?'Livré à':'Arrivée estimée'}</small>${d.eta}</div></div><div class="track">${steps(d)}</div></article>`;
-const door=(d,i)=>`<div class="door"><div class="num"><span>PORTE</span><b>${String(i+1).padStart(2,'0')}</b></div><div class="bay">${d?`<div class="shutter" style="--h:22%"></div><div class="cargo"><b>${d.f}</b><span>${d.host}${d.deb?' → '+d.deb:''} · ${d.speed}</span><i style="--p:${d.p}%"></i></div>`:`<div class="shutter" style="--h:100%"></div><div class="free">LIBRE</div>`}</div><div class="ft">${d?`en transit ${d.p} % · ${d.size}`:'en attente de colis'}</div></div>`;
+const label=d=>`<article class="lbl ${d.state==='ko'?'ko':''}"><div class="r1"><b>PARCEL NO. FR-${d.id}</b><span>${d.size}</span></div><div class="fn">${d.f}</div><div class="bc">FR${d.id.replace('-','')}</div><span class="stamp ${stampOf[d.state][0]}">${stampOf[d.state][1]}</span><div class="grid"><div><small>Carrier</small>${d.host}</div><div><small>Forwarder</small>${d.deb||'-'}</div><div><small>Speed</small>${d.speed||'-'}</div><div><small>${d.state==='ok'?'Delivered at':'Estimated arrival'}</small>${d.eta}</div></div><div class="track">${steps(d)}</div></article>`;
+const door=(d,i)=>`<div class="door"><div class="num"><span>DOOR</span><b>${String(i+1).padStart(2,'0')}</b></div><div class="bay">${d?`<div class="shutter" style="--h:22%"></div><div class="cargo"><b>${d.f}</b><span>${d.host}${d.deb?' → '+d.deb:''} · ${d.speed}</span><i style="--p:${d.p}%"></i></div>`:`<div class="shutter" style="--h:100%"></div><div class="free">FREE</div>`}</div><div class="ft">${d?`in transit ${d.p}% · ${d.size}`:'waiting for a parcel'}</div></div>`;
 document.getElementById('c-label').innerHTML=label(D[0]);
 document.getElementById('d-label').innerHTML=label(D[1]);
 document.getElementById('c-doors').innerHTML=door(D[0],0)+door(null,2);
 const run=D.filter(d=>d.state==="run");
 document.getElementById('v-doors').innerHTML=[0,1,2,3].map(i=>door(run[i],i)).join('');
-const mini=(d,extra)=>`<div class="mini ${d.state==='ko'?'ko':''}"><span class="n">COLIS FR-${d.id}</span><b>${d.f}</b><span class="m">${d.host}${d.deb&&d.deb!==d.host?' · transitaire '+d.deb:''} · ${d.size}</span>${extra}</div>`;
+const mini=(d,extra)=>`<div class="mini ${d.state==='ko'?'ko':''}"><span class="n">PARCEL FR-${d.id}</span><b>${d.f}</b><span class="m">${d.host}${d.deb&&d.deb!==d.host?' · forwarder '+d.deb:''} · ${d.size}</span>${extra}</div>`;
 const cols=[
-  {t:"À quai",c:"",i:D.filter(d=>d.state==="wait").map(d=>mini(d,'<span class="m">prochaine porte libre · ~14:13</span>'))},
-  {t:"En transit",c:"hot",i:run.map(d=>mini(d,`<div class="bar" style="--p:${d.p}%"></div><span class="m">${d.p} % · ${d.speed} · arrivée ${d.eta}</span>`))},
-  {t:"Livré",c:"",i:[]},
-  {t:"Déballé",c:"",i:D.filter(d=>d.state==="ok").map(d=>mini(d,'<span class="stamp s-ok">Contrôlé · déballé</span>'))},
-  {t:"Retours",c:"bad",i:D.filter(d=>d.state==="ko").map(d=>mini(d,'<span class="stamp s-ko">Retour expéditeur</span>'))},
+  {t:"At the dock",c:"",i:D.filter(d=>d.state==="wait").map(d=>mini(d,'<span class="m">next free door · ~14:13</span>'))},
+  {t:"In transit",c:"hot",i:run.map(d=>mini(d,`<div class="bar" style="--p:${d.p}%"></div><span class="m">${d.p}% · ${d.speed} · arrival ${d.eta}</span>`))},
+  {t:"Delivered",c:"",i:[]},
+  {t:"Unpacked",c:"",i:D.filter(d=>d.state==="ok").map(d=>mini(d,'<span class="stamp s-ok">Inspected · unpacked</span>'))},
+  {t:"Returns",c:"bad",i:D.filter(d=>d.state==="ko").map(d=>mini(d,'<span class="stamp s-ko">Return to sender</span>'))},
 ];
-document.getElementById('v-stages').innerHTML=cols.map(c=>`<div class="stage ${c.c}"><h5><span>${c.t}</span><span>${c.i.length}</span></h5>${c.i.join('')||'<div class="none">Aucun colis</div>'}</div>`).join('');
+document.getElementById('v-stages').innerHTML=cols.map(c=>`<div class="stage ${c.c}"><h5><span>${c.t}</span><span>${c.i.length}</span></h5>${c.i.join('')||'<div class="none">No parcel</div>'}</div>`).join('');
 const car=(c)=>`<div class="car" style="--c:${c.col}"><div class="nm"><i>${c.ab}</i><div><b>${c.n}</b><small>${c.sub}</small></div></div><span class="stamp ${c.sc}">${c.st}</span><div class="kv">${c.kv.map(k=>`<span>${k[0]} <b>${k[1]}</b></span>`).join('')}</div><div class="row">${c.btn.map((b,i)=>`<button class="btn ${i?'btn-g':'btn-s'}" type="button">${b}</button>`).join('')}</div></div>`;
 document.getElementById('v-deb').innerHTML=[
-  {n:"AllDebrid",ab:"AD",col:"#ffc400",sub:"Compte premium",sc:"s-ok",st:"Agréé",kv:[["Valide jusqu'au","12 déc. 2026"],["Transporteurs couverts","74"],["Utilisé aujourd'hui","8,0 Go"]],btn:["Tester","Retirer"]},
-  {n:"Real-Debrid",ab:"RD",col:"#3dbe74",sub:"Compte premium",sc:"s-ok",st:"Agréé",kv:[["Valide jusqu'au","3 mars 2027"],["Transporteurs couverts","61"],["Utilisé aujourd'hui","631 Mo"]],btn:["Tester","Retirer"]},
+  {n:"AllDebrid",ab:"AD",col:"#ffc400",sub:"Premium account",sc:"s-ok",st:"Approved",kv:[["Valid until","12 Dec 2026"],["Carriers covered","74"],["Used today","8.0 GB"]],btn:["Test","Remove"]},
+  {n:"Real-Debrid",ab:"RD",col:"#3dbe74",sub:"Premium account",sc:"s-ok",st:"Approved",kv:[["Valid until","3 Mar 2027"],["Carriers covered","61"],["Used today","631 MB"]],btn:["Test","Remove"]},
 ].map(car).join('');
 document.getElementById('v-car').innerHTML=[
-  {n:"1fichier",ab:"1F",col:"#ff8a3d",sub:"Sans compte",sc:"s-dou",st:"Via transitaire",kv:[["Douane sans transitaire","~ 60 s"],["Portes","1 à la fois"]],btn:["Ajouter un compte"]},
-  {n:"HTTP direct",ab:"↓",col:"#a3a199",sub:"Tout lien direct",sc:"s-ok",st:"Ouvert",kv:[["Segments","4 par colis"],["Reprise","oui"]],btn:["Réglages"]},
-  {n:"Mega",ab:"M",col:"#ff5a43",sub:"Sans compte",sc:"s-warn",st:"Quota limité",kv:[["Quota gratuit","~ 5 Go / 6 h"],["Via transitaire","AllDebrid"]],btn:["Ajouter un compte"]},
-  {n:"Uptobox",ab:"U",col:"#7db4ff",sub:"Service fermé",sc:"s-ko",st:"Fermé",kv:[["Depuis","sept. 2023"],["Colis renvoyés","1"]],btn:["Masquer"]},
+  {n:"1fichier",ab:"1F",col:"#ff8a3d",sub:"No account",sc:"s-customs",st:"Via forwarder",kv:[["Customs without a forwarder","~ 60 s"],["Doors","1 at a time"]],btn:["Add an account"]},
+  {n:"HTTP direct",ab:"↓",col:"#a3a199",sub:"Any direct link",sc:"s-ok",st:"Open",kv:[["Segments","4 per parcel"],["Resume","yes"]],btn:["Settings"]},
+  {n:"Mega",ab:"M",col:"#ff5a43",sub:"No account",sc:"s-warn",st:"Limited quota",kv:[["Free quota","~ 5 GB / 6 h"],["Via forwarder","AllDebrid"]],btn:["Add an account"]},
+  {n:"Uptobox",ab:"U",col:"#7db4ff",sub:"Service closed",sc:"s-ko",st:"Closed",kv:[["Since","Sept 2023"],["Parcels returned","1"]],btn:["Hide"]},
 ].map(car).join('');
 /* tabs + nav */
 const views=[...document.querySelectorAll('[data-view]')];
 function show(v){views.forEach(el=>el.hidden=el.dataset.view!==v);document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
-  document.querySelectorAll('#nav span').forEach(s=>s.classList.toggle('on',s.dataset.v===v||(v==='envoi'||v==='colis')&&s.dataset.v==='quai'));}
+  document.querySelectorAll('#nav span').forEach(s=>s.classList.toggle('on',s.dataset.v===v||(v==='ship'||v==='parcel')&&s.dataset.v==='dock'));}
 document.querySelectorAll('[role=tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
 document.querySelectorAll('#nav span').forEach(s=>s.addEventListener('click',()=>{if(document.querySelector(`[data-view="${s.dataset.v}"]`))show(s.dataset.v)}));
-document.querySelector('[data-go]').addEventListener('click',()=>show('envoi'));
-show('quai');
+document.querySelector('[data-go]').addEventListener('click',()=>show('ship'));
+show('dock');
 const bench=document.querySelector('.bench');
 document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{bench.dataset.mode=b.dataset.m;document.querySelectorAll('.modes button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}));
 </script>

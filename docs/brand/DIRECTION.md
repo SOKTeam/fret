@@ -1,92 +1,99 @@
-# Direction de marque - Fret
+# Fret brand direction
 
-> Choisie le 2026-11-07 parmi cinq univers (Fret, Pli, Terminus, Brigade, Downlink, Paddock).
-> Explorations conservées dans `explorations/`.
+> Chosen on 2026-11-07 among five universes (Fret, Pli, Terminus, Brigade, Downlink, Paddock).
+> Explorations kept in `explorations/` (in French, as they were made).
 
-## Principe
+## Principle
 
-Comme Fanzine avec son kiosque, **la métaphore est le vocabulaire de l'appli** : du nom aux libellés,
-tout parle logistique. Chaque fichier voyage en colis, et l'on suit l'envoi jusqu'au déballage.
+Like Fanzine with its newsstand, **the metaphor is the app's vocabulary**: from the name to the labels,
+everything speaks logistics. Each file travels as a parcel, and the shipment is tracked until it is
+unpacked. *Fret* is French for freight.
 
-## Lexique
+## Lexicon
 
-| pyLoad / technique | Fret |
+The interface speaks English (default) and French; the metaphor is the same in both languages.
+
+| pyLoad / technical | English | French |
+|---|---|---|
+| File | Parcel no. FR-0042 | Colis n° FR-0042 |
+| Package | Shipment | Envoi |
+| Hoster (1fichier…) | Carrier | Transporteur |
+| Debrid (AllDebrid, Real-Debrid…) | Forwarder | Transitaire |
+| Queue | The dock | Le quai |
+| Simultaneous slot | Dock door | Porte de quai |
+| Speed limit | Gauge | Gabarit |
+| Click'n'Load | Collection | Collecte |
+| Extraction | Unpacking | Déballage |
+| Integrity check | Inspection on arrival | Contrôle à réception |
+| Dead link | Return to sender | Retour expéditeur |
+| Add links | New shipment | Nouvel envoi |
+| Link list | Waybill | Bordereau |
+| Destination folder | Warehouse | Entrepôt |
+| Folder link | Consignment | Groupage |
+
+Tracking steps of a parcel: **Picked up → In transit → Delivered → Unpacked** (+ **Returns**)
+In French: *Pris en charge → En transit → Livré → Déballé* (+ *Retours*).
+
+## Identity (v1, approved on 2026-11-07)
+
+Full visual reference: [`identity.html`](identity.html) (logo, colours, type, statuses, components, 5 screens).
+
+### Logo (`logo/`)
+
+| File | Use |
 |---|---|
-| Fichier | Colis n° FR-0042 |
-| Paquet | Envoi |
-| Hébergeur (1fichier…) | Transporteur |
-| Debrid (AllDebrid, Real-Debrid…) | Transitaire |
-| File d'attente | Le quai |
-| Slot simultané | Porte de quai |
-| Limite de débit | Gabarit |
-| Click'n'Load | Collecte |
-| Extraction | Déballage |
-| Vérification d'intégrité | Contrôle à réception |
-| Lien mort | Retour expéditeur |
-| Ajouter des liens | Nouvel envoi |
-| Dossier de destination | Entrepôt |
+| `fret-icon.svg` | Reference icon (yellow plate, stencil F, barcode) |
+| `fret-icon-inverse.svg` | On a yellow background |
+| `fret-icon-mono.svg` | Print, monochrome |
+| `fret-favicon.svg` | 16 px, simplified version |
+| `fret-logotype.svg` | Icon + "FRET" (Big Shoulders Stencil 900) |
 
-Étapes de suivi d'un colis : **Pris en charge → En transit → Livré → Déballé** (+ **Retours**).
+Construction: 64 grid, radius 6, stencil bridges of 3, 7-bar barcode aligned with the foot of the stem.
 
-## Identité (v1, validée le 2026-11-07)
+### Colours (`tokens.css`)
 
-Référence visuelle complète : [`identite.html`](identite.html) (logo, couleurs, typo, statuts, composants, 5 écrans).
+- **Night dock** (default): asphalt `#111213`, bitumen `#18191B`, chalk `#EFEEE8`, concrete `#A3A199`, grey `#8A8982`.
+- **Day dock**: slab `#EBEBE6`, white cardboard `#FFFFFF`, asphalt `#111213`, concrete `#55544F`, grey `#6B6A64`, ochre `#7A5D00` (accent text).
+- **Signal yellow** `#FFC400`: actions only, always as a background with asphalt text.
+- **Label** `#F4F3EC`: every parcel is shown on label paper.
+- **Stamps**: delivered green, return red, customs/forwarder blue, missed delivery orange.
 
-### Logo - `logo/`
+### Typography
 
-| Fichier | Usage |
-|---|---|
-| `fret-icon.svg` | Icône de référence (plaque jaune, F pochoir, code-barres) |
-| `fret-icon-inverse.svg` | Sur fond jaune |
-| `fret-icon-mono.svg` | Impression, monochrome |
-| `fret-favicon.svg` | 16 px, version simplifiée |
-| `fret-logotype.svg` | Icône + « FRET » (Big Shoulders Stencil 900) |
+Big Shoulders Stencil Display (titles, stamps, capitals) · IBM Plex Sans Condensed (interface) ·
+IBM Plex Mono (numbers, speeds, times, paths) · Libre Barcode 128 (labels, generated from the parcel number).
 
-Construction : grille 64, rayon 6, ponts de pochoir de 3, code-barres de 7 barres aligné sur le pied de la hampe.
+## Statuses (reference for the labels in code)
 
-### Couleurs - `tokens.css`
+| Engine state | English label | Stamp | French label | Colour |
+|---|---|---|---|---|
+| `queued` | At the dock | AT THE DOCK | À quai | concrete |
+| `resolving` | Picked up | PICKED UP | Chez le transitaire | blue |
+| `waiting` | Held at customs | CUSTOMS · 45 S | Retenu en douane | blue |
+| `downloading` | In transit | IN TRANSIT | En transit | yellow |
+| `retrying` | Missed delivery | MISSED DELIVERY | Avis de passage | orange |
+| `paused` | Held at the dock | HELD | Bloqué au quai | concrete |
+| `verifying` | Inspection on arrival | INSPECTION | Contrôle à réception | yellow |
+| `extracting` | Unpacking | UNPACKING | Déballage | yellow |
+| `finished` | Delivered · unpacked | DELIVERED | Livré · déballé | green |
+| `offline` | Return to sender | RETURN TO SENDER | Retour expéditeur | red |
+| `corrupted` | Damaged parcel | DAMAGED | Colis endommagé | red |
+| `duplicate` | Already in the warehouse | ALREADY RECEIVED | Déjà en entrepôt | concrete |
 
-- **Quai de nuit** (défaut) : asphalte `#111213`, bitume `#18191B`, craie `#EFEEE8`, béton `#A3A199`.
-- **Quai de jour** : dalle `#EBEBE6`, carton blanc `#FFFFFF`, asphalte `#111213`, béton `#55544F`, ocre `#8A6A00` (texte accent).
-- **Signalisation** `#FFC400` : actions uniquement, toujours en fond avec texte asphalte.
-- **Étiquette** `#F4F3EC` : tout colis s'affiche sur papier d'étiquette.
-- **Tampons** : livré vert, retour rouge, douane/transitaire bleu, avis de passage orange.
+Other terms: **Approved** / *Agréé* (valid forwarder), **Closed** / *Fermé* (carrier out of service),
+**Empty dock** / *Quai vide* (empty state), **Dock hours** / *Horaires du quai* (speed schedule),
+**Discard the boxes** / *Jeter les cartons* (delete archives after unpacking), priorities
+**Standard / Express / Overnight** (*Standard / Express / De nuit*).
 
-### Typographie
+## Reference screens
 
-Big Shoulders Stencil Display (titres, tampons, capitales) · IBM Plex Sans Condensed (interface) ·
-IBM Plex Mono (numéros, débits, heures, chemins) · Libre Barcode 128 (étiquettes, généré depuis le n° de colis).
+- **The dock**: dock doors (slots) + columns At the dock / In transit / Delivered / Unpacked / Returns.
+- **New shipment**: waybill (pasted links → detected parcels, carrier, weight, availability), shipping options, label preview.
+- **Parcel detail**: label, segments, timestamped tracking history.
+- **Carriers**: forwarders (debrid) then carriers (hosters) with a state stamp.
+- **Settings**: gauge, dock doors, dock hours, warehouse & collection.
 
-## Statuts (référence pour les libellés du code)
+## Name
 
-| État moteur | Dans Fret | Tampon | Couleur |
-|---|---|---|---|
-| `queued` | À quai | À QUAI | béton |
-| `resolving` | Chez le transitaire | TRANSITAIRE | bleu |
-| `waiting` | Retenu en douane | EN DOUANE · 45 S | bleu |
-| `downloading` | En transit | EN TRANSIT | jaune |
-| `retrying` | Avis de passage | AVIS DE PASSAGE | orange |
-| `paused` | Bloqué au quai | BLOQUÉ | béton |
-| `verifying` | Contrôle à réception | CONTRÔLE | jaune |
-| `extracting` | Déballage | DÉBALLAGE | jaune |
-| `finished` | Livré · déballé | LIVRÉ | vert |
-| `offline` | Retour expéditeur | RETOUR EXPÉDITEUR | rouge |
-| `corrupted` | Colis endommagé | ENDOMMAGÉ | rouge |
-| `duplicate` | Déjà en entrepôt | DÉJÀ REÇU | béton |
-
-Autres termes : **Agréé** (transitaire valide), **Fermé** (transporteur hors service), **Quai vide** (état vide),
-**Horaires du quai** (planning de débit), **Jeter les cartons** (supprimer les archives après déballage),
-priorités **Standard / Express / De nuit**.
-
-## Écrans de référence
-
-- **Le quai** : portes de quai (slots) + colonnes À quai / En transit / Livré / Déballé / Retours.
-- **Nouvel envoi** : bordereau (liens collés → colis détectés, transporteur, poids, disponibilité), options d'expédition, aperçu de l'étiquette.
-- **Détail du colis** : étiquette, segments, historique de suivi horodaté.
-- **Transporteurs** : transitaires (debrid) puis transporteurs (hébergeurs) avec tampon d'état.
-- **Réglages** : gabarit, portes de quai, horaires du quai, entrepôt & collecte.
-
-## Nom
-
-`fret` - CLI `fret add <url>`, image `ghcr.io/laidwin/fret`. Compte GitHub `fret` libre ;
-homonyme notable : NASA FRET (outil d'exigences, domaine différent).
+`fret`: CLI `fret add <url>`, image `ghcr.io/laidwin/fret`. GitHub account `fret` available; notable
+namesake: NASA FRET (requirements tool, different field).
