@@ -1,0 +1,34 @@
+name: Bug
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: And what you expected instead.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. New shipment with a 1fichier link\n2. …"
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `fret version` (or Settings › About).
+    validations: { required: true }
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options: [Docker, Binary, Other]
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: With `FRET_LOG_LEVEL=debug`. Remove your API keys and private links.
+      render: text

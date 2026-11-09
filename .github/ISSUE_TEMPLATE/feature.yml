@@ -1,0 +1,19 @@
+name: Idea
+description: Suggest a new feature or a new hoster
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: The need
+      description: What problem would it solve?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: The proposal
+  - type: input
+    id: hoster
+    attributes:
+      label: Hoster or service concerned
+      description: For a new plugin, link to its API documentation if there is one.

@@ -1,0 +1,44 @@
+# Contributing to Fret
+
+Thanks for your interest! Issues and pull requests are welcome.
+
+## Before coding
+
+- **A bug**: open an issue with the "Bug" template, the version (`fret version`) and the relevant logs
+  (`FRET_LOG_LEVEL=debug`). Remove your API keys and private links.
+- **A new feature**: open an issue first to discuss it, especially if it touches the dock, storage or
+  the API.
+- **A file hoster or a debrid service**: follow [docs/plugins.md](docs/plugins.md).
+- **A security flaw**: never in a public issue, see [SECURITY.md](SECURITY.md).
+
+## Setting up
+
+Go 1.27, Node 24 with pnpm 12 (`corepack enable` installs the version pinned in `web/package.json`), sqlc
+and golangci-lint 2. Then:
+
+```sh
+make dev-api   # terminal 1
+make dev-web   # terminal 2 → http://localhost:5173
+```
+
+## Project rules
+
+- **Everything in English**: code, comments, logs, API errors, docs, tests. The only exception is the
+  French dictionary of the UI, `web/src/lib/i18n/fr.ts`.
+- **Technical English in code and API** (`Package`, `File`, `Hoster`…); the **Fret lexicon** (shipment,
+  parcel, carrier, dock…) only appears in displayed text, through `web/src/lib/i18n/en.ts` (the
+  reference) and `fr.ts`. A new UI key goes into both files; TypeScript rejects a missing one.
+- **English URLs**, for the UI as for the API.
+- **SQL queries** in `internal/store/queries/*.sql` (ASCII only: sqlc miscounts multi-byte characters),
+  then `make sqlc`. Every schema change goes through a new numbered migration in
+  `internal/store/migrations/`.
+- **Tests**: every behaviour of the dock, the downloader or a plugin has its test; external services are
+  imitated with `httptest`, never called.
+- **Before sending**: `make test lint` must pass.
+
+## Pull requests
+
+One PR = one topic. Describe what changes and how you checked it. Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`…).
+
+By contributing, you agree that your code is published under the AGPL-3.0 license.
