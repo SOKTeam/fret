@@ -23,7 +23,7 @@
 		host: string;
 	}
 
-	// Same rule as the server: http(s) links, no duplicates, the rest is ignored.
+	// Same rule as the server (queue.ParseLinks): http(s) links, no duplicates, the rest is ignored.
 	const parsed = $derived.by(() => {
 		const links: Parsed[] = [];
 		// Variables local to the computation: no reactivity needed.
@@ -43,7 +43,7 @@
 				ignored++;
 				continue;
 			}
-			u.hash = '';
+			// The #fragment is kept, as on the server: some carriers put the decryption key there (MEGA).
 			if (seen.has(u.href)) continue;
 			seen.add(u.href);
 			const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? '');
