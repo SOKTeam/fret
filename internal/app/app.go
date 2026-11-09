@@ -96,6 +96,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 	srv := api.New(api.Deps{
 		Collect:     collect,
 		CollectAddr: cfg.CollectAddr,
+		Warehouse:   cfg.DownloadDir,
 		Queue:       q,
 		Accounts:    accs,
 		Carriers:    resolver,

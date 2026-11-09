@@ -28,6 +28,7 @@ type Deps struct {
 	Carriers    *carriers.Resolver
 	Collect     *clicknload.Server
 	CollectAddr string // collection listening address, for display
+	Warehouse   string // warehouse folder (download directory), for display
 	Log         *slog.Logger
 	Version     string
 	Web         fs.FS  // compiled UI (content of web/build), may be empty
@@ -79,6 +80,7 @@ func (s *Server) routes() {
 	private("GET /api/v1/events", s.handler(s.events))
 	if s.Queue != nil {
 		s.queueRoutes(private)
+		s.warehouseRoutes(private)
 		s.postprocessRoutes(private)
 	}
 	if s.Queue != nil && s.Accounts != nil && s.Carriers != nil {

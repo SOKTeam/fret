@@ -377,3 +377,42 @@ func TestCarriersAPI(t *testing.T) {
 		t.Errorf("availability = %+v", out.Results)
 	}
 }
+
+func TestWarehouseAPI(t *testing.T) {
+	e := newEnv(t, config.AuthNone)
+
+	var page queue.WarehousePage
+	if code := e.do("GET", "/api/v1/warehouse?q=FR-0001&period=30d&limit=10", "", &page); code != 200 || page.Total != 0 || page.Packages == nil {
+		t.Errorf("empty warehouse = %d %+v", code, page)
+	}
+	if code := e.do("GET", "/api/v1/warehouse?period=1y", "", nil); code != 400 {
+		t.Errorf("unknown period = %d", code)
+	}
+	if code := e.do("GET", "/api/v1/warehouse?limit=-1", "", nil); code != 400 {
+		t.Errorf("negative limit = %d", code)
+	}
+	var stock queue.Stock
+	if code := e.do("GET", "/api/v1/warehouse/stock", "", &stock); code != 200 || stock.Stored.Parcels != 0 || stock.Dirs == nil {
+		t.Errorf("stock = %d %+v", code, stock)
+	}
+
+	// A shipment still at the dock cannot be stored; an unknown one is not found.
+	var pkg queue.PackageView
+	e.do("POST", "/api/v1/packages", `{"links":["https://example.com/a.zip"]}`, &pkg)
+	var apiErr struct {
+		Error struct{ Code string } `json:"error"`
+	}
+	if code := e.do("POST", "/api/v1/packages/"+itoa(pkg.ID)+"/store", "", &apiErr); code != 409 || apiErr.Error.Code != "not_storable" {
+		t.Errorf("store a waiting shipment = %d %+v", code, apiErr)
+	}
+	if code := e.do("POST", "/api/v1/packages/9999/store", "", nil); code != 404 {
+		t.Errorf("store an unknown shipment = %d", code)
+	}
+	var stored struct{ Stored int }
+	if code := e.do("POST", "/api/v1/warehouse/store", "", &stored); code != 200 || stored.Stored != 0 {
+		t.Errorf("store delivered = %d %+v", code, stored)
+	}
+	if code := e.do("DELETE", "/api/v1/packages/"+itoa(pkg.ID)+"?files=true", "", nil); code != 204 {
+		t.Errorf("delete with files = %d", code)
+	}
+}

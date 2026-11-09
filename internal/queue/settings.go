@@ -19,10 +19,14 @@ type Settings struct {
 	SpeedLimit int64    `json:"speedLimit"` // gauge in bytes/s, 0 = unlimited
 	Segments   int      `json:"segments"`   // maximum parallel segments per file
 	Schedule   []Window `json:"schedule"`   // dock hours
+	StoreAfter int      `json:"storeAfter"` // hours before a delivered shipment is stored in the warehouse, 0 = never
 }
 
 // DefaultSettings are the settings of a new dock.
-var DefaultSettings = Settings{Open: true, Slots: 3, SpeedLimit: 0, Segments: 4, Schedule: []Window{}}
+var DefaultSettings = Settings{Open: true, Slots: 3, SpeedLimit: 0, Segments: 4, Schedule: []Window{}, StoreAfter: 24}
+
+// MaxStoreAfter bounds the storing delay: 30 days.
+const MaxStoreAfter = 720
 
 // SettingsError reports an out-of-bounds setting.
 type SettingsError struct{ Msg string }
@@ -40,6 +44,8 @@ func (s Settings) Validate() error {
 		return &SettingsError{"the gauge cannot be negative"}
 	case s.SpeedLimit > 0 && s.SpeedLimit < 64<<10:
 		return &SettingsError{"the gauge must be at least 64 kB/s (or 0 for unlimited)"}
+	case s.StoreAfter < 0 || s.StoreAfter > MaxStoreAfter:
+		return &SettingsError{"the storing delay must be between 0 (never) and 720 hours"}
 	case len(s.Schedule) > 50:
 		return &SettingsError{"50 schedule windows at most"}
 	}

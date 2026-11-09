@@ -37,6 +37,20 @@ func (q *Queries) AddFileEvent(ctx context.Context, arg AddFileEventParams) erro
 	return err
 }
 
+const addUnpackedItem = `-- name: AddUnpackedItem :exec
+INSERT INTO unpacked_items (package_id, path) VALUES (?, ?)
+`
+
+type AddUnpackedItemParams struct {
+	PackageID int64
+	Path      string
+}
+
+func (q *Queries) AddUnpackedItem(ctx context.Context, arg AddUnpackedItemParams) error {
+	_, err := q.db.ExecContext(ctx, addUnpackedItem, arg.PackageID, arg.Path)
+	return err
+}
+
 const clearPackageUnpackErrors = `-- name: ClearPackageUnpackErrors :exec
 UPDATE files SET unpack_error = '' WHERE package_id = ? AND unpacked = 0
 `
@@ -44,6 +58,37 @@ UPDATE files SET unpack_error = '' WHERE package_id = ? AND unpacked = 0
 func (q *Queries) ClearPackageUnpackErrors(ctx context.Context, packageID int64) error {
 	_, err := q.db.ExecContext(ctx, clearPackageUnpackErrors, packageID)
 	return err
+}
+
+const countStoredPackages = `-- name: CountStoredPackages :one
+SELECT COUNT(*) FROM packages p
+WHERE p.stored_at > 0
+  AND p.stored_at >= ?1
+  AND (?2 = '' OR instr(lower(p.name), ?2) > 0 OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id
+          AND (instr(lower(f.name), ?2) > 0 OR instr(lower(f.url), ?2) > 0
+               OR f.id = ?3)))
+  AND (?4 = '' OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id AND f.hoster = ?4))
+`
+
+type CountStoredPackagesParams struct {
+	Since  int64
+	Needle interface{}
+	FileID int64
+	Hoster interface{}
+}
+
+func (q *Queries) CountStoredPackages(ctx context.Context, arg CountStoredPackagesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countStoredPackages,
+		arg.Since,
+		arg.Needle,
+		arg.FileID,
+		arg.Hoster,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createFile = `-- name: CreateFile :one
@@ -108,7 +153,7 @@ const createPackage = `-- name: CreatePackage :one
 
 INSERT INTO packages (name, dest_dir, priority, password, held, source, position, created_at)
 VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM packages), ?)
-RETURNING id, name, dest_dir, priority, password, position, created_at, held, source
+RETURNING id, name, dest_dir, priority, password, position, created_at, held, source, stored_at
 `
 
 type CreatePackageParams struct {
@@ -144,6 +189,7 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		&i.CreatedAt,
 		&i.Held,
 		&i.Source,
+		&i.StoredAt,
 	)
 	return i, err
 }
@@ -173,6 +219,28 @@ DELETE FROM segments WHERE file_id = ?
 func (q *Queries) DeleteSegments(ctx context.Context, fileID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteSegments, fileID)
 	return err
+}
+
+const deliveredSince = `-- name: DeliveredSince :one
+SELECT
+  CAST(COUNT(DISTINCT f.id) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
+FROM files f
+WHERE f.status = 'finished' AND EXISTS (
+  SELECT 1 FROM file_events e WHERE e.file_id = f.id AND e.code = 'delivered' AND e.created_at >= ?)
+`
+
+type DeliveredSinceRow struct {
+	Parcels int64
+	Bytes   int64
+}
+
+// Parcels delivered since a time (tracking event "delivered"), and their weight.
+func (q *Queries) DeliveredSince(ctx context.Context, createdAt int64) (DeliveredSinceRow, error) {
+	row := q.db.QueryRowContext(ctx, deliveredSince, createdAt)
+	var i DeliveredSinceRow
+	err := row.Scan(&i.Parcels, &i.Bytes)
+	return i, err
 }
 
 const findActiveFileByURL = `-- name: FindActiveFileByURL :one
@@ -222,7 +290,7 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 }
 
 const getPackage = `-- name: GetPackage :one
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source FROM packages WHERE id = ?
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at FROM packages WHERE id = ?
 `
 
 func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
@@ -238,6 +306,7 @@ func (q *Queries) GetPackage(ctx context.Context, id int64) (Package, error) {
 		&i.CreatedAt,
 		&i.Held,
 		&i.Source,
+		&i.StoredAt,
 	)
 	return i, err
 }
@@ -265,47 +334,14 @@ func (q *Queries) InsertSegment(ctx context.Context, arg InsertSegmentParams) er
 	return err
 }
 
-const listFileEvents = `-- name: ListFileEvents :many
-SELECT id, file_id, status, message, created_at, code, args FROM file_events WHERE file_id = ? ORDER BY id
+const listDockFiles = `-- name: ListDockFiles :many
+SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files
+WHERE package_id IN (SELECT id FROM packages WHERE stored_at = 0)
+ORDER BY package_id, position, id
 `
 
-func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent, error) {
-	rows, err := q.db.QueryContext(ctx, listFileEvents, fileID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []FileEvent{}
-	for rows.Next() {
-		var i FileEvent
-		if err := rows.Scan(
-			&i.ID,
-			&i.FileID,
-			&i.Status,
-			&i.Message,
-			&i.CreatedAt,
-			&i.Code,
-			&i.Args,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listFiles = `-- name: ListFiles :many
-SELECT id, package_id, url, name, size, received, hoster, debrid, status, error, checksum, resolved_url, attempts, wait_until, position, created_at, updated_at, unpacked, unpack_error, subdir FROM files ORDER BY package_id, position, id
-`
-
-func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
-	rows, err := q.db.QueryContext(ctx, listFiles)
+func (q *Queries) ListDockFiles(ctx context.Context) ([]File, error) {
+	rows, err := q.db.QueryContext(ctx, listDockFiles)
 	if err != nil {
 		return nil, err
 	}
@@ -334,6 +370,80 @@ func (q *Queries) ListFiles(ctx context.Context) ([]File, error) {
 			&i.Unpacked,
 			&i.UnpackError,
 			&i.Subdir,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDockPackages = `-- name: ListDockPackages :many
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at FROM packages WHERE stored_at = 0 ORDER BY position, id
+`
+
+// Packages on the dock (not stored in the warehouse).
+func (q *Queries) ListDockPackages(ctx context.Context) ([]Package, error) {
+	rows, err := q.db.QueryContext(ctx, listDockPackages)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Package{}
+	for rows.Next() {
+		var i Package
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DestDir,
+			&i.Priority,
+			&i.Password,
+			&i.Position,
+			&i.CreatedAt,
+			&i.Held,
+			&i.Source,
+			&i.StoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFileEvents = `-- name: ListFileEvents :many
+SELECT id, file_id, status, message, created_at, code, args FROM file_events WHERE file_id = ? ORDER BY id
+`
+
+func (q *Queries) ListFileEvents(ctx context.Context, fileID int64) ([]FileEvent, error) {
+	rows, err := q.db.QueryContext(ctx, listFileEvents, fileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FileEvent{}
+	for rows.Next() {
+		var i FileEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.FileID,
+			&i.Status,
+			&i.Message,
+			&i.CreatedAt,
+			&i.Code,
+			&i.Args,
 		); err != nil {
 			return nil, err
 		}
@@ -454,43 +564,6 @@ func (q *Queries) ListPackageFiles(ctx context.Context, packageID int64) ([]File
 	return items, nil
 }
 
-const listPackages = `-- name: ListPackages :many
-SELECT id, name, dest_dir, priority, password, position, created_at, held, source FROM packages ORDER BY position, id
-`
-
-func (q *Queries) ListPackages(ctx context.Context) ([]Package, error) {
-	rows, err := q.db.QueryContext(ctx, listPackages)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Package{}
-	for rows.Next() {
-		var i Package
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.DestDir,
-			&i.Priority,
-			&i.Password,
-			&i.Position,
-			&i.CreatedAt,
-			&i.Held,
-			&i.Source,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listSegments = `-- name: ListSegments :many
 
 SELECT file_id, idx, start, "end", received FROM segments WHERE file_id = ? ORDER BY idx
@@ -526,6 +599,112 @@ func (q *Queries) ListSegments(ctx context.Context, fileID int64) ([]Segment, er
 	return items, nil
 }
 
+const listStorable = `-- name: ListStorable :many
+
+SELECT p.id, CAST(MAX(f.updated_at) AS INTEGER) AS last_change
+FROM packages p JOIN files f ON f.package_id = p.id
+WHERE p.stored_at = 0
+GROUP BY p.id
+HAVING SUM(CASE WHEN f.status IN ('finished', 'duplicate') THEN 0 ELSE 1 END) = 0
+`
+
+type ListStorableRow struct {
+	ID         int64
+	LastChange int64
+}
+
+// ---------- Warehouse ----------
+// Packages on the dock whose files are all delivered (or already in the warehouse), with the time
+// of their last change.
+func (q *Queries) ListStorable(ctx context.Context) ([]ListStorableRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStorable)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStorableRow{}
+	for rows.Next() {
+		var i ListStorableRow
+		if err := rows.Scan(&i.ID, &i.LastChange); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoredPackages = `-- name: ListStoredPackages :many
+SELECT id, name, dest_dir, priority, password, position, created_at, held, source, stored_at FROM packages p
+WHERE p.stored_at > 0
+  AND p.stored_at >= ?1
+  AND (?2 = '' OR instr(lower(p.name), ?2) > 0 OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id
+          AND (instr(lower(f.name), ?2) > 0 OR instr(lower(f.url), ?2) > 0
+               OR f.id = ?3)))
+  AND (?4 = '' OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id AND f.hoster = ?4))
+ORDER BY p.stored_at DESC, p.id DESC
+LIMIT ?6 OFFSET ?5
+`
+
+type ListStoredPackagesParams struct {
+	Since  int64
+	Needle interface{}
+	FileID int64
+	Hoster interface{}
+	Off    int64
+	Lim    int64
+}
+
+// Stored packages, most recent first. needle (lower case, empty for any) is searched in the package
+// name, the file names and links or a parcel number (file_id, 0 for none); hoster filters on a carrier.
+func (q *Queries) ListStoredPackages(ctx context.Context, arg ListStoredPackagesParams) ([]Package, error) {
+	rows, err := q.db.QueryContext(ctx, listStoredPackages,
+		arg.Since,
+		arg.Needle,
+		arg.FileID,
+		arg.Hoster,
+		arg.Off,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Package{}
+	for rows.Next() {
+		var i Package
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DestDir,
+			&i.Priority,
+			&i.Password,
+			&i.Position,
+			&i.CreatedAt,
+			&i.Held,
+			&i.Source,
+			&i.StoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnpackCandidates = `-- name: ListUnpackCandidates :many
 SELECT DISTINCT package_id FROM files
 WHERE status = 'finished' AND unpacked = 0 AND unpack_error = ''
@@ -545,6 +724,33 @@ func (q *Queries) ListUnpackCandidates(ctx context.Context) ([]int64, error) {
 			return nil, err
 		}
 		items = append(items, package_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnpackedItems = `-- name: ListUnpackedItems :many
+SELECT path FROM unpacked_items WHERE package_id = ?
+`
+
+func (q *Queries) ListUnpackedItems(ctx context.Context, packageID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listUnpackedItems, packageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -797,6 +1003,46 @@ func (q *Queries) SetSegmentReceived(ctx context.Context, arg SetSegmentReceived
 	return err
 }
 
+const storePackage = `-- name: StorePackage :execrows
+UPDATE packages SET stored_at = ? WHERE id = ? AND stored_at = 0
+`
+
+type StorePackageParams struct {
+	StoredAt int64
+	ID       int64
+}
+
+func (q *Queries) StorePackage(ctx context.Context, arg StorePackageParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, storePackage, arg.StoredAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const storedTotals = `-- name: StoredTotals :one
+SELECT
+  CAST((SELECT COUNT(*) FROM packages WHERE stored_at > 0) AS INTEGER) AS shipments,
+  CAST(COUNT(f.id) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
+FROM files f JOIN packages p ON p.id = f.package_id
+WHERE p.stored_at > 0 AND f.status = 'finished'
+`
+
+type StoredTotalsRow struct {
+	Shipments int64
+	Parcels   int64
+	Bytes     int64
+}
+
+// Stored shipments, their delivered parcels and weight.
+func (q *Queries) StoredTotals(ctx context.Context) (StoredTotalsRow, error) {
+	row := q.db.QueryRowContext(ctx, storedTotals)
+	var i StoredTotalsRow
+	err := row.Scan(&i.Shipments, &i.Parcels, &i.Bytes)
+	return i, err
+}
+
 const updatePackage = `-- name: UpdatePackage :exec
 UPDATE packages SET name = ?, priority = ? WHERE id = ?
 `
@@ -810,4 +1056,45 @@ type UpdatePackageParams struct {
 func (q *Queries) UpdatePackage(ctx context.Context, arg UpdatePackageParams) error {
 	_, err := q.db.ExecContext(ctx, updatePackage, arg.Name, arg.Priority, arg.ID)
 	return err
+}
+
+const weightByFolder = `-- name: WeightByFolder :many
+SELECT p.dest_dir,
+  CAST(COUNT(DISTINCT p.id) AS INTEGER) AS shipments,
+  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
+FROM packages p JOIN files f ON f.package_id = p.id
+WHERE f.status = 'finished'
+GROUP BY p.dest_dir
+ORDER BY bytes DESC
+LIMIT ?
+`
+
+type WeightByFolderRow struct {
+	DestDir   string
+	Shipments int64
+	Bytes     int64
+}
+
+// Weight of the delivered parcels per warehouse folder, heaviest first.
+func (q *Queries) WeightByFolder(ctx context.Context, limit int64) ([]WeightByFolderRow, error) {
+	rows, err := q.db.QueryContext(ctx, weightByFolder, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WeightByFolderRow{}
+	for rows.Next() {
+		var i WeightByFolderRow
+		if err := rows.Scan(&i.DestDir, &i.Shipments, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

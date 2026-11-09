@@ -184,11 +184,11 @@ func defaultPackageName(links []string) string {
 
 // Snapshot returns the full state of the queue.
 func (m *Manager) Snapshot(ctx context.Context) (Snapshot, error) {
-	pkgs, err := m.st.ListPackages(ctx)
+	pkgs, err := m.st.ListDockPackages(ctx)
 	if err != nil {
 		return Snapshot{}, err
 	}
-	files, err := m.st.ListFiles(ctx)
+	files, err := m.st.ListDockFiles(ctx)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -475,7 +475,7 @@ func (m *Manager) UpdatePackage(ctx context.Context, id int64, u PackageUpdate) 
 			return nil
 		}
 		// Full renumbering: the package takes the requested place, the others shift.
-		all, err := q.ListPackages(ctx)
+		all, err := q.ListDockPackages(ctx)
 		if err != nil {
 			return err
 		}

@@ -74,6 +74,7 @@ type Package struct {
 	CreatedAt int64
 	Held      int64
 	Source    string
+	StoredAt  int64
 }
 
 type Segment struct {
@@ -95,4 +96,9 @@ type Setting struct {
 	Key       string
 	Value     string
 	UpdatedAt int64
+}
+
+type UnpackedItem struct {
+	PackageID int64
+	Path      string
 }

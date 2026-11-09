@@ -40,6 +40,7 @@ type PackageView struct {
 	Held      bool          `json:"held"`   // collected, awaiting confirmation
 	Source    string        `json:"source"` // origin: "" (typed in), "collect"
 	CreatedAt time.Time     `json:"createdAt"`
+	StoredAt  *time.Time    `json:"storedAt"` // stored in the warehouse, null while on the dock
 	Files     []FileView    `json:"files"`
 }
 
@@ -113,8 +114,13 @@ func fileView(f db.File) FileView {
 }
 
 func packageView(p db.Package) PackageView {
-	return PackageView{
+	v := PackageView{
 		ID: p.ID, Name: p.Name, Dir: p.DestDir, Priority: core.Priority(p.Priority),
 		Position: p.Position, Held: p.Held == 1, Source: p.Source, CreatedAt: unix(p.CreatedAt), Files: []FileView{},
 	}
+	if p.StoredAt > 0 {
+		t := unix(p.StoredAt)
+		v.StoredAt = &t
+	}
+	return v
 }

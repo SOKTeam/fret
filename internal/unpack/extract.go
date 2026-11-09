@@ -29,6 +29,7 @@ var (
 type Result struct {
 	Files int
 	Bytes int64
+	Items []string // top-level names placed in the destination (renamed "name (2)" if taken)
 }
 
 // Progress receives progress in decompressed bytes (total -1 if unknown).
@@ -78,9 +79,11 @@ func Extract(ctx context.Context, set Set, dir, dest, password string, progress 
 	if err != nil {
 		return Result{}, err
 	}
-	if err := moveAll(tmp, dest); err != nil {
+	items, err := moveAll(tmp, dest)
+	if err != nil {
 		return Result{}, err
 	}
+	res.Items = items
 	return res, nil
 }
 
@@ -309,18 +312,20 @@ func sevenError(err error, password string) error {
 // ---------- Final move ----------
 
 // moveAll moves the content of tmp into dest without overwriting: a taken name becomes "name (2).ext".
-func moveAll(tmp, dest string) error {
+func moveAll(tmp, dest string) ([]string, error) {
 	items, err := os.ReadDir(tmp)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	placed := make([]string, 0, len(items))
 	for _, it := range items {
 		target := freeName(dest, it.Name())
 		if err := os.Rename(filepath.Join(tmp, it.Name()), target); err != nil {
-			return err
+			return placed, err
 		}
+		placed = append(placed, filepath.Base(target))
 	}
-	return nil
+	return placed, nil
 }
 
 func freeName(dir, name string) string {

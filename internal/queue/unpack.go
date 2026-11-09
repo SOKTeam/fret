@@ -208,6 +208,13 @@ func (m *Manager) unpackSet(ctx context.Context, pkg db.Package, subdir string, 
 	now := m.now().Unix()
 	switch {
 	case err == nil:
+		// What the unpacking placed is recorded, so that deleting the shipment's files removes it.
+		for _, it := range res.Items {
+			rel := filepath.ToSlash(filepath.Join(pkg.DestDir, subdir, it))
+			if aerr := m.st.AddUnpackedItem(bg, db.AddUnpackedItemParams{PackageID: pkg.ID, Path: rel}); aerr != nil {
+				m.log.Error("unpacking: recording the unpacked items", "package", pkg.ID, "err", aerr)
+			}
+		}
 		ev := msg("unpacked", fmt.Sprintf("Unpacked: %d file%s", res.Files, plural(res.Files)), "count", fmt.Sprint(res.Files))
 		for _, f := range vols {
 			_ = m.st.SetFileUnpack(bg, db.SetFileUnpackParams{Unpacked: 1, UpdatedAt: now, ID: f.ID})

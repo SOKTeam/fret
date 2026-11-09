@@ -36,6 +36,7 @@ const (
 	EventState          = "queue.state"     // State
 	EventProgress       = "progress"        // ProgressEvent
 	EventReordered      = "queue.reordered" // {}: package order changed, reload the queue
+	EventPackageStored  = "package.stored"  // {id}: the package left the dock for the warehouse
 )
 
 // Reasons a transfer stops, passed through context.Cause.
@@ -50,6 +51,7 @@ var (
 var (
 	ErrNotFound      = errors.New("not found")
 	ErrInvalidAction = errors.New("action not possible in this state")
+	ErrNotStorable   = errors.New("the shipment still has parcels that are not delivered")
 )
 
 // Options configures the manager.
@@ -213,10 +215,13 @@ func (m *Manager) Run(ctx context.Context) error {
 	tick := time.NewTicker(time.Second)
 	progress := time.NewTicker(m.opts.ProgressInterval)
 	persist := time.NewTicker(m.opts.PersistInterval)
+	storing := time.NewTicker(time.Minute)
 	defer tick.Stop()
 	defer progress.Stop()
 	defer persist.Stop()
+	defer storing.Stop()
 
+	m.storeDue(ctx)
 	m.schedule(ctx)
 	for {
 		select {
@@ -233,6 +238,8 @@ func (m *Manager) Run(ctx context.Context) error {
 			m.publishProgress()
 		case <-persist.C:
 			m.persistAll(ctx)
+		case <-storing.C:
+			m.storeDue(ctx)
 		}
 	}
 }

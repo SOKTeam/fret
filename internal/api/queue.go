@@ -39,6 +39,8 @@ func queueError(err error) error {
 		return nil
 	case errors.Is(err, queue.ErrNotFound):
 		return errNotFound
+	case errors.Is(err, queue.ErrNotStorable):
+		return errorf(http.StatusConflict, "not_storable", "the shipment still has parcels that are not delivered")
 	case errors.Is(err, queue.ErrInvalidAction), errors.As(err, &trans):
 		return errorf(http.StatusConflict, "invalid_state", "action not possible in the file's current state")
 	case errors.As(err, &input):
@@ -122,7 +124,12 @@ func (s *Server) deletePackage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Queue.DeletePackage(r.Context(), id); err != nil {
+	// ?files=true also deletes what the shipment put in the warehouse.
+	del := s.Queue.DeletePackage
+	if r.URL.Query().Get("files") == "true" {
+		del = s.Queue.DeletePackageFiles
+	}
+	if err := del(r.Context(), id); err != nil {
 		return queueError(err)
 	}
 	w.WriteHeader(http.StatusNoContent)

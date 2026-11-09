@@ -20,8 +20,9 @@ WHERE status = 'finished' AND unpacked = 0 AND unpack_error = '';
 -- name: GetPackage :one
 SELECT * FROM packages WHERE id = ?;
 
--- name: ListPackages :many
-SELECT * FROM packages ORDER BY position, id;
+-- name: ListDockPackages :many
+-- Packages on the dock (not stored in the warehouse).
+SELECT * FROM packages WHERE stored_at = 0 ORDER BY position, id;
 
 -- name: UpdatePackage :exec
 UPDATE packages SET name = ?, priority = ? WHERE id = ?;
@@ -42,8 +43,10 @@ RETURNING *;
 -- name: GetFile :one
 SELECT * FROM files WHERE id = ?;
 
--- name: ListFiles :many
-SELECT * FROM files ORDER BY package_id, position, id;
+-- name: ListDockFiles :many
+SELECT * FROM files
+WHERE package_id IN (SELECT id FROM packages WHERE stored_at = 0)
+ORDER BY package_id, position, id;
 
 -- name: ListPackageFiles :many
 SELECT * FROM files WHERE package_id = ? ORDER BY position, id;
@@ -56,10 +59,10 @@ SELECT * FROM files WHERE status IN (sqlc.slice('statuses')) ORDER BY id;
 SELECT f.* FROM files f
 JOIN packages p ON p.id = f.package_id
 WHERE f.status = 'queued' AND p.held = 0
-  AND (p.priority != 'night' OR sqlc.arg(allow_night) = 1)
+  AND (p.priority != 'night' OR @allow_night = 1)
 ORDER BY CASE p.priority WHEN 'express' THEN 0 WHEN 'standard' THEN 1 ELSE 2 END,
          p.position, f.position, f.id
-LIMIT sqlc.arg(max_files);
+LIMIT @max_files;
 
 -- name: FindActiveFileByURL :one
 -- Same link already queued or delivered (excluding duplicates and returns): duplicate detection on add.
@@ -114,3 +117,78 @@ UPDATE files SET unpacked = ?, unpack_error = ?, updated_at = ? WHERE id = ?;
 
 -- name: ClearPackageUnpackErrors :exec
 UPDATE files SET unpack_error = '' WHERE package_id = ? AND unpacked = 0;
+
+-- ---------- Warehouse ----------
+
+-- name: ListStorable :many
+-- Packages on the dock whose files are all delivered (or already in the warehouse), with the time
+-- of their last change.
+SELECT p.id, CAST(MAX(f.updated_at) AS INTEGER) AS last_change
+FROM packages p JOIN files f ON f.package_id = p.id
+WHERE p.stored_at = 0
+GROUP BY p.id
+HAVING SUM(CASE WHEN f.status IN ('finished', 'duplicate') THEN 0 ELSE 1 END) = 0;
+
+-- name: StorePackage :execrows
+UPDATE packages SET stored_at = ? WHERE id = ? AND stored_at = 0;
+
+-- name: ListStoredPackages :many
+-- Stored packages, most recent first. needle (lower case, empty for any) is searched in the package
+-- name, the file names and links or a parcel number (file_id, 0 for none); hoster filters on a carrier.
+SELECT * FROM packages p
+WHERE p.stored_at > 0
+  AND p.stored_at >= @since
+  AND (@needle = '' OR instr(lower(p.name), @needle) > 0 OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id
+          AND (instr(lower(f.name), @needle) > 0 OR instr(lower(f.url), @needle) > 0
+               OR f.id = @file_id)))
+  AND (@hoster = '' OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id AND f.hoster = @hoster))
+ORDER BY p.stored_at DESC, p.id DESC
+LIMIT @lim OFFSET @off;
+
+-- name: CountStoredPackages :one
+SELECT COUNT(*) FROM packages p
+WHERE p.stored_at > 0
+  AND p.stored_at >= @since
+  AND (@needle = '' OR instr(lower(p.name), @needle) > 0 OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id
+          AND (instr(lower(f.name), @needle) > 0 OR instr(lower(f.url), @needle) > 0
+               OR f.id = @file_id)))
+  AND (@hoster = '' OR EXISTS (
+        SELECT 1 FROM files f WHERE f.package_id = p.id AND f.hoster = @hoster));
+
+-- name: StoredTotals :one
+-- Stored shipments, their delivered parcels and weight.
+SELECT
+  CAST((SELECT COUNT(*) FROM packages WHERE stored_at > 0) AS INTEGER) AS shipments,
+  CAST(COUNT(f.id) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
+FROM files f JOIN packages p ON p.id = f.package_id
+WHERE p.stored_at > 0 AND f.status = 'finished';
+
+-- name: DeliveredSince :one
+-- Parcels delivered since a time (tracking event "delivered"), and their weight.
+SELECT
+  CAST(COUNT(DISTINCT f.id) AS INTEGER) AS parcels,
+  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
+FROM files f
+WHERE f.status = 'finished' AND EXISTS (
+  SELECT 1 FROM file_events e WHERE e.file_id = f.id AND e.code = 'delivered' AND e.created_at >= ?);
+
+-- name: WeightByFolder :many
+-- Weight of the delivered parcels per warehouse folder, heaviest first.
+SELECT p.dest_dir,
+  CAST(COUNT(DISTINCT p.id) AS INTEGER) AS shipments,
+  CAST(COALESCE(SUM(CASE WHEN f.size > 0 THEN f.size ELSE 0 END), 0) AS INTEGER) AS bytes
+FROM packages p JOIN files f ON f.package_id = p.id
+WHERE f.status = 'finished'
+GROUP BY p.dest_dir
+ORDER BY bytes DESC
+LIMIT ?;
+
+-- name: AddUnpackedItem :exec
+INSERT INTO unpacked_items (package_id, path) VALUES (?, ?);
+
+-- name: ListUnpackedItems :many
+SELECT path FROM unpacked_items WHERE package_id = ?;
