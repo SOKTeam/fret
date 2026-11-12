@@ -1,0 +1,18 @@
+# Documentation site: built with Kiln from docs.yml and docs/, published on GitHub Pages from main.
+# Repository settings › Pages › Source must be "GitHub Actions".
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "docs.yml", "CHANGELOG.md", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  docs:
+    uses: Laidwin/kiln/.github/workflows/pages.yml@v1
