@@ -1,0 +1,43 @@
+# Upgrading
+
+Fret follows [semantic versioning](https://semver.org/): a `1.x` release never breaks your setup; a
+change that needs your attention only comes with a new major version, and is described in the
+[changelog](../project/changelog.md).
+
+## With Docker Compose
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+To stay on a minor version, pin the tag: `ghcr.io/laidwin/fret:1.0` receives the `1.0.x` fixes only.
+
+## With Docker
+
+```sh
+docker pull ghcr.io/laidwin/fret:latest
+docker stop fret && docker rm fret
+docker run -d --name fret … ghcr.io/laidwin/fret:latest   # same options as before
+```
+
+Your data is in the volumes: removing the container does not remove it.
+
+## With the binary
+
+Download the new archive, replace the `fret` program, and restart Fret (`sudo systemctl restart fret`
+with systemd).
+
+## What happens at startup
+
+- The database is **migrated automatically**, step by step, each step in its own transaction.
+- Parcels that were in transit go back to the dock and **resume where they were**.
+- `fret version` and **Settings › About** show the running version.
+
+Downgrading is not supported: a database migrated by a newer version may not work with an older one.
+Take a [backup](backup.md) before a major upgrade.
+
+## Before you upgrade
+
+Read the [changelog](../project/changelog.md) for the versions between yours and the new one, especially
+the **Changed** sections.

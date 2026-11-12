@@ -1,0 +1,111 @@
+# Development
+
+Fret is a Go program with a SvelteKit interface embedded in it. This page sets up a working copy and
+lists the rules of the repository. Read [CONTRIBUTING.md](https://github.com/laidwin/fret/blob/main/CONTRIBUTING.md)
+before opening a pull request.
+
+## Requirements
+
+| Tool | Version | For |
+| --- | --- | --- |
+| [Go](https://go.dev) | 1.27 | The program |
+| [Node.js](https://nodejs.org) | 24 | The interface |
+| [pnpm](https://pnpm.io) | 12 (`corepack enable` installs the pinned version) | JavaScript dependencies |
+| [sqlc](https://sqlc.dev) | 1.31 | Database access code |
+| [golangci-lint](https://golangci-lint.run) | 2 | Go linting |
+| Docker | any recent | Building the image and this documentation (optional) |
+
+## Running Fret from the sources
+
+```sh
+git clone https://github.com/laidwin/fret.git
+cd fret
+make dev-api   # terminal 1: the API on http://localhost:8080 (data in ./data, warehouse ./downloads)
+make dev-web   # terminal 2: the interface on http://localhost:5173, with hot reload
+```
+
+Open <http://localhost:5173>: the development server sends the API calls to the Go program.
+
+## Make targets
+
+`make help` lists them all.
+
+| Target | Does |
+| --- | --- |
+| `make dev-api` | Runs the API in development (debug logs) |
+| `make dev-web` | Runs the interface with hot reload on `:5173` |
+| `make test` | Runs the Go tests with the race detector |
+| `make lint` | golangci-lint, svelte-check, ESLint and Prettier |
+| `make fmt` | Formats the Go code and the interface |
+| `make sqlc` | Regenerates the database code from `internal/store/queries` |
+| `make build` | Builds the interface, then the full binary into `bin/fret` |
+| `make run` | Builds, then runs Fret |
+| `make docker` | Builds the local image `fret:dev` |
+| `make docs-dev` | Runs this documentation on `:4321`, with live reload (Docker) |
+| `make docs` | Builds this documentation into `site/` (Docker) |
+| `make clean` | Deletes the build output |
+
+## Repository layout
+
+```txt
+cmd/fret/          entry point: serve, add, status, healthcheck, version
+internal/          the Go packages, described in Architecture
+web/               the SvelteKit interface (built into web/build, embedded in the binary)
+docs/              this documentation, its assets, the OpenAPI description and the brand
+docs.yml           configuration of the documentation site
+.github/           CI, release, documentation, issue templates
+```
+
+See [Architecture](architecture.md) for the inside of `internal/`.
+
+## Rules
+
+- **Everything in English**: code, comments, logs, API errors, documentation, tests. The only exception
+  is the French dictionary of the interface, `web/src/lib/i18n/fr.ts`.
+- **Technical words in the code and the API** (`Package`, `File`, `Hoster`, `Debrid`, `Queue`); the
+  **Fret lexicon** (shipment, parcel, carrier, dock…) only in displayed text, through
+  `web/src/lib/i18n/en.ts` (the reference) and `fr.ts`. A new key goes into both files: TypeScript
+  refuses a missing one.
+- **English URLs**, for the interface and for the API.
+- **SQL** lives in `internal/store/queries/*.sql`, in ASCII only (sqlc miscounts multi-byte
+  characters), then `make sqlc`. Every schema change is a new numbered migration in
+  `internal/store/migrations/`; a published migration is never edited.
+- **Tests**: every behaviour of the dock, the downloader or a plugin has its test. External services are
+  imitated with `httptest`, never called.
+- **API changes** update `docs/api/openapi.yaml` and the TypeScript types of `web/src/lib/api.ts`, which
+  are kept in sync by hand.
+- **User-visible changes** update this documentation and `CHANGELOG.md`.
+- **Before sending**: `make test lint` passes.
+
+## The interface
+
+- SvelteKit 3 and Svelte 5 (runes), TypeScript, built as static files (`adapter-static`) with a
+  `200.html` fallback that the Go program serves for every interface route.
+- Imports use the `#lib/…` alias; navigation goes through `resolve()` (an ESLint rule checks it).
+- The design tokens of `docs/brand/tokens.css` are the base of `web/src/app.css`. The visual
+  reference of every screen is `docs/brand/identity.html`; the identity is described in
+  [Brand](../brand/index.md).
+
+## The documentation
+
+This site is built with [Kiln](https://github.com/Laidwin/kiln) from the Markdown files of `docs/` and
+the settings of `docs.yml`: navigation, header links, the Fret palette and fonts, and
+`docs/assets/fret.css` for the stencil titles, the hazard band and the status stamps. Kiln runs in
+Docker, so the documentation needs no Node in the repository.
+
+```sh
+make docs-dev    # http://localhost:4321
+```
+
+The pages also read well on GitHub: links between pages are relative and point at `.md` files, notes
+are GitHub alerts (`> [!NOTE]`), and the title of a page is its `# Heading`. `CHANGELOG.md` is
+published as the changelog page.
+
+The [API reference](/api/) is generated from `docs/api/openapi.yaml`: edit the description there, its
+introduction included (`info.description`).
+
+## Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`,
+`docs:`, `refactor:`, `test:`, `build:`, `ci:`, with a scope when useful (`feat(carriers): …`). One pull
+request covers one topic.

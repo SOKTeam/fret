@@ -24,3 +24,6 @@ web/build/*
 *.db
 *.db-journal
 .env
+
+# Documentation site (built by Kiln)
+/site/

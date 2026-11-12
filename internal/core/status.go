@@ -8,7 +8,7 @@ import (
 )
 
 // Status is the state of a file (parcel) in the engine.
-// UI wording: docs/brand/DIRECTION.md, section "Statuses".
+// UI wording: docs/reference/statuses.md.
 type Status string
 
 const (

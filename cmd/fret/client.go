@@ -128,7 +128,7 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// statusLabels uses the English wording of docs/brand/DIRECTION.md.
+// statusLabels uses the English wording of docs/reference/statuses.md.
 var statusLabels = map[core.Status]string{
 	core.StatusQueued:      "At the dock",
 	core.StatusResolving:   "Picked up",

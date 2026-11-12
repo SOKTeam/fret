@@ -1,4 +1,4 @@
-// Engine statuses → Fret lexicon. Reference: docs/brand/DIRECTION.md, section "Statuses".
+// Engine statuses → Fret lexicon. Reference: docs/reference/statuses.md.
 
 import { t, type Key } from './i18n/index.svelte.ts';
 

@@ -56,7 +56,17 @@ sqlc: ## Regenerates the database access code from internal/store/queries
 docker: ## Builds the local Docker image fret:dev
 	docker build --build-arg VERSION=$(VERSION) -t fret:dev .
 
+KILN_IMAGE ?= ghcr.io/laidwin/kiln:v1
+
+.PHONY: docs
+docs: ## Builds the documentation site into site/ (Kiln, with Docker)
+	docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)":/project $(KILN_IMAGE) build
+
+.PHONY: docs-dev
+docs-dev: ## Runs the documentation site with live reload on :4321 (Kiln, with Docker)
+	docker run --rm -it -p 4321:4321 -v "$(CURDIR)":/project $(KILN_IMAGE) serve
+
 .PHONY: clean
 clean: ## Deletes build output
-	rm -rf bin web/.svelte-kit
+	rm -rf bin web/.svelte-kit site
 	find web/build -mindepth 1 ! -name .gitkeep -delete 2>/dev/null || true

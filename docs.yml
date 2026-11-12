@@ -1,0 +1,105 @@
+# Documentation site of Fret, built with Kiln (https://github.com/Laidwin/kiln).
+#   Preview: make docs-dev   (http://localhost:4321)
+#   Build:   make docs       (into site/)
+title: Fret
+description: Documentation of Fret, the self-hosted download manager where every file travels as a parcel.
+logo: docs/assets/fret-icon.svg
+accent: "#ffc400"
+social:
+  github: https://github.com/laidwin/fret
+
+# The identity of docs/brand/: asphalt and chalk, Big Shoulders Stencil and IBM Plex.
+theme:
+  dark:
+    background: "#111213"
+    surface: "#18191b"
+    text: "#efeee8"
+    mutedText: "#a3a199"
+    border: "#2f3033"
+  light:
+    background: "#ebebe6"
+    surface: "#f4f4f0"
+    text: "#111213"
+    mutedText: "#55544f"
+    border: "#cfcfc8"
+fonts:
+  heading:
+    - {
+        file: docs/assets/fonts/big-shoulders-stencil-display-800.woff2,
+        weight: 800,
+      }
+    - {
+        file: docs/assets/fonts/big-shoulders-stencil-display-900.woff2,
+        weight: 900,
+      }
+  body:
+    - { file: docs/assets/fonts/ibm-plex-sans-condensed-400.woff2, weight: 400 }
+    - { file: docs/assets/fonts/ibm-plex-sans-condensed-600.woff2, weight: 600 }
+    - { file: docs/assets/fonts/ibm-plex-sans-condensed-700.woff2, weight: 700 }
+  mono:
+    - { file: docs/assets/fonts/ibm-plex-mono-400.woff2, weight: 400 }
+    - { file: docs/assets/fonts/ibm-plex-mono-700.woff2, weight: 700 }
+css: docs/assets/fret.css
+
+nav:
+  - { label: Guide, link: /guide/what-is-fret/ }
+  - { label: Operate, link: /operate/configuration/ }
+  - { label: Reference, link: /reference/cli/ }
+  - { label: API, link: /api/ }
+  - { label: Contribute, link: /contribute/development/ }
+  - label: "1.0"
+    items:
+      - { label: Changelog, link: /project/changelog/ }
+      - { label: Roadmap, link: /project/roadmap/ }
+      - { label: Releases, link: https://github.com/laidwin/fret/releases }
+
+include:
+  - { file: CHANGELOG.md, slug: project/changelog }
+
+api:
+  openapi: docs/api/openapi.yaml
+  server: http://localhost:8080
+
+sidebar:
+  - label: Getting started
+    items:
+      - guide/what-is-fret
+      - guide/installation
+      - guide/first-shipment
+  - label: Using Fret
+    items:
+      - use/dock
+      - use/new-shipment
+      - use/parcels
+      - use/carriers
+      - use/warehouse
+      - use/unpacking
+      - use/collection
+      - use/dock-hours
+      - use/settings
+      - use/command-line
+  - label: Operating Fret
+    items:
+      - operate/configuration
+      - operate/reverse-proxy
+      - operate/security
+      - operate/backup
+      - operate/upgrading
+      - operate/troubleshooting
+  - label: Reference
+    items:
+      - reference/cli
+      - reference/statuses
+      - reference/services
+      - reference/glossary
+  - label: Contributing
+    items:
+      - contribute/development
+      - contribute/architecture
+      - contribute/plugins
+      - contribute/releasing
+      - brand
+  - label: Project
+    items:
+      - project/roadmap
+      - project/changelog
