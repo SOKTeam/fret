@@ -1,7 +1,7 @@
 # Installation
 
-Fret runs anywhere a single program can run: **Docker** (recommended) on Linux, a NAS or a Raspberry
-Pi, or **the binary** on Linux, macOS and Windows, on amd64 or arm64.
+Fret runs with **Docker** (recommended) on a server, a NAS, a Raspberry Pi or a desktop computer, or as
+**the binary** on Linux, on amd64 or arm64. On macOS and Windows, use Docker.
 
 Whatever the method, Fret needs two folders:
 
@@ -96,9 +96,9 @@ docker run -d --name fret --restart unless-stopped \
 
 ## Binary
 
-Download the archive for your system from the
-[releases](https://github.com/laidwin/fret/releases): `fret_<version>_<os>_<arch>.tar.gz` for Linux
-(`linux`) and macOS (`darwin`), `.zip` for Windows, on `amd64` or `arm64`. The archive holds the `fret`
+Download the archive for your processor from the
+[releases](https://github.com/laidwin/fret/releases): `fret_<version>_linux_amd64.tar.gz` (Intel or AMD)
+or `fret_<version>_linux_arm64.tar.gz` (Raspberry Pi, ARM servers). The archive holds the `fret`
 program, the license, the changelog and an example `compose.yaml`. `checksums.txt` lists the SHA-256 of
 every archive.
 
@@ -116,7 +116,7 @@ Fret creates both folders if they do not exist. Every option of `fret serve` is 
 
 ### As a systemd service
 
-On Linux, create a dedicated user, install the binary, then add a unit:
+Create a dedicated user, install the binary, then add a unit:
 
 ```sh
 sudo useradd --system --home-dir /var/lib/fret --create-home fret

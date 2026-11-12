@@ -88,8 +88,8 @@ volumes:
 docker compose up -d
 ```
 
-Open <http://localhost:8080>, choose your password, and send your first shipment. Binaries for Linux,
-macOS and Windows are on the [releases](https://github.com/laidwin/fret/releases) page.
+Open <http://localhost:8080>, choose your password, and send your first shipment. Linux binaries (amd64,
+arm64) are on the [releases](https://github.com/laidwin/fret/releases) page.
 
 Next: [installation options](https://laidwin.github.io/fret/guide/installation) (host folders, systemd),
 [your first shipment](https://laidwin.github.io/fret/guide/first-shipment), and

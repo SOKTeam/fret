@@ -11,15 +11,12 @@ builds:
     env: [CGO_ENABLED=0]
     flags: [-trimpath]
     ldflags: ["-s -w -X main.version={{ .Version }}"]
-    goos: [linux, darwin, windows]
+    goos: [linux] # Docker covers the rest; see docs/contribute/releasing.md
     goarch: [amd64, arm64]
 
 archives:
   - id: fret
     formats: [tar.gz]
-    format_overrides:
-      - goos: windows
-        formats: [zip]
     name_template: "fret_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files: [LICENSE, README.md, CHANGELOG.md, compose.yaml]
 
