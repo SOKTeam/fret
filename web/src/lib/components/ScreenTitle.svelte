@@ -26,7 +26,8 @@
 	<div>
 		{#if kicker}<p class="caps kicker">{kicker}</p>{/if}
 		<h1 class="display">
-			{title}{#if muted}<span class="muted">{muted}</span>{/if}
+			{title}{#if muted}<span class="muted" class:joined={/^[.,;:!?]/.test(muted)}>{muted}</span
+				>{/if}
 		</h1>
 		{#if lead}<p>{@render lead()}</p>{:else if subtitle}<p>{subtitle}</p>{/if}
 	</div>
@@ -56,6 +57,9 @@
 	.muted {
 		margin-left: 0.24em;
 		color: var(--text-2);
+	}
+	.muted.joined {
+		margin-left: 0;
 	}
 	p {
 		margin: 10px 0 0;
