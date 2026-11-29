@@ -347,7 +347,7 @@
 			{#if stock?.dirs.length}
 				<p class="caps scene-label">{t('warehouse.folders')}</p>
 				<dl class="sheet">
-					{#each stock.dirs.slice(0, 5) as d (d.dir)}
+					{#each stock.dirs as d (d.dir)}
 						<div>
 							<dt class="mono">{dirLabel(d.dir)}</dt>
 							<dd>{bytes(d.bytes)}</dd>
