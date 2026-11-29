@@ -201,6 +201,9 @@ export const fr = {
 	'tag.from': 'DE',
 	'tag.shipment': 'ENVOI',
 	'tag.service': 'SERVICE',
+	'tag.forwarder': 'TRANSITAIRE',
+	'tag.carrier': 'TRANSPORTEUR',
+	'tag.account': 'COMPTE',
 	'tag.stub': 'TALON DE SUIVI',
 	'stamp.registered': 'Enregistré',
 	'band.open': 'QUAI OUVERT',
@@ -345,6 +348,9 @@ export const fr = {
 	// Transporteurs
 	'carrier.subtitle':
 		'Les hébergeurs qui acheminent tes colis, et les transitaires qui les débloquent.',
+	'carrier.titleHead': '{n} {n|transporteur|transporteurs}',
+	'carrier.titleTail': '{n|prêt|prêts} à livrer.',
+	'carrier.kicker': '{a} {a|transitaire agréé|transitaires agréés} · {h} transporteurs reconnus',
 	'carrier.forwarders': 'Transitaires',
 	'carrier.forwardersHint': 'services debrid · utilisés en priorité',
 	'carrier.hostersHint': 'hébergeurs reconnus · {n}',

@@ -8,17 +8,6 @@
 		sub: string;
 		tone: Tone;
 	}
-
-	/** Ink colours on label paper, readable in both themes. */
-	const inks: Record<Tone, string> = {
-		dock: '#3a3a36',
-		transit: 'var(--stamp)',
-		customs: '#2b5bb8',
-		notice: '#a3470f',
-		ok: '#1f7a45',
-		ko: '#c0341f'
-	};
-	export const inkOf = (tone: Tone) => inks[tone];
 </script>
 
 <script lang="ts">
@@ -28,6 +17,8 @@
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Barcode from './Barcode.svelte';
+	import InkStamp from './InkStamp.svelte';
+	import { inkOf } from '#lib/ink.ts';
 
 	// The parcel label, the object shown in the scene: a shipping label with its routing band,
 	// barcode and tracking stub. The stub carries the stamps of the last steps (oldest first).
@@ -262,64 +253,14 @@
 					</svg>
 				{/if}
 				{#if current}
-					<svg
-						class="current"
-						viewBox="0 0 176 62"
-						width="176"
-						height="62"
-						role="img"
-						aria-label="{current.label} {current.sub}"
-					>
-						<g filter="url(#fret-ink)">
-							<rect
-								x="1.75"
-								y="1.75"
-								width="172.5"
-								height="58.5"
-								rx="6"
-								fill="none"
-								stroke={inkOf(current.tone)}
-								stroke-width="3"
-							/>
-							<rect
-								x="6.5"
-								y="6.5"
-								width="163"
-								height="49"
-								rx="3"
-								fill="none"
-								stroke={inkOf(current.tone)}
-								stroke-width="1"
-							/>
-							<line
-								x1="16"
-								y1="19"
-								x2="160"
-								y2="19"
-								stroke={inkOf(current.tone)}
-								stroke-width="0.8"
-							/>
-							<line
-								x1="16"
-								y1="43"
-								x2="160"
-								y2="43"
-								stroke={inkOf(current.tone)}
-								stroke-width="0.8"
-							/>
-							<g fill={inkOf(current.tone)} text-anchor="middle" class="ink-text">
-								<text x="88" y="16" font-size="6.5" font-weight="600" letter-spacing="2"
-									>FRET · {file.number}</text
-								>
-								<text x="88" y="37" font-size="17" font-weight="700" letter-spacing="2.2"
-									>{current.label.toUpperCase()}</text
-								>
-								<text x="88" y="52" font-size="6.5" font-weight="600" letter-spacing="2"
-									>{current.sub.toUpperCase()}</text
-								>
-							</g>
-						</g>
-					</svg>
+					<div class="current">
+						<InkStamp
+							label={current.label}
+							top="FRET · {file.number}"
+							sub={current.sub}
+							tone={current.tone}
+						/>
+					</div>
 				{/if}
 			</div>
 		</article>
@@ -512,8 +453,12 @@
 		position: relative;
 		height: 122px;
 	}
-	.stub svg {
+	.stub svg,
+	.stub .current {
 		position: absolute;
+	}
+	.current :global(svg) {
+		display: block;
 	}
 	.ink-text {
 		font-family: var(--font-mono);
