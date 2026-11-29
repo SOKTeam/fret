@@ -8,11 +8,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/laidwin/fret/actions/workflows/ci.yml"><img src="https://github.com/laidwin/fret/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/laidwin/fret/releases"><img src="https://img.shields.io/github/v/release/laidwin/fret?include_prereleases&label=release" alt="Latest release"></a>
-  <a href="https://github.com/laidwin/fret/pkgs/container/fret"><img src="https://img.shields.io/badge/image-ghcr.io%2Flaidwin%2Ffret-2496ED?logo=docker&logoColor=white" alt="Docker image"></a>
+  <a href="https://github.com/SOKTeam/fret/actions/workflows/ci.yml"><img src="https://github.com/SOKTeam/fret/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/SOKTeam/fret/releases"><img src="https://img.shields.io/github/v/release/SOKTeam/fret?include_prereleases&label=release" alt="Latest release"></a>
+  <a href="https://github.com/SOKTeam/fret/pkgs/container/fret"><img src="https://img.shields.io/badge/image-ghcr.io%2Fsokteam%2Ffret-2496ED?logo=docker&logoColor=white" alt="Docker image"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
-  <a href="https://laidwin.github.io/fret/"><img src="https://img.shields.io/badge/docs-laidwin.github.io%2Ffret-ffc400" alt="Documentation"></a>
+  <a href="https://sokteam.github.io/fret/"><img src="https://img.shields.io/badge/docs-sokteam.github.io%2Ffret-ffc400" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="Go 1.27">
 </p>
 
@@ -30,7 +30,7 @@ service, your premium account, the free mode or the direct link) and keeps going
 It ships as **one Go binary** (or a Docker image under 20 MB) with the web interface built in, a SQLite
 database, a REST API and a command line. No PHP, no Python runtime, no plugin zoo to babysit.
 
-**[Read the documentation](https://laidwin.github.io/fret/)**
+**[Read the documentation](https://sokteam.github.io/fret/)**
 
 ## Features
 
@@ -67,7 +67,7 @@ database, a REST API and a command line. No PHP, no Python runtime, no plugin zo
 # compose.yaml
 services:
   fret:
-    image: ghcr.io/laidwin/fret:latest
+    image: ghcr.io/sokteam/fret:latest
     container_name: fret
     restart: unless-stopped
     ports:
@@ -89,21 +89,21 @@ docker compose up -d
 ```
 
 Open <http://localhost:8080>, choose your password, and send your first shipment. Linux binaries (amd64,
-arm64) are on the [releases](https://github.com/laidwin/fret/releases) page.
+arm64) are on the [releases](https://github.com/SOKTeam/fret/releases) page.
 
-Next: [installation options](https://laidwin.github.io/fret/guide/installation) (host folders, systemd),
-[your first shipment](https://laidwin.github.io/fret/guide/first-shipment), and
-[reverse proxy](https://laidwin.github.io/fret/operate/reverse-proxy) setups.
+Next: [installation options](https://sokteam.github.io/fret/guide/installation) (host folders, systemd),
+[your first shipment](https://sokteam.github.io/fret/guide/first-shipment), and
+[reverse proxy](https://sokteam.github.io/fret/operate/reverse-proxy) setups.
 
 ## Documentation
 
 | | |
 | --- | --- |
-| [Getting started](https://laidwin.github.io/fret/guide/what-is-fret) | What Fret is, installation, your first shipment |
-| [Using Fret](https://laidwin.github.io/fret/use/dock) | The dock, shipments, carriers, warehouse, unpacking, collection, settings |
-| [Operating Fret](https://laidwin.github.io/fret/operate/configuration) | Configuration, reverse proxy, security, backups, upgrades, troubleshooting |
-| [Reference](https://laidwin.github.io/fret/reference/cli) | CLI, REST API, statuses, supported services, glossary |
-| [Contributing](https://laidwin.github.io/fret/contribute/development) | Development, architecture, writing a plugin, releasing |
+| [Getting started](https://sokteam.github.io/fret/guide/what-is-fret) | What Fret is, installation, your first shipment |
+| [Using Fret](https://sokteam.github.io/fret/use/dock) | The dock, shipments, carriers, warehouse, unpacking, collection, settings |
+| [Operating Fret](https://sokteam.github.io/fret/operate/configuration) | Configuration, reverse proxy, security, backups, upgrades, troubleshooting |
+| [Reference](https://sokteam.github.io/fret/reference/cli) | CLI, REST API, statuses, supported services, glossary |
+| [Contributing](https://sokteam.github.io/fret/contribute/development) | Development, architecture, writing a plugin, releasing |
 
 The sources of the documentation are in [`docs/`](docs/), readable on GitHub too.
 
@@ -120,19 +120,19 @@ The interface speaks logistics. The essentials:
 | Debrid service | **Forwarder** |
 | Download folder | **Warehouse** |
 
-Every term is in the [glossary](https://laidwin.github.io/fret/reference/glossary).
+Every term is in the [glossary](https://sokteam.github.io/fret/reference/glossary).
 
 ## Status
 
 Fret 1.0 is the first public version. Next on the list: aisles in the warehouse, notifications and an
 import from pyLoad; torrents, captchas and multiple users are out of scope. See the
-[roadmap](https://laidwin.github.io/fret/project/roadmap) and the [changelog](CHANGELOG.md).
+[roadmap](https://sokteam.github.io/fret/project/roadmap) and the [changelog](CHANGELOG.md).
 
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first. New
 hosters are the most useful contributions: see
-[writing a plugin](https://laidwin.github.io/fret/contribute/plugins).
+[writing a plugin](https://sokteam.github.io/fret/contribute/plugins).
 
 Please report vulnerabilities privately, never in a public issue: see [SECURITY.md](SECURITY.md).
 

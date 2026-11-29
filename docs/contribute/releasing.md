@@ -26,7 +26,7 @@ git push origin v1.0.0
    archived with the license, the changelog and `compose.yaml`, plus `checksums.txt`. The GitHub
    release is created as a **draft**. macOS and Windows get no binary: Docker serves them, and the code
    still builds there from source (`make build`).
-3. **Docker image** `ghcr.io/laidwin/fret` for `linux/amd64` and `linux/arm64`, tagged `1.0.0`, `1.0`
+3. **Docker image** `ghcr.io/sokteam/fret` for `linux/amd64` and `linux/arm64`, tagged `1.0.0`, `1.0`
    and `latest` (`latest` is skipped for pre-releases such as `v1.1.0-rc.1`).
 
 Then, on GitHub, review the draft release, paste the changelog section into its notes, and click

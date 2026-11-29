@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/laidwin/fret/internal/core"
-	"github.com/laidwin/fret/internal/disk"
-	"github.com/laidwin/fret/internal/store/db"
+	"github.com/sokteam/fret/internal/core"
+	"github.com/sokteam/fret/internal/disk"
+	"github.com/sokteam/fret/internal/store/db"
 )
 
 // The warehouse: a shipment whose parcels are all delivered (or already in the warehouse) leaves the

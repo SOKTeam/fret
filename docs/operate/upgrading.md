@@ -11,14 +11,14 @@ docker compose pull
 docker compose up -d
 ```
 
-To stay on a minor version, pin the tag: `ghcr.io/laidwin/fret:1.0` receives the `1.0.x` fixes only.
+To stay on a minor version, pin the tag: `ghcr.io/sokteam/fret:1.0` receives the `1.0.x` fixes only.
 
 ## With Docker
 
 ```sh
-docker pull ghcr.io/laidwin/fret:latest
+docker pull ghcr.io/sokteam/fret:latest
 docker stop fret && docker rm fret
-docker run -d --name fret … ghcr.io/laidwin/fret:latest   # same options as before
+docker run -d --name fret … ghcr.io/sokteam/fret:latest   # same options as before
 ```
 
 Your data is in the volumes: removing the container does not remove it.

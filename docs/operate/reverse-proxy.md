@@ -48,7 +48,7 @@ With Docker labels:
 ```yaml
 services:
   fret:
-    image: ghcr.io/laidwin/fret:latest
+    image: ghcr.io/sokteam/fret:latest
     labels:
       - traefik.enable=true
       - traefik.http.routers.fret.rule=Host(`fret.example.com`)

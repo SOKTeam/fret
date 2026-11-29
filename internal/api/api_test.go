@@ -14,16 +14,16 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/laidwin/fret/internal/accounts"
-	"github.com/laidwin/fret/internal/auth"
-	"github.com/laidwin/fret/internal/carriers"
-	"github.com/laidwin/fret/internal/config"
-	"github.com/laidwin/fret/internal/events"
-	"github.com/laidwin/fret/internal/plugin"
-	"github.com/laidwin/fret/internal/queue"
-	"github.com/laidwin/fret/internal/secret"
-	"github.com/laidwin/fret/internal/store"
-	"github.com/laidwin/fret/internal/transfer"
+	"github.com/sokteam/fret/internal/accounts"
+	"github.com/sokteam/fret/internal/auth"
+	"github.com/sokteam/fret/internal/carriers"
+	"github.com/sokteam/fret/internal/config"
+	"github.com/sokteam/fret/internal/events"
+	"github.com/sokteam/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/queue"
+	"github.com/sokteam/fret/internal/secret"
+	"github.com/sokteam/fret/internal/store"
+	"github.com/sokteam/fret/internal/transfer"
 )
 
 type env struct {

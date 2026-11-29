@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laidwin/fret/internal/accounts"
-	"github.com/laidwin/fret/internal/plugin"
-	"github.com/laidwin/fret/internal/secret"
-	"github.com/laidwin/fret/internal/store"
-	"github.com/laidwin/fret/internal/transfer"
+	"github.com/sokteam/fret/internal/accounts"
+	"github.com/sokteam/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/secret"
+	"github.com/sokteam/fret/internal/store"
+	"github.com/sokteam/fret/internal/transfer"
 )
 
 // folderHoster opens /folder links, asks for a login and a password, and sets a cookie on deliveries.

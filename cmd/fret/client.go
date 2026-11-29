@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/laidwin/fret/internal/core"
-	"github.com/laidwin/fret/internal/queue"
+	"github.com/sokteam/fret/internal/core"
+	"github.com/sokteam/fret/internal/queue"
 )
 
 // apiClient talks to a running Fret: FRET_URL (default http://localhost:8080) and FRET_TOKEN (API token).

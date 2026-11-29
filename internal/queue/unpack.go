@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/laidwin/fret/internal/core"
-	"github.com/laidwin/fret/internal/store/db"
-	"github.com/laidwin/fret/internal/unpack"
+	"github.com/sokteam/fret/internal/core"
+	"github.com/sokteam/fret/internal/store/db"
+	"github.com/sokteam/fret/internal/unpack"
 )
 
 const unpackSettingsKey = "unpack.settings"

@@ -2,7 +2,7 @@
 
 Fret 1.0 is the first public version: everything in this documentation works today. This page says
 where Fret goes next. It is a direction, not a promise of dates; ideas and votes are welcome in the
-[issues](https://github.com/laidwin/fret/issues).
+[issues](https://github.com/SOKTeam/fret/issues).
 
 ## Fret 1.0
 

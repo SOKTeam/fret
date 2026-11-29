@@ -16,9 +16,9 @@ import (
 	"time"
 	_ "time/tzdata" // embedded time zones: the Docker image has none, TZ=Europe/Paris must work
 
-	"github.com/laidwin/fret/internal/app"
-	"github.com/laidwin/fret/internal/config"
-	"github.com/laidwin/fret/web"
+	"github.com/sokteam/fret/internal/app"
+	"github.com/sokteam/fret/internal/config"
+	"github.com/sokteam/fret/web"
 )
 
 // version is injected at build time: -ldflags "-X main.version=1.2.3".

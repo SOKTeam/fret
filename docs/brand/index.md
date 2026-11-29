@@ -56,7 +56,7 @@ Fret has two themes, **Night dock** (dark, the default) and **Day dock** (light)
   yellow.
 
 Text keeps a contrast of at least 4.5:1 (WCAG AA) on its background in both themes. The values live in
-[`tokens.css`](https://github.com/laidwin/fret/blob/main/docs/brand/tokens.css), the source of the
+[`tokens.css`](https://github.com/SOKTeam/fret/blob/main/docs/brand/tokens.css), the source of the
 interface's `web/src/app.css`.
 
 ## Type

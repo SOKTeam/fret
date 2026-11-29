@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/laidwin/fret/internal/clicknload"
+	"github.com/sokteam/fret/internal/clicknload"
 )
 
 func (s *Server) postprocessRoutes(private func(string, http.HandlerFunc)) {

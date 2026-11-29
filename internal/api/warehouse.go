@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/laidwin/fret/internal/queue"
+	"github.com/sokteam/fret/internal/queue"
 )
 
 func (s *Server) warehouseRoutes(private func(string, http.HandlerFunc)) {

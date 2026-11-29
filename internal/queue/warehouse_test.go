@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/laidwin/fret/internal/core"
+	"github.com/sokteam/fret/internal/core"
 )
 
 // age moves the last change of a package's files back by the given number of seconds.

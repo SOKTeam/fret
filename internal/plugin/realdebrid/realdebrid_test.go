@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/laidwin/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/plugin"
 )
 
 type route struct {

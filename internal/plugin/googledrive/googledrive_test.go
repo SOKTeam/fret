@@ -5,8 +5,8 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/laidwin/fret/internal/plugin"
-	"github.com/laidwin/fret/internal/plugin/plugintest"
+	"github.com/sokteam/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/plugin/plugintest"
 )
 
 const warningPage = `<!DOCTYPE html><html><head><title>Google Drive - Virus scan warning</title></head><body>

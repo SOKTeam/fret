@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/laidwin/fret/internal/queue"
-	"github.com/laidwin/fret/internal/store"
+	"github.com/sokteam/fret/internal/queue"
+	"github.com/sokteam/fret/internal/store"
 )
 
 const settingsKey = "collect.settings"

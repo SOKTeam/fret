@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/laidwin/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/plugin"
 )
 
 func TestMatch(t *testing.T) {

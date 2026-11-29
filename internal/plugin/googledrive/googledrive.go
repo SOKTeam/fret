@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/laidwin/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/plugin"
 )
 
 const (

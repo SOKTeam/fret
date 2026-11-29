@@ -11,8 +11,8 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/laidwin/fret/internal/auth"
-	"github.com/laidwin/fret/internal/config"
+	"github.com/sokteam/fret/internal/auth"
+	"github.com/sokteam/fret/internal/config"
 )
 
 const sessionCookie = "fret_session"
