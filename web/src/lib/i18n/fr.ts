@@ -15,6 +15,7 @@ export const fr = {
 	'common.unknown': 'inconnu',
 
 	// Accès
+	'gate.version': 'version {version}',
 	'gate.footer': 'Quai privé · accès réservé',
 	'login.title': 'Connexion',
 	'login.badge': "Badge d'accès",

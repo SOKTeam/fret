@@ -13,6 +13,7 @@ export const en = {
 	'common.never': 'never',
 	'common.unknown': 'unknown',
 
+	'gate.version': 'version {version}',
 	'gate.footer': 'Private dock · authorised access only',
 	'login.title': 'Sign in',
 	'login.badge': 'Access badge',

@@ -5,6 +5,7 @@
 	import { setAuthState } from '#lib/auth.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
+	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 
 	const MIN = 8;
 
@@ -35,12 +36,14 @@
 
 <svelte:head><title>{t('setup.title')} · Fret</title></svelte:head>
 
-<form onsubmit={submit}>
-	<div class="head"><span>{t('setup.title')}</span><span>N° 0001</span></div>
-	<h1 class="display">{t('setup.heading1')}<br />{t('setup.heading2')}</h1>
-	<span class="stamp">{t('setup.stamp')}</span>
-	<p class="lead">{t('setup.lead')}</p>
+<ScreenTitle
+	kicker="{t('setup.title')} · {location.hostname}"
+	title="{t('setup.heading1')} {t('setup.heading2')}"
+	muted="."
+	subtitle={t('setup.lead')}
+/>
 
+<form onsubmit={submit}>
 	<div class="field">
 		<label for="password">{t('common.password')}</label>
 		<!-- svelte-ignore a11y_autofocus -->
@@ -75,7 +78,7 @@
 
 	{#if error}<p class="alert" role="alert">{error}</p>{/if}
 
-	<button class="btn btn-primary btn-big" type="submit" disabled={busy || !ready}>
+	<button class="btn btn-primary" type="submit" disabled={busy || !ready}>
 		{busy ? t('setup.opening') : t('setup.submit')}
 	</button>
 </form>
