@@ -8,10 +8,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/laidwin/fret/internal/accounts"
-	"github.com/laidwin/fret/internal/plugin"
-	"github.com/laidwin/fret/internal/queue"
-	"github.com/laidwin/fret/internal/transfer"
+	"github.com/sokteam/fret/internal/accounts"
+	"github.com/sokteam/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/queue"
+	"github.com/sokteam/fret/internal/transfer"
 )
 
 // Resolver is the link resolution chain.

@@ -3,8 +3,8 @@ package queue
 import (
 	"time"
 
-	"github.com/laidwin/fret/internal/core"
-	"github.com/laidwin/fret/internal/store/db"
+	"github.com/sokteam/fret/internal/core"
+	"github.com/sokteam/fret/internal/store/db"
 )
 
 // FileView is a file (parcel) as the API shows it.

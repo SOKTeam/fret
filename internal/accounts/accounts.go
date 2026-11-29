@@ -13,10 +13,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/laidwin/fret/internal/plugin"
-	"github.com/laidwin/fret/internal/secret"
-	"github.com/laidwin/fret/internal/store"
-	"github.com/laidwin/fret/internal/store/db"
+	"github.com/sokteam/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/secret"
+	"github.com/sokteam/fret/internal/store"
+	"github.com/sokteam/fret/internal/store/db"
 )
 
 // Status is the state of an account.

@@ -1,4 +1,4 @@
-module github.com/laidwin/fret
+module github.com/sokteam/fret
 
 go 1.27.3
 

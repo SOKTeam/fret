@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/laidwin/fret/internal/accounts"
-	"github.com/laidwin/fret/internal/carriers"
-	"github.com/laidwin/fret/internal/plugin"
-	"github.com/laidwin/fret/internal/queue"
+	"github.com/sokteam/fret/internal/accounts"
+	"github.com/sokteam/fret/internal/carriers"
+	"github.com/sokteam/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/queue"
 )
 
 const maxCheckLinks = 100

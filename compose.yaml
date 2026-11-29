@@ -2,7 +2,7 @@
 #   docker compose up -d   then   http://localhost:8080
 services:
   fret:
-    image: ghcr.io/laidwin/fret:latest
+    image: ghcr.io/sokteam/fret:latest
     build: .
     container_name: fret
     restart: unless-stopped

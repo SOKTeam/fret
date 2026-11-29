@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/laidwin/fret/internal/store"
+	"github.com/sokteam/fret/internal/store"
 )
 
 func newService(t *testing.T) *Service {

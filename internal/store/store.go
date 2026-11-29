@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/laidwin/fret/internal/store/db"
+	"github.com/sokteam/fret/internal/store/db"
 
 	_ "modernc.org/sqlite" // pure Go SQLite driver (no CGO)
 )

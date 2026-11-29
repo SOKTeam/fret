@@ -57,7 +57,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/laidwin/fret
+          images: ghcr.io/sokteam/fret
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

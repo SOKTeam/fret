@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/laidwin/fret/internal/core"
-	"github.com/laidwin/fret/internal/store/db"
-	"github.com/laidwin/fret/internal/transfer"
+	"github.com/sokteam/fret/internal/core"
+	"github.com/sokteam/fret/internal/store/db"
+	"github.com/sokteam/fret/internal/transfer"
 )
 
 // MaxLinks is the maximum number of links in a package.

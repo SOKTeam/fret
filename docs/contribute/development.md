@@ -1,7 +1,7 @@
 # Development
 
 Fret is a Go program with a SvelteKit interface embedded in it. This page sets up a working copy and
-lists the rules of the repository. Read [CONTRIBUTING.md](https://github.com/laidwin/fret/blob/main/CONTRIBUTING.md)
+lists the rules of the repository. Read [CONTRIBUTING.md](https://github.com/SOKTeam/fret/blob/main/CONTRIBUTING.md)
 before opening a pull request.
 
 ## Requirements
@@ -18,7 +18,7 @@ before opening a pull request.
 ## Running Fret from the sources
 
 ```sh
-git clone https://github.com/laidwin/fret.git
+git clone https://github.com/SOKTeam/fret.git
 cd fret
 make dev-api   # terminal 1: the API on http://localhost:8080 (data in ./data, warehouse ./downloads)
 make dev-web   # terminal 2: the interface on http://localhost:5173, with hot reload

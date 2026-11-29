@@ -6,7 +6,7 @@ description: Documentation of Fret, the self-hosted download manager where every
 logo: docs/assets/fret-icon.svg
 accent: "#ffc400"
 social:
-  github: https://github.com/laidwin/fret
+  github: https://github.com/SOKTeam/fret
 
 # The identity of docs/brand/: asphalt and chalk, Big Shoulders Stencil and IBM Plex.
 theme:
@@ -51,7 +51,7 @@ nav:
     items:
       - { label: Changelog, link: /project/changelog/ }
       - { label: Roadmap, link: /project/roadmap/ }
-      - { label: Releases, link: https://github.com/laidwin/fret/releases }
+      - { label: Releases, link: https://github.com/SOKTeam/fret/releases }
 
 include:
   - { file: CHANGELOG.md, slug: project/changelog }

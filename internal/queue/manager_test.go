@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/laidwin/fret/internal/core"
-	"github.com/laidwin/fret/internal/events"
-	"github.com/laidwin/fret/internal/plugin"
-	"github.com/laidwin/fret/internal/store"
-	"github.com/laidwin/fret/internal/store/db"
-	"github.com/laidwin/fret/internal/transfer"
+	"github.com/sokteam/fret/internal/core"
+	"github.com/sokteam/fret/internal/events"
+	"github.com/sokteam/fret/internal/plugin"
+	"github.com/sokteam/fret/internal/store"
+	"github.com/sokteam/fret/internal/store/db"
+	"github.com/sokteam/fret/internal/transfer"
 )
 
 // origin is a fake file server: /f/<name> serves random content of a fixed size.
