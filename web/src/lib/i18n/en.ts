@@ -217,6 +217,8 @@ export const en = {
 
 	'shipment.new': 'New shipment',
 	'shipment.subtitle': 'Paste links: Fret recognises each parcel and prepares the label.',
+	'shipment.titleHead': '{n} {n|parcel|parcels}',
+	'shipment.titleTail': 'to ship.',
 	'shipment.step1': 'Waybill',
 	'shipment.step2': 'Dispatch',
 	'shipment.linksLabel': 'Links to ship',

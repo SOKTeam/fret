@@ -226,6 +226,8 @@ export const fr = {
 	// Nouvel envoi
 	'shipment.new': 'Nouvel envoi',
 	'shipment.subtitle': "Colle des liens : Fret reconnaît chaque colis et prépare l'étiquette.",
+	'shipment.titleHead': '{n} colis',
+	'shipment.titleTail': 'à expédier.',
 	'shipment.step1': 'Bordereau',
 	'shipment.step2': 'Expédition',
 	'shipment.linksLabel': 'Liens à expédier',

@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { api, ApiError, type CheckResult, type PackageView } from '#lib/api.ts';
+	import { api, ApiError, type CheckResult, type FileView, type PackageView } from '#lib/api.ts';
 	import { bytes, NONE } from '#lib/format.ts';
+	import { useScene } from '#lib/scene.svelte.ts';
 	import { priorityHint, priorityIds, priorityLabel, type Priority } from '#lib/statuses.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
+	import ParcelScene from '#lib/components/ParcelScene.svelte';
 
 	let text = $state('');
 	let name = $state('');
@@ -125,414 +127,389 @@
 			busy = false;
 		}
 	}
+
+	// The line above the title: what the paste gave.
+	const kicker = $derived(
+		[
+			t('shipment.detected', { n: parsed.links.length }),
+			parsed.ignored ? t('shipment.ignored', { n: parsed.ignored }) : '',
+			checking ? t('common.checking') : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+
+	// The label preview in the scene: the shipment as it will leave, before it has a number.
+	const now = new Date().toISOString();
+	const previewPkg = $derived({
+		id: 0,
+		name: name || defaultName,
+		dir: dir.trim(),
+		priority,
+		files: Array.from({ length: Math.max(1, count) }, (_, i) => ({ id: i + 1 }))
+	} as unknown as PackageView);
+	const previewFile = $derived({
+		id: 1,
+		number: 'FR-····',
+		name: count ? name || defaultName : t('shipment.empty'),
+		url: '',
+		subdir: '',
+		size: totalSize > 0 ? totalSize : -1,
+		received: 0,
+		hoster: hosts[0] ?? '',
+		createdAt: now,
+		updatedAt: now
+	} as unknown as FileView);
+
+	// Cmd/Ctrl + Enter ships from the links field.
+	const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
+	function onKey(e: KeyboardEvent) {
+		if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && count && !busy) {
+			e.preventDefault();
+			(e.currentTarget as HTMLElement).closest('form')?.requestSubmit();
+		}
+	}
+
+	useScene(() => stage);
 </script>
 
 <svelte:head><title>{t('shipment.new')} · Fret</title></svelte:head>
 
-<div>
-	<a class="crumb mono" href={resolve('/(app)')}>← {t('nav.dock')}</a>
-	<ScreenTitle title={t('shipment.new')} subtitle={t('shipment.subtitle')} />
-</div>
+{#snippet stage()}
+	<ParcelScene
+		file={previewFile}
+		pkg={previewPkg}
+		stamps={[
+			{
+				label: count ? t('shipment.ready') : t('shipment.empty'),
+				sub: t('shipment.previewHead'),
+				tone: count ? 'transit' : 'dock'
+			}
+		]}
+		caption={t('shipment.preview')}
+	>
+		<dl class="sheet">
+			<div>
+				<dt>{t('label.carrier')}</dt>
+				<dd>{hosts.length ? hosts.join(', ') : NONE}</dd>
+			</div>
+			<div>
+				<dt>{t('label.totalWeight')}</dt>
+				<dd>{totalSize > 0 ? bytes(totalSize) : NONE}</dd>
+			</div>
+			<div>
+				<dt>{t('label.priority')}</dt>
+				<dd>{priorityLabel(priority)}</dd>
+			</div>
+			<div>
+				<dt>{t('common.password')}</dt>
+				<dd>{password ? t('common.yes') : t('common.none')}</dd>
+			</div>
+		</dl>
+		<div class="landing">
+			{t('scene.willLand')}
+			<span class="mono">{t('shipment.warehousePrefix')}{dir.trim() ? `${dir.trim()}/` : ''}</span>
+		</div>
+	</ParcelScene>
+{/snippet}
+
+<a class="crumb" href={resolve('/(app)')}>← {t('nav.dock')}</a>
+
+<ScreenTitle
+	{kicker}
+	title={count ? t('shipment.titleHead', { n: count }) : `${t('shipment.new')}.`}
+	muted={count ? t('shipment.titleTail') : undefined}
+	subtitle={t('shipment.subtitle')}
+/>
 
 <form class="ship" onsubmit={ship}>
-	<div class="col">
-		<section class="step">
-			<h2 class="display"><span>1</span>{t('shipment.step1')}</h2>
-			<label class="sr-only" for="links">{t('shipment.linksLabel')}</label>
-			<!-- svelte-ignore a11y_autofocus -->
-			<textarea
-				id="links"
-				class="input"
-				bind:value={text}
-				autofocus
-				spellcheck="false"
-				placeholder="https://example.com/file.zip&#10;https://example.com/other-file.iso"
-			></textarea>
-			<p class="hint mono">
-				{t('shipment.detected', { n: count })}{parsed.ignored
-					? ` · ${t('shipment.ignored', { n: parsed.ignored })}`
-					: ''}{checking ? ` · ${t('common.checking')}` : ''}
-			</p>
-			{#if count}
-				<div class="parsed-wrap">
-					<div class="parsed">
-						<div class="h">
-							<span>{t('shipment.col.parcel')}</span><span>{t('label.carrier')}</span><span
-								>{t('label.weight')}</span
-							><span>{t('shipment.col.availability')}</span>
-						</div>
-						{#each parsed.links as l (l.url)}
-							{@const c = checks.get(l.url)}
-							<div>
-								<span class="fn" title={c?.note || l.url}>{c?.name || l.name}</span>
-								<span>{carrierTitle(c?.hoster || l.host)}</span>
-								<span class="mono">{c && c.size > 0 ? bytes(c.size) : NONE}</span>
-								{#if !c}
-									<span class="mono muted">…</span>
-								{:else if c.online === 'online'}
-									<span class="ok">● {t('shipment.online')}</span>
-								{:else if c.online === 'offline'}
-									<span class="ko">● {t('shipment.offline')}</span>
-								{:else}
-									<span class="muted" title={c.note}>○ {t('shipment.unknown')}</span>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				</div>
-			{/if}
-		</section>
+	<section>
+		<label class="caps head" for="links">{t('shipment.linksLabel')}</label>
+		<!-- svelte-ignore a11y_autofocus -->
+		<textarea
+			id="links"
+			class="input"
+			bind:value={text}
+			onkeydown={onKey}
+			autofocus
+			spellcheck="false"
+			placeholder="https://example.com/file.zip&#10;https://example.com/other-file.iso"></textarea>
 
-		<section class="step">
-			<h2 class="display"><span>2</span>{t('shipment.step2')}</h2>
-			<div class="opts">
-				<div class="field">
-					<label for="name">{t('shipment.name')}</label>
-					<input
-						id="name"
-						class="input"
-						bind:value={name}
-						maxlength="120"
-						placeholder={defaultName}
-					/>
-				</div>
-				<div class="field">
-					<label for="password">{t('common.password')}</label>
-					<input
-						id="password"
-						class="input"
-						type="password"
-						autocomplete="off"
-						bind:value={password}
-						placeholder={t('common.none')}
-						aria-describedby="password-hint"
-					/>
-					<span class="hint" id="password-hint">{t('shipment.passwordHint')}</span>
-				</div>
-				<div class="field">
-					<label for="dir">{t('label.warehouse')}</label>
-					<div class="dir">
-						<span class="mono">{t('shipment.warehousePrefix')}</span>
-						<input
-							id="dir"
-							class="input"
-							bind:value={dir}
-							placeholder={t('shipment.dirPlaceholder')}
-							aria-describedby="dir-hint"
-						/>
+		{#if parsed.links.length}
+			<div class="rows">
+				{#each parsed.links as l (l.url)}
+					{@const c = checks.get(l.url)}
+					<div class="row" title={c?.note || l.url}>
+						<span class="tag" aria-hidden="true"><i></i><i class="bars"></i></span>
+						<span class="main">
+							<span class="name">{c?.name || l.name}</span>
+							<span class="mono sub"
+								>{carrierTitle(c?.hoster || l.host)}{c && c.size > 0
+									? ` · ${bytes(c.size)}`
+									: ''}</span
+							>
+						</span>
+						<span class="state">
+							{#if !c}
+								<span class="mono wait">{t('common.checking')}</span>
+							{:else if c.online === 'online'}
+								<span class="ok">
+									<svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg
+									>{t('shipment.online')}</span
+								>
+							{:else if c.online === 'offline'}
+								<span class="ko">
+									<svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+										><path d="M12 9v4M12 17h.01" /><path
+											d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+										/></svg
+									>{t('shipment.offline')}</span
+								>
+							{:else}
+								<span class="mono wait">{t('shipment.unknown')}</span>
+							{/if}
+						</span>
 					</div>
-					<span class="hint" id="dir-hint">{t('shipment.dirHint')}</span>
-				</div>
+				{/each}
 			</div>
-		</section>
+		{/if}
+	</section>
 
-		<section class="step">
-			<h2 class="display"><span>3</span>{t('label.priority')}</h2>
-			<div class="choice" role="radiogroup" aria-label={t('label.priority')}>
+	<section class="opts">
+		<div class="field">
+			<label for="name">{t('shipment.name')}</label>
+			<input id="name" class="input" bind:value={name} maxlength="120" placeholder={defaultName} />
+		</div>
+		<div class="field">
+			<label for="dir">{t('label.warehouse')}</label>
+			<div class="dir">
+				<span class="mono">{t('shipment.warehousePrefix')}</span>
+				<input
+					id="dir"
+					class="input"
+					bind:value={dir}
+					placeholder={t('shipment.dirPlaceholder')}
+					aria-describedby="dir-hint"
+				/>
+			</div>
+			<span class="hint" id="dir-hint">{t('shipment.dirHint')}</span>
+		</div>
+		<div class="field">
+			<label for="password">{t('common.password')}</label>
+			<input
+				id="password"
+				class="input"
+				type="password"
+				autocomplete="off"
+				bind:value={password}
+				placeholder={t('common.none')}
+				aria-describedby="password-hint"
+			/>
+			<span class="hint" id="password-hint">{t('shipment.passwordHint')}</span>
+		</div>
+		<div class="field">
+			<span class="caps" id="prio-label">{t('label.priority')}</span>
+			<div class="prio" role="radiogroup" aria-labelledby="prio-label">
 				{#each priorityIds as p (p)}
 					<button
+						class="btn btn-sm"
 						type="button"
 						role="radio"
 						aria-checked={priority === p}
-						onclick={() => (priority = p)}
+						onclick={() => (priority = p)}>{priorityLabel(p)}</button
 					>
-						<b>{priorityLabel(p)}</b><span>{priorityHint(p)}</span>
-					</button>
 				{/each}
 			</div>
-		</section>
-	</div>
-
-	<aside class="preview">
-		<span class="caps">{t('shipment.preview')}</span>
-		<div class="lbl">
-			<div class="r1">
-				<b>{t('shipment.previewHead')}</b><span>{t('dock.parcels', { n: count })}</span>
-			</div>
-			<div class="fn">{name || defaultName}</div>
-			<span class="stamp">{count ? t('shipment.ready') : t('shipment.empty')}</span>
-			<div class="grid">
-				<div>
-					<small>{t('label.carrier')}</small>{hosts.length
-						? hosts.slice(0, 2).join(', ') + (hosts.length > 2 ? '…' : '')
-						: NONE}
-				</div>
-				<div><small>{t('label.priority')}</small>{priorityLabel(priority)}</div>
-				<div>
-					<small>{t('label.totalWeight')}</small>{totalSize > 0 ? bytes(totalSize) : NONE}
-				</div>
-				<div>
-					<small>{t('common.password')}</small>{password ? t('common.yes') : t('common.none')}
-				</div>
-				<div class="wide">
-					<small>{t('label.warehouse')}</small>{t('shipment.warehousePrefix')}{dir.trim()}
-				</div>
-			</div>
-			<div class="track">
-				<span><i></i>{t('track.taken')}</span><span><i></i>{t('track.transit')}</span><span
-					><i></i>{t('track.delivered')}</span
-				><span><i></i>{t('track.unpacked')}</span>
-			</div>
+			<span class="hint">{priorityLabel(priority)} : {priorityHint(priority)}.</span>
 		</div>
-		{#if error}<p class="alert" role="alert">{error}</p>{/if}
-		<button class="btn btn-primary btn-big" type="submit" disabled={!count || busy}>
+	</section>
+
+	{#if error}<p class="alert" role="alert">{error}</p>{/if}
+
+	<footer class="actions">
+		<button class="btn btn-primary" type="submit" disabled={!count || busy}>
 			{busy
 				? t('shipment.shipping')
 				: count
 					? t('shipment.shipN', { n: count })
-					: t('shipment.ship')}
+					: t('shipment.ship')}<kbd>{mac ? '⌘↵' : 'Ctrl ↵'}</kbd>
 		</button>
+		<a class="btn" href={resolve('/(app)')}>{t('common.cancel')}</a>
 		{#if offline.length}
-			<span class="mono note">{t('shipment.dropped', { n: offline.length })}</span>
+			<span class="foot">{t('shipment.dropped', { n: offline.length })}.</span>
 		{/if}
-	</aside>
+	</footer>
 </form>
 
 <style>
 	.crumb {
-		color: var(--text-2);
+		font-size: 13px;
+		color: var(--text-3);
 		text-decoration: none;
+		margin: -24px 0 -16px;
 	}
 	.crumb:hover {
-		color: var(--text);
+		color: var(--text-2);
 	}
 	.ship {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 320px;
-		gap: 24px;
-	}
-	.col {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
-		gap: 22px;
-		min-width: 0;
+		gap: 28px;
 	}
-	.step h2 {
-		margin: 0 0 10px;
-		font-size: 26px;
-		display: flex;
-		gap: 10px;
-		align-items: baseline;
+	.head {
+		display: block;
+		margin-bottom: 10px;
 	}
-	.step h2 span {
-		color: var(--accent-text);
-	}
-	textarea.input {
+	textarea {
 		min-height: 140px;
-		font-family: var(--font-mono);
-		font-size: 13px;
-		line-height: 1.6;
 		resize: vertical;
-	}
-	.hint {
-		margin: 6px 0 0;
-		color: var(--text-2);
-		font-size: 12px;
-	}
-	.parsed-wrap {
-		margin-top: 10px;
-		overflow-x: auto;
-	}
-	.parsed {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		max-height: 260px;
-		overflow-y: auto;
-	}
-	.parsed div {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 120px 80px 120px;
-		min-width: 520px;
-		gap: 10px;
-		padding: 8px 12px;
-		border-bottom: 1px solid var(--line);
+		font-family: var(--font-mono);
 		font-size: 13px;
+		line-height: 20px;
+	}
+	.rows {
+		margin-top: 10px;
+		display: flex;
+		flex-direction: column;
+	}
+	.row {
+		display: flex;
 		align-items: center;
+		gap: 16px;
+		padding: 8px 14px;
+		border-radius: var(--r-key);
 	}
-	.parsed div:last-child {
-		border-bottom: 0;
+	.tag {
+		width: 26px;
+		height: 34px;
+		flex: none;
+		border-radius: 4px;
+		background: var(--label);
+		box-shadow:
+			inset 0 0 0 1px var(--label-edge),
+			0 4px 10px rgb(0 0 0 / 0.25);
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		gap: 3px;
+		padding: 4px;
 	}
-	.parsed .h {
-		font-family: var(--font-mono);
-		font-size: 10px;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--text-2);
-		position: sticky;
-		top: 0;
-		background: var(--surface);
+	.tag i {
+		display: block;
+		height: 1.5px;
+		background: var(--label-ink);
 	}
-	.parsed .fn {
-		font-family: var(--font-mono);
-		font-size: 12px;
+	.tag .bars {
+		height: 8px;
+		background: repeating-linear-gradient(
+			90deg,
+			var(--label-ink) 0 1.5px,
+			transparent 1.5px 3px,
+			var(--label-ink) 3px 4px,
+			transparent 4px 6px
+		);
+	}
+	.main {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.name {
+		font-size: 15px;
+		font-weight: 600;
+		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		white-space: nowrap;
+	}
+	.sub {
+		font-size: 12px;
+		color: var(--text-3);
+	}
+	.state {
+		flex: none;
+		font-size: 13px;
+	}
+	.ok,
+	.ko {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-weight: 600;
 	}
 	.ok {
 		color: var(--ok);
-		font-weight: 600;
 	}
 	.ko {
 		color: var(--err);
-		font-weight: 600;
 	}
-	.muted {
+	.wait {
+		font-size: 12px;
 		color: var(--text-3);
-	}
-	.note {
-		color: var(--text-2);
-		text-align: center;
 	}
 	.opts {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px;
+		gap: 20px 24px;
 	}
 	.dir {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 8px;
 	}
 	.dir .mono {
 		color: var(--text-2);
 	}
-	.choice {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 10px;
-	}
-	.choice button {
-		font: inherit;
-		color: var(--text);
-		border: 1px solid var(--line-2);
-		border-radius: var(--r);
-		padding: 12px;
-		background: var(--surface);
+	.prio {
 		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		text-align: left;
-		cursor: pointer;
+		gap: 8px;
+		flex-wrap: wrap;
 	}
-	.choice button span {
-		font-size: 12px;
+	.prio [aria-checked='true'] {
+		background: var(--accent-soft);
+		color: var(--accent-text);
+		box-shadow: none;
+	}
+	.actions {
+		margin-top: auto;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.foot {
+		margin-left: auto;
+		font-size: 13px;
 		color: var(--text-2);
 	}
-	.choice button[aria-checked='true'] {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 1px var(--accent);
-		background: var(--accent-soft);
+	.landing {
+		margin-top: 18px;
 	}
-	.preview {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		position: sticky;
-		top: 76px;
-		align-self: start;
+	.sheet {
+		margin-top: 20px;
 	}
-	.lbl {
-		background: var(--label);
-		color: var(--label-ink);
-		border: 1px solid var(--label-line);
-		border-radius: var(--r);
-		display: flex;
-		flex-direction: column;
-		position: relative;
-		overflow: hidden;
-		box-shadow: var(--shadow);
-	}
-	.r1 {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 7px 12px;
-		border-bottom: 2px solid var(--label-ink);
-		font-family: var(--font-mono);
-		font-size: 12px;
-	}
-	.r1 b {
-		letter-spacing: 0.04em;
-	}
-	.lbl .fn {
-		padding: 10px 12px 18px;
-		font-weight: 700;
-		font-size: 17px;
-		line-height: 1.15;
-		word-break: break-word;
-		padding-right: 90px;
-	}
-	.lbl .stamp {
-		position: absolute;
-		right: 10px;
-		top: 44px;
-		background: rgb(244 243 236 / 0.9);
-		font-size: 19px;
-		transform: rotate(-8deg);
-		color: #5d5c57;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		border-top: 1px solid var(--label-ink);
-	}
-	.grid div {
-		padding: 6px 12px;
-		border-bottom: 1px solid var(--label-line);
-		font-size: 13px;
-		font-weight: 600;
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.grid div:nth-child(odd):not(.wide) {
-		border-right: 1px solid var(--label-line);
-	}
-	.grid .wide {
-		grid-column: 1 / -1;
-		font-family: var(--font-mono);
-		font-size: 12px;
-	}
-	.grid small {
-		display: block;
-		font-family: var(--font-mono);
-		font-size: 10px;
-		font-weight: 500;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--label-2);
-	}
-	.track {
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 4px;
-		padding: 10px 12px 12px;
-	}
-	.track span {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-family: var(--font-mono);
-		font-size: 9.5px;
-		text-transform: uppercase;
-		color: #8a8982;
-	}
-	.track i {
-		height: 6px;
-		background: #dddbd2;
-		display: block;
-	}
-	@media (max-width: 900px) {
-		.ship {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.preview {
-			position: static;
-		}
-	}
-	@media (max-width: 620px) {
-		.opts,
-		.choice {
+	@media (max-width: 760px) {
+		.opts {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}

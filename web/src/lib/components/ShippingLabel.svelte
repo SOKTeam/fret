@@ -43,6 +43,14 @@
 		stamps: StampMark[];
 	} = $props();
 
+	// Position of the parcel in its shipment ("2/3"), as on a multi-parcel consignment.
+	const position = $derived.by(() => {
+		const files = pkg?.files ?? [];
+		const i = files.findIndex((f) => f.id === file.id);
+		return files.length > 1 && i >= 0
+			? `${i + 1}/${files.length}`
+			: `1/${Math.max(1, files.length)}`;
+	});
 	const shown = $derived(stamps.slice(-3));
 	const old = $derived(shown.slice(0, -1));
 	const current = $derived(shown.at(-1));
@@ -125,7 +133,7 @@
 						/></svg
 					>FRET</span
 				>
-				<span>1/1</span>
+				<span>{position}</span>
 			</header>
 
 			<div class="id">
