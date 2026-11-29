@@ -46,6 +46,7 @@
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import type { EventView } from '#lib/api.ts';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
+	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 
 	let detail = $state<FileDetail | null>(null);
 	let notFound = $state(false);
@@ -158,23 +159,33 @@
 		return i >= 0 ? i + 1 : null;
 	});
 
-	const title = $derived(
+	// Title: the number, then where the parcel stands in the muted tone.
+	const titleTail = $derived(
 		file
 			? t(
 					(file.status === 'finished' && file.unpacked
 						? 'parcel.state.unpacked'
-						: `parcel.state.${file.status}`) as Key,
-					{ number: file.number }
+						: `parcel.state.${file.status}`) as Key
 				)
 			: ''
 	);
-	const lead = $derived.by(() => {
-		if (!file || !detail) return [] as Part[];
-		const out: Part[] = [
-			{ text: `${t('parcel.inShipment', { name: detail.package.name })}.`, fig: false }
-		];
-		if (file.size > 0 && file.status !== 'finished') {
-			out.push({ text: ' ', fig: false });
+	const kicker = $derived(
+		file && detail
+			? [
+					carrierTitle(file.hoster),
+					file.debrid ? t('parcel.via', { name: file.debrid }) : '',
+					t('parcel.kicker.registered', { date: dateTime(file.createdAt) })
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
+	const leadParts = $derived.by(() => {
+		if (!file) return [] as Part[];
+		const out: Part[] = [];
+		if (file.size > 0 && file.status === 'finished')
+			out.push(...tParts('parcel.lead.stored', { size: bytes(file.size) }, ['size']));
+		else if (file.size > 0)
 			out.push(
 				...tParts(
 					'parcel.lead.received',
@@ -182,11 +193,10 @@
 					['received', 'size']
 				)
 			);
-		}
 		if (file.status === 'downloading') {
 			const at = arrival(file.size - file.received, file.speed);
 			if (at !== NONE) {
-				out.push({ text: ' ', fig: false });
+				if (out.length) out.push({ text: ' ', fig: false });
 				out.push(...tParts('parcel.lead.eta', { time: at }, ['time']));
 			}
 		}
@@ -268,13 +278,12 @@
 		<a class="btn" href={resolve('/(app)')}>{t('nav.dock')}</a>
 	</section>
 {:else if detail && file}
-	<div class="ttl">
-		<h1 class="display">{title}</h1>
-		<p>
-			{#each lead as part, i (i)}{#if part.fig}<span class="fig">{part.text}</span
+	<ScreenTitle {kicker} title={file.number} muted={titleTail}>
+		{#snippet lead()}
+			{#each leadParts as part, i (i)}{#if part.fig}<span class="fig">{part.text}</span
 					>{:else}{part.text}{/if}{/each}
-		</p>
-	</div>
+		{/snippet}
+	</ScreenTitle>
 
 	{#if error}<p class="alert" role="alert">{error}</p>{/if}
 	{#if file.error && file.error !== file.unpackError}
@@ -454,23 +463,6 @@
 	}
 	.crumb:hover {
 		color: var(--text-2);
-	}
-	.ttl h1 {
-		margin: 0;
-		font-size: clamp(36px, 5vw, var(--fs-display));
-		line-height: 1.04;
-		letter-spacing: -0.04em;
-	}
-	.ttl p {
-		margin: 10px 0 0;
-		color: var(--text-2);
-		font-size: 17px;
-		line-height: 24px;
-		letter-spacing: -0.01em;
-	}
-	.ttl .fig {
-		font-family: var(--font-mono);
-		color: var(--text);
 	}
 	.empty {
 		display: flex;

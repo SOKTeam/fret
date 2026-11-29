@@ -13,7 +13,7 @@
 		type Stage
 	} from '#lib/statuses.ts';
 	import { errorMessage } from '#lib/errors.ts';
-	import { t, tParts, type Part } from '#lib/i18n/index.svelte.ts';
+	import { t, tParts, type Key, type Part } from '#lib/i18n/index.svelte.ts';
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import Door from '#lib/components/Door.svelte';
 	import ParcelCard from '#lib/components/ParcelCard.svelte';
@@ -70,11 +70,18 @@
 		active.reduce((n, f) => n + (f.size > 0 ? Math.max(0, f.size - f.received) : 0), 0)
 	);
 	const inTransit = $derived(queue.files.filter((f) => stageOf(f) === 'transit').length);
-	const title = $derived(
-		inTransit > 0
-			? t('dock.title.transit', { n: inTransit })
-			: t('dock.title.dock', { n: queue.files.length })
-	);
+	// Title: what most matters on the dock right now, in that order.
+	const headline = $derived.by(() => {
+		const count = (st: Stage[]) => queue.files.filter((f) => st.includes(stageOf(f))).length;
+		const rows: [number, Key][] = [
+			[inTransit, 'dock.titleTail.transit'],
+			[count(['dock']), 'dock.titleTail.dock'],
+			[count(['delivered', 'unpacked']), 'dock.titleTail.delivered'],
+			[count(['returns']), 'dock.titleTail.returns']
+		];
+		const [n, key] = rows.find(([n]) => n > 0) ?? [0, 'dock.titleTail.dock'];
+		return { n, tail: t(key, { n }) };
+	});
 	const eta = $derived(arrival(remaining, queue.state?.speed ?? 0));
 	const freeDoors = $derived(settings ? Math.max(0, settings.slots - active.length) : 0);
 	const leadParts = $derived.by(() => {
@@ -96,8 +103,6 @@
 				}
 			]);
 		if (eta !== NONE) add(tParts('dock.lead.eta', { time: eta }, ['time']));
-		if (!out.length)
-			add([{ text: t('dock.parcels', { n: queue.files.length }) + '.', fig: false }]);
 		return out;
 	});
 
@@ -159,6 +164,20 @@
 			? t('band.gauge', {
 					value: effective.speedLimit > 0 ? `${bytes(effective.speedLimit)}/s` : t('band.unlimited')
 				})
+			: ''
+	);
+
+	// The line above the title: is the dock open, its gauge, its segments, its hours.
+	const kicker = $derived(
+		settings && effective
+			? [
+					effective.open ? t('band.open') : t('band.closed'),
+					gauge,
+					t('band.segments', { n: settings.segments }),
+					effective.scheduled ? t('band.schedule') : ''
+				]
+					.filter(Boolean)
+					.join(' · ')
 			: ''
 	);
 
@@ -226,7 +245,7 @@
 		>
 	</section>
 {:else}
-	<ScreenTitle {title}>
+	<ScreenTitle {kicker} title={t('dock.titleHead', { n: headline.n })} muted={headline.tail}>
 		{#snippet lead()}
 			{#each leadParts as part, i (i)}{#if part.fig}<span class="fig">{part.text}</span
 					>{:else}{part.text}{/if}{/each}
@@ -345,8 +364,7 @@
 		{/if}
 		{#if settings}
 			<span class="foot"
-				>{gauge}, {t('band.segments', { n: settings.segments })}.
-				{#each tParts( 'dock.arrivesIn', { dir: t('shipment.warehousePrefix') }, ['dir'] ) as part, i (i)}{#if part.fig}<span
+				>{#each tParts( 'dock.arrivesIn', { dir: t('shipment.warehousePrefix') }, ['dir'] ) as part, i (i)}{#if part.fig}<span
 							class="mono">{part.text}</span
 						>{:else}{part.text}{/if}{/each}</span
 			>
