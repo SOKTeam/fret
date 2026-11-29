@@ -137,7 +137,7 @@
 
 {#if held.length}
 	<section class="held" aria-labelledby="held-title">
-		<h2 class="stencil" id="held-title">
+		<h2 class="display" id="held-title">
 			{t('collect.title')} <span>{t('collect.pending', { n: held.length })}</span>
 		</h2>
 		{#each held as p (p.id)}
@@ -168,7 +168,7 @@
 
 {#if queue.loaded && queue.files.length === 0}
 	<section class="empty" aria-labelledby="empty-title">
-		<span class="stencil" id="empty-title">{t('dock.empty')}</span>
+		<span class="display" id="empty-title">{t('dock.empty')}</span>
 		<p>{t('dock.emptyHint')}</p>
 		<a class="btn btn-primary" href={resolve('/(app)/shipments/new')}>+ {t('shipment.new')}</a>
 	</section>
@@ -295,7 +295,7 @@
 		gap: 10px;
 		text-align: center;
 	}
-	.empty .stencil {
+	.empty .display {
 		font-size: var(--fs-h2);
 	}
 	.empty p {

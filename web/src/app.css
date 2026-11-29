@@ -1,77 +1,116 @@
 /* ==========================================================================
-   Fret: base styles of the interface.
-   Tokens taken from docs/brand/tokens.css (reference: docs/brand/identity.html).
-   Signal yellow is ONLY used as a background (with asphalt text);
-   for accent text, use --accent-text.
+   Fret: base styles of the interface, on the SOKTeam design system.
+   Reference: docs/brand/ (tokens.css, identity). Fret's accent is signal yellow:
+   it is a fill (with --accent-ink text) or a thin line; for accent text, use --accent-text.
    ========================================================================== */
 
-/* ---------- Tokens: night dock (default) ---------- */
+/* ---------- Tokens: dark (default) ---------- */
 :root {
-	--bg: #111213; /* asphalt */
-	--surface: #18191b; /* bitumen */
-	--surface-2: #202124;
-	--surface-3: #2a2b2e;
-	--line: rgb(239 238 232 / 0.1);
-	--line-2: rgb(239 238 232 / 0.2);
+	--bg: #080808;
+	--surface: #121211;
+	--surface-2: #1a1a19;
+	--surface-3: #232321;
+	--line: rgb(255 255 255 / 0.07);
+	--line-2: rgb(255 255 255 / 0.14);
+	--highlight: rgb(255 255 255 / 0.08);
 
-	--text: #efeee8; /* chalk */
-	--text-2: #a3a199; /* concrete */
-	--text-3: #8a8982; /* contrast ≥ 4.5:1 on asphalt */
+	--text: #f3f2ef;
+	--text-2: #a9a7a1;
+	--text-3: #8e8c86; /* contrast >= 4.5:1 on bg, surface and surface-2 */
+
+	--key: #2e2d2a;
+	--key-hover: #353431;
+	--key-pressed: #252422;
 
 	--accent: #ffc400; /* signal yellow */
-	--accent-ink: #111213;
+	--accent-hover: #ffcf33;
+	--accent-pressed: #e6b000;
+	--accent-ink: #1a1400;
 	--accent-text: #ffc400;
-	--accent-soft: rgb(255 196 0 / 0.12);
+	--accent-soft: rgb(255 196 0 / 0.14);
+	--logo-tape: #ffc400;
 
-	--label: #f4f3ec; /* label paper */
+	/* Label paper: the parcel label and its stamps keep fixed colours in both themes. */
+	--label: #f4f3ec;
+	--label-grad: linear-gradient(180deg, #f9f8f3, #e9e8e1);
 	--label-ink: #111213;
 	--label-2: #5d5c57;
 	--label-line: rgb(17 18 19 / 0.18);
+	--label-edge: rgb(17 18 19 / 0);
+	--label-shadow: rgb(0 0 0 / 0.6);
+	--stamp: #7a5d00; /* ochre: the yellow as ink on paper */
 
-	--ok: #3dbe74;
-	--err: #ff5a43;
-	--warn: #ff9a2e;
-	--info: #7db4ff;
+	/* The scene: the column where the selected parcel is shown. */
+	--scene: #050505;
+	--ambient: rgb(255 196 0 / 0.1);
+	--lamp: rgb(255 214 120 / 0.07);
+	--floor: rgb(0 0 0 / 0.9);
+	--paint: rgb(255 196 0 / 0.55);
 
-	--r-sm: 2px;
-	--r: 3px;
-	--r-lg: 6px;
-	--shadow: 0 24px 50px -28px rgb(0 0 0 / 0.8);
-	--hazard: repeating-linear-gradient(-45deg, var(--accent) 0 14px, #111213 14px 28px);
+	--ok: #5ccb8a;
+	--err: #ff6b6b;
+	--warn: #ffb86c;
+	--info: #7aa7ff;
+	--track: rgb(255 255 255 / 0.1);
 
-	--font-stencil: 'Big Shoulders Stencil Display', Impact, 'Arial Narrow', sans-serif;
-	--font-body: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
-	--font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+	--r-sm: 5px;
+	--r: 8px;
+	--r-key: 12px;
+	--r-lg: 20px;
+	--shadow: inset 0 1px 0 var(--highlight), 0 30px 80px rgb(0 0 0 / 0.5);
+	--shadow-key: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 0 rgb(0 0 0 / 0.55);
+	--shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 0 rgb(0 0 0 / 0.55);
+	--hazard: repeating-linear-gradient(-45deg, var(--accent) 0 14px, transparent 14px 28px);
+
+	--font-body: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-display: var(--font-body);
+	--font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 	--font-barcode: 'Libre Barcode 128', monospace;
 
-	--fs-display: 68px;
+	--fs-display: 52px;
 	--fs-h2: 30px;
 	--fs-h3: 17px;
 	--fs-body: 15px;
-	--fs-data: 12px;
+	--fs-data: 13px;
 
 	color-scheme: dark;
 }
 
-/* ---------- Tokens: day dock ---------- */
+/* ---------- Tokens: light ---------- */
 :root[data-theme='light'] {
-	--bg: #ebebe6; /* slab */
+	--bg: #f4f3ef;
 	--surface: #ffffff;
-	--surface-2: #f4f4f0;
-	--surface-3: #e4e4de;
-	--line: rgb(17 18 19 / 0.1);
-	--line-2: rgb(17 18 19 / 0.22);
-	--text: #111213;
-	--text-2: #55544f;
-	--text-3: #6b6a64; /* contrast ≥ 4.5:1 on the slab */
-	--accent-text: #7a5d00; /* ochre */
-	--accent-soft: rgb(255 196 0 / 0.22);
+	--surface-2: #ecebe6;
+	--surface-3: #e4e3de;
+	--line: rgb(27 27 25 / 0.08);
+	--line-2: rgb(27 27 25 / 0.18);
+	--highlight: rgb(255 255 255 / 0.7);
+	--text: #1b1b19;
+	--text-2: #5d5c57;
+	--text-3: #6b6a64;
+	--key: #e6e5e0;
+	--key-hover: #deddd7;
+	--key-pressed: #d4d3cd;
+	--accent-text: #7a5d00;
+	--accent-soft: #fbefc4;
+	--logo-tape: #d9a400;
 	--label: #ffffff;
-	--ok: #1f8a4e;
-	--err: #d3341f;
-	--warn: #c46a00;
-	--info: #2b6fd6;
-	--shadow: 0 20px 40px -26px rgb(17 18 19 / 0.35);
+	--label-grad: linear-gradient(180deg, #ffffff, #f4f3ee);
+	--label-edge: rgb(17 18 19 / 0.12);
+	--label-shadow: rgb(27 27 25 / 0.18);
+	--scene: #ecebe6;
+	--ambient: rgb(255 196 0 / 0.16);
+	--lamp: rgb(255 236 180 / 0.55);
+	--floor: rgb(27 27 25 / 0.22);
+	--paint: #d9a400;
+	--ok: #1d7444;
+	--err: #c62828;
+	--warn: #a3470f;
+	--info: #2556c4;
+	--track: rgb(27 27 25 / 0.1);
+	--shadow: inset 0 1px 0 var(--highlight), 0 12px 40px rgb(27 27 25 / 0.08);
+	--shadow-key: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 0 rgb(0 0 0 / 0.18);
+	--shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 0 rgb(0 0 0 / 0.25);
 	color-scheme: light;
 }
 
@@ -91,7 +130,8 @@ body {
 body {
 	background: var(--bg);
 	color: var(--text);
-	font: 400 var(--fs-body) / 1.45 var(--font-body);
+	font: 400 var(--fs-body) / 22px var(--font-body);
+	font-variant-numeric: tabular-nums;
 	-webkit-font-smoothing: antialiased;
 }
 
@@ -110,11 +150,10 @@ a {
 }
 
 /* ---------- Typography ---------- */
-.stencil {
-	font-family: var(--font-stencil);
-	font-weight: 900;
-	text-transform: uppercase;
-	letter-spacing: 0.01em;
+.display {
+	font-family: var(--font-display);
+	font-weight: 650;
+	letter-spacing: -0.035em;
 }
 
 .mono {
@@ -123,11 +162,13 @@ a {
 }
 
 .caps {
-	font-family: var(--font-mono);
+	font-family: var(--font-body);
 	font-size: 11px;
+	line-height: 16px;
+	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.08em;
-	color: var(--text-2);
+	color: var(--text-3);
 }
 
 .sr-only {
@@ -139,21 +180,34 @@ a {
 	white-space: nowrap;
 }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons: a full face, a 1px highlight on top, a 1px shadow below ---------- */
 .btn {
-	font: 700 14px var(--font-body);
-	border-radius: var(--r);
-	padding: 9px 16px;
-	border: 1px solid transparent;
+	font: 600 15px / 1 var(--font-body);
+	letter-spacing: -0.01em;
+	height: 44px;
+	padding: 0 18px;
+	border: 0;
+	border-radius: var(--r-key);
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
+	gap: 10px;
 	white-space: nowrap;
 	text-decoration: none;
-	background: transparent;
+	background: var(--key);
 	color: var(--text);
+	box-shadow: var(--shadow-key);
+	transition:
+		background-color 0.12s,
+		transform 0.12s;
+}
+.btn:not(:disabled):hover {
+	background: var(--key-hover);
+}
+.btn:not(:disabled):active {
+	background: var(--key-pressed);
+	transform: scale(0.985);
 }
 .btn:disabled {
 	cursor: not-allowed;
@@ -162,29 +216,44 @@ a {
 .btn-primary {
 	background: var(--accent);
 	color: var(--accent-ink);
+	box-shadow: var(--shadow-primary);
 }
 .btn-primary:not(:disabled):hover {
-	background: #ffd23f;
+	background: var(--accent-hover);
 }
-.btn-secondary {
-	border-color: var(--line-2);
-}
-.btn-secondary:not(:disabled):hover {
-	border-color: var(--text-2);
+.btn-primary:not(:disabled):active {
+	background: var(--accent-pressed);
 }
 .btn-ghost {
+	background: transparent;
+	box-shadow: none;
 	color: var(--text-2);
 }
 .btn-ghost:not(:disabled):hover {
+	background: var(--surface-2);
 	color: var(--text);
 }
 .btn-danger {
 	color: var(--err);
-	border-color: currentColor;
+}
+.btn-sm {
+	height: 32px;
+	padding: 0 12px;
+	font-size: 13px;
+	border-radius: var(--r);
+	gap: 6px;
 }
 .btn-big {
+	height: 48px;
 	font-size: 16px;
-	padding: 12px 20px;
+	padding: 0 22px;
+}
+/* Shortcut engraved in a button, after a thin rule. */
+.btn kbd {
+	font: 500 11px var(--font-mono);
+	opacity: 0.75;
+	padding-left: 10px;
+	border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* ---------- Fields ---------- */
@@ -195,22 +264,24 @@ a {
 	min-width: 0;
 }
 .field > label {
-	font-family: var(--font-mono);
 	font-size: 11px;
+	line-height: 16px;
+	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.08em;
-	color: var(--text-2);
+	color: var(--text-3);
 }
 .field .hint {
 	font-size: 13px;
+	line-height: 18px;
 	color: var(--text-2);
 }
 .input {
-	font: 500 15px var(--font-body);
+	font: 400 15px var(--font-body);
 	color: var(--text);
 	background: var(--surface-2);
 	border: 1px solid var(--line-2);
-	border-radius: var(--r);
+	border-radius: 10px;
 	padding: 10px 12px;
 	width: 100%;
 }
@@ -223,43 +294,65 @@ a {
 	border-color: var(--err);
 }
 
-/* ---------- Stamps ---------- */
+/* ---------- Stamps (ink on label paper) ---------- */
 .stamp {
 	display: inline-block;
-	border: 2.5px solid currentColor;
-	padding: 1px 8px 0;
-	font-family: var(--font-stencil);
-	font-weight: 800;
-	font-size: 17px;
+	border: 2px solid currentColor;
+	border-radius: 4px;
+	padding: 1px 7px;
+	font-family: var(--font-mono);
+	font-weight: 600;
+	font-size: 12px;
 	text-transform: uppercase;
-	letter-spacing: 0.03em;
-	line-height: 1.15;
+	letter-spacing: 0.08em;
+	line-height: 1.3;
 	transform: rotate(-4deg);
 	white-space: nowrap;
 }
 
-/* ---------- Messages ---------- */
+/* ---------- Messages: an icon and a word, never the colour alone ---------- */
 .alert {
-	border-left: 4px solid var(--err);
-	background: var(--surface-2);
-	padding: 10px 12px;
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	margin: 0;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--r-key);
+	box-shadow: inset 0 1px 0 var(--highlight);
+	padding: 12px 14px;
 	font-size: 14px;
+	line-height: 20px;
 }
-.alert.ok {
-	border-left-color: var(--ok);
+.alert::before {
+	content: '';
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-top: 2px;
+	background: var(--err);
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3C/svg%3E")
+		center / contain no-repeat;
+}
+.alert.ok::before {
+	background: var(--ok);
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
-/* ---------- Cards ---------- */
+/* ---------- Panels ---------- */
 .panel {
 	background: var(--surface);
 	border: 1px solid var(--line);
 	border-radius: var(--r-lg);
-	padding: 20px;
+	box-shadow: var(--shadow);
+	padding: 24px;
 }
 
 .hazard {
-	height: 10px;
+	height: 8px;
+	border-radius: 2px;
 	background: var(--hazard);
+	opacity: 0.8;
 }
 
 @media (prefers-reduced-motion: reduce) {

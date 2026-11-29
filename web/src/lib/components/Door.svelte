@@ -67,7 +67,7 @@
 		color: var(--accent-ink);
 	}
 	.num b {
-		font-family: var(--font-stencil);
+		font-family: var(--font-display);
 		font-size: 22px;
 		line-height: 1;
 	}
@@ -129,7 +129,7 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		font-family: var(--font-stencil);
+		font-family: var(--font-display);
 		font-weight: 800;
 		font-size: 22px;
 		color: #77787c;

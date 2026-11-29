@@ -92,7 +92,7 @@
 	<div class="nm">
 		<i aria-hidden="true">{short}</i>
 		<div>
-			<b class="stencil" id="car-{carrier.name}">{carrier.title}</b>
+			<b class="display" id="car-{carrier.name}">{carrier.title}</b>
 			<small>{subtitle}</small>
 		</div>
 	</div>
@@ -195,7 +195,7 @@
 		place-items: center;
 		background: var(--c);
 		color: #111213;
-		font-family: var(--font-stencil);
+		font-family: var(--font-display);
 		font-weight: 900;
 		font-size: 18px;
 		font-style: normal;

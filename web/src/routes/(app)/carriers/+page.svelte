@@ -141,7 +141,7 @@
 
 {#if data}
 	<section class="carriers" aria-labelledby="h-deb">
-		<h2 class="stencil" id="h-deb">
+		<h2 class="display" id="h-deb">
 			{t('carrier.forwarders')} <span>{t('carrier.forwardersHint')}</span>
 		</h2>
 		<div class="cgrid two">
@@ -163,7 +163,7 @@
 	</section>
 
 	<section class="carriers" aria-labelledby="h-car">
-		<h2 class="stencil" id="h-car">
+		<h2 class="display" id="h-car">
 			{t('nav.carriers')} <span>{t('carrier.hostersHint', { n: data.hosters.length })}</span>
 		</h2>
 		<div class="cgrid">
@@ -183,7 +183,7 @@
 			{/each}
 			<article class="direct">
 				<div class="nm">
-					<i aria-hidden="true">↓</i><b class="stencil">{t('carrier.direct')}</b>
+					<i aria-hidden="true">↓</i><b class="display">{t('carrier.direct')}</b>
 				</div>
 				<span class="stamp">{t('carrier.open')}</span>
 				<p>{t('carrier.directHint')}</p>

@@ -137,7 +137,7 @@
 <form class="ship" onsubmit={ship}>
 	<div class="col">
 		<section class="step">
-			<h2 class="stencil"><span>1</span>{t('shipment.step1')}</h2>
+			<h2 class="display"><span>1</span>{t('shipment.step1')}</h2>
 			<label class="sr-only" for="links">{t('shipment.linksLabel')}</label>
 			<!-- svelte-ignore a11y_autofocus -->
 			<textarea
@@ -184,7 +184,7 @@
 		</section>
 
 		<section class="step">
-			<h2 class="stencil"><span>2</span>{t('shipment.step2')}</h2>
+			<h2 class="display"><span>2</span>{t('shipment.step2')}</h2>
 			<div class="opts">
 				<div class="field">
 					<label for="name">{t('shipment.name')}</label>
@@ -227,7 +227,7 @@
 		</section>
 
 		<section class="step">
-			<h2 class="stencil"><span>3</span>{t('label.priority')}</h2>
+			<h2 class="display"><span>3</span>{t('label.priority')}</h2>
 			<div class="choice" role="radiogroup" aria-label={t('label.priority')}>
 				{#each priorityIds as p (p)}
 					<button

@@ -45,6 +45,7 @@ export const fr = {
 	'nav.settings': 'Réglages',
 	'nav.logout': 'Sortir',
 	'nav.warehouse': 'Entrepôt',
+	'scene.label': 'Élément sélectionné',
 	'warehouse.subtitle': 'Les envois livrés, rangés hors du quai.',
 	'warehouse.stock': 'Stock',
 	'warehouse.disk': 'Disque de l’entrepôt',

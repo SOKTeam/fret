@@ -182,7 +182,7 @@
 		<div class="tile disk">
 			<small>{t('warehouse.disk')}</small>
 			{#if stock.disk}
-				<b class="stencil">{bytes(stock.disk.free)}</b>
+				<b class="display">{bytes(stock.disk.free)}</b>
 				<span>{t('warehouse.freeOf', { total: bytes(stock.disk.total) })}</span>
 				<div
 					class="bar"
@@ -195,14 +195,14 @@
 					<i style:width="{usedPct}%"></i>
 				</div>
 			{:else}
-				<b class="stencil">{NONE}</b>
+				<b class="display">{NONE}</b>
 				<span>{t('warehouse.diskUnknown')}</span>
 			{/if}
 			<span class="mono path">{stock.root}</span>
 		</div>
 		<div class="tile">
 			<small>{t('warehouse.stored')}</small>
-			<b class="stencil">{stock.stored.shipments ?? 0}</b>
+			<b class="display">{stock.stored.shipments ?? 0}</b>
 			<span
 				>{t('warehouse.shipmentsWord', { n: stock.stored.shipments ?? 0 })} · {t('dock.parcels', {
 					n: stock.stored.parcels
@@ -211,7 +211,7 @@
 		</div>
 		<div class="tile">
 			<small>{t('warehouse.week')}</small>
-			<b class="stencil">{stock.week.parcels}</b>
+			<b class="display">{stock.week.parcels}</b>
 			<span
 				>{t('warehouse.parcelsDelivered', { n: stock.week.parcels })} · {bytes(
 					stock.week.bytes
@@ -237,7 +237,7 @@
 
 <!-- Register -->
 <section class="register" aria-labelledby="reg-title">
-	<h2 class="stencil" id="reg-title">
+	<h2 class="display" id="reg-title">
 		{t('warehouse.register')}
 		<span>{loaded ? t('warehouse.count', { n: total }) : ''}</span>
 	</h2>
@@ -365,10 +365,10 @@
 		{#if loaded && !loading}
 			<div class="empty">
 				{#if filtered}
-					<b class="stencil">{t('warehouse.noMatch')}</b>
+					<b class="display">{t('warehouse.noMatch')}</b>
 					<p>{t('warehouse.noMatchHint')}</p>
 				{:else}
-					<b class="stencil">{t('warehouse.empty')}</b>
+					<b class="display">{t('warehouse.empty')}</b>
 					<p>
 						{storeAfter
 							? t('warehouse.emptyHint', { n: storeAfter })

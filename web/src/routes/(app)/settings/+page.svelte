@@ -324,7 +324,7 @@
 <ScreenTitle title={t('nav.settings')} subtitle={t('settings.subtitle')} />
 
 {#snippet head(id: string, title: string, sub: string, where: string)}
-	<h2 class="stencil" {id}>
+	<h2 class="display" {id}>
 		{title}
 		<span>
 			{#if qStatus === where}<b class="ok-msg" role="status">{t('common.saved')}</b>{/if}
@@ -817,7 +817,7 @@
 	}
 	.gauge b {
 		display: block;
-		font-family: var(--font-stencil);
+		font-family: var(--font-display);
 		font-weight: 900;
 		font-size: 34px;
 		line-height: 1;
@@ -836,7 +836,7 @@
 		color: var(--accent-text);
 	}
 	.gauge .custom .input {
-		font-family: var(--font-stencil);
+		font-family: var(--font-display);
 		font-weight: 900;
 		font-size: 26px;
 		padding: 0 4px;
@@ -858,7 +858,7 @@
 		justify-content: space-between;
 		align-items: center;
 		padding: 6px 0;
-		font-family: var(--font-stencil);
+		font-family: var(--font-display);
 		font-weight: 900;
 		font-size: 20px;
 		color: var(--text);

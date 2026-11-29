@@ -30,7 +30,7 @@
 
 <form onsubmit={submit}>
 	<div class="head"><span>{t('login.badge')}</span><span>{t('login.badge2')}</span></div>
-	<h1 class="stencil">{t('login.heading1')}<br />{t('login.heading2')}</h1>
+	<h1 class="display">{t('login.heading1')}<br />{t('login.heading2')}</h1>
 	<span class="stamp">{t('login.stamp')}</span>
 	<p class="lead">{t('login.lead')}</p>
 

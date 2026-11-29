@@ -41,6 +41,7 @@ export const en = {
 	'nav.settings': 'Settings',
 	'nav.logout': 'Sign out',
 	'nav.warehouse': 'Warehouse',
+	'scene.label': 'Selected item',
 	'warehouse.subtitle': 'Delivered shipments, stored away from the dock.',
 	'warehouse.stock': 'Stock',
 	'warehouse.disk': 'Warehouse disk',

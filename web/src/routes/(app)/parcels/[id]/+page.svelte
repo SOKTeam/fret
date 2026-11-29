@@ -187,12 +187,12 @@
 
 {#if notFound}
 	<section class="empty">
-		<span class="stencil">{t('parcel.notFound')}</span>
+		<span class="display">{t('parcel.notFound')}</span>
 		<p>{t('parcel.notFoundHint', { number: id })}</p>
 	</section>
 {:else if detail && file}
 	<div class="ttl">
-		<h1 class="stencil">{t('parcel.title')} {file.number}</h1>
+		<h1 class="display">{t('parcel.title')} {file.number}</h1>
 		<p>
 			{t('parcel.inShipment', { name: detail.package.name })} · {file.unpacked
 				? t('status.unpacked')
@@ -375,7 +375,7 @@
 			{/if}
 
 			<section aria-labelledby="hist-title">
-				<h2 class="stencil hist" id="hist-title">{t('parcel.history')}</h2>
+				<h2 class="display hist" id="hist-title">{t('parcel.history')}</h2>
 				<ol class="timeline">
 					{#each [...detail.history].reverse() as ev, i (i)}
 						<li class="ev {i === 0 ? tone(ev.status) || 'done' : 'done'}">
@@ -425,7 +425,7 @@
 		flex-direction: column;
 		gap: 8px;
 	}
-	.empty .stencil {
+	.empty .display {
 		font-size: var(--fs-h2);
 	}
 	.empty p {

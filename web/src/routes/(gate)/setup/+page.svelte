@@ -37,7 +37,7 @@
 
 <form onsubmit={submit}>
 	<div class="head"><span>{t('setup.title')}</span><span>N° 0001</span></div>
-	<h1 class="stencil">{t('setup.heading1')}<br />{t('setup.heading2')}</h1>
+	<h1 class="display">{t('setup.heading1')}<br />{t('setup.heading2')}</h1>
 	<span class="stamp">{t('setup.stamp')}</span>
 	<p class="lead">{t('setup.lead')}</p>
 

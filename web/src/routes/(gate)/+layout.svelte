@@ -11,7 +11,7 @@
 	<main>
 		<div class="brand">
 			<Logo size={44} />
-			<span class="stencil">Fret</span>
+			<span class="display">Fret</span>
 		</div>
 		<div class="card">
 			{@render children()}

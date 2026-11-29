@@ -77,3 +77,26 @@ export const i18n = new I18n();
 export function t(key: Key, params?: Params): string {
 	return i18n.t(key, params);
 }
+
+/** A piece of a translated sentence; `fig` marks a value to show as a figure (mono type). */
+export interface Part {
+	text: string;
+	fig: boolean;
+}
+
+/**
+ * Translates a key and keeps the values named in `figs` apart, so they can be styled.
+ * Those values must be plain parameters (not used for a plural agreement).
+ */
+export function tParts(key: Key, params: Params, figs: string[]): Part[] {
+	const marked: Params = { ...params };
+	figs.forEach((name, i) => (marked[name] = `\uE000${i}\uE001`));
+	return i18n
+		.t(key, marked)
+		.split(/(\uE000\d+\uE001)/)
+		.filter(Boolean)
+		.map((s) => {
+			const m = /^\uE000(\d+)\uE001$/.exec(s);
+			return m ? { text: String(params[figs[Number(m[1])]]), fig: true } : { text: s, fig: false };
+		});
+}
