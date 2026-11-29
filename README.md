@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/brand/logo/fret-logotype.svg" alt="Fret" height="72">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="Fret" height="72">
+  </picture>
 </p>
 
 <p align="center">

@@ -15,13 +15,14 @@ See [Carriers and forwarders](../use/carriers.md).
 
 ## 2. Paste your links
 
-Click **New shipment** (top of every screen) and paste your links into **Links to ship**. You can
+Click **New shipment** (at the bottom of the dock, or press **N**) and paste your links into **Links
+to ship**. You can
 paste a whole block of text: Fret keeps the `http` and `https` links, one parcel per link, and ignores
 the rest.
 
 ![New shipment: pasted links are recognised, weighed and checked before departure](../screenshots/new-shipment.png)
 
-A moment later, every link is checked with its carrier. The table shows the detected file name, the
+A moment later, every link is checked with its carrier. Each row shows the detected file name, the
 carrier, the weight and the availability:
 
 - **Available**: the file is online.
@@ -31,7 +32,7 @@ carrier, the weight and the availability:
 
 ## 3. Prepare the dispatch
 
-In **Dispatch**, everything is optional:
+Under the links, everything is optional:
 
 - **Shipment name**: by default, the file name for a single link, otherwise "Shipment of N parcels".
 - **Password**: for links or archives protected by a password.
@@ -39,18 +40,18 @@ In **Dispatch**, everything is optional:
 - **Priority**: **Standard** (next in line), **Express** (takes the next free door) or **Overnight**
   (leaves during the night slot of the [dock hours](../use/dock-hours.md)).
 
-The label on the right shows a preview of the shipment.
+The label on the right shows a preview of the shipment as it will leave.
 
 ## 4. Ship
 
-Click **Ship**. You are back on **The dock**, where your parcels appear in the **At the dock** column.
-As soon as a dock door is free, a parcel is **picked up**, then moves to **In transit** with its speed
-and the time left.
+Click **Ship N parcels**. You are back on **The dock**, where your parcels appear in the **At the
+dock** list. As soon as a dock door is free, a parcel is **picked up** and takes the door, with its
+speed and the time left.
 
 ## 5. Follow a parcel
 
-Click a parcel to open its page: its label, its segments being downloaded side by side, and its
-**tracking history**, step by step.
+Click a parcel: its label shows on the right, stamped at each step. **Open the parcel** opens its page:
+its segments being downloaded side by side, and its **tracking history**, step by step.
 
 ![Parcel detail: label with barcode, live segments and tracking history](../screenshots/parcel.png)
 

@@ -5,50 +5,47 @@ template: splash
 hero:
   title: Every file travels as a parcel.
   tagline: A self-hosted download manager in one Go binary. Debrid services, file hosters, Click'n'Load and unpacking included.
-  image:
-    file: ./assets/fret-icon.svg
-    alt: Fret
   actions:
     - text: Get started
       link: /guide/what-is-fret/
-      icon: right-arrow
+      variant: primary
     - text: Install
       link: /guide/installation/
       variant: secondary
-    - text: GitHub
-      link: https://github.com/SOKTeam/fret
-      icon: external
-      variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { LinkCard } from '@astrojs/starlight/components';
 
-<CardGrid>
-	<Card title="Downloads that survive anything" icon="rocket">
-		Up to 16 parallel segments per file, exact resume after a network cut, a restart or a crash. A size check on arrival, and an existing file is never overwritten.
-	</Card>
-	<Card title="The best route, every time" icon="random">
-		Your debrid service first, then your premium account, the free mode, then the direct link. A refused key or a spent quota? Fret moves on to the next route by itself.
-	</Card>
-	<Card title="A dock you control" icon="setting">
-		Dock doors, priorities, a speed gauge and weekly dock hours to close the dock, slow it down or open a night slot.
-	</Card>
-	<Card title="Delivered, unpacked, stored" icon="document">
-		ZIP, RAR and 7z unpacked as soon as every volume is in. Delivered shipments move to the warehouse, a searchable register of everything that arrived.
-	</Card>
-	<Card title="One binary, no runtime" icon="laptop">
-		A Docker image under 20 MB or a static Linux binary for amd64 and arm64. SQLite in a single file, easy to back up.
-	</Card>
-	<Card title="Built to be automated" icon="seti:json">
-		A REST API described in OpenAPI, a live event stream, API tokens and a command line that drives a running Fret.
-	</Card>
-</CardGrid>
+## What it does
+
+<div class="fret-rows">
+	<LinkCard title="Downloads that survive anything" description="Up to 16 parallel segments per file, exact resume after a cut, a restart or a crash. A size check on arrival; an existing file is never overwritten." href="/use/parcels/" />
+	<LinkCard title="The best route, every time" description="Your debrid service first, then your premium account, the free mode, then the direct link. A refused key or a spent quota: Fret moves on by itself." href="/use/carriers/" />
+	<LinkCard title="A dock you control" description="Dock doors, priorities, a speed gauge, and weekly dock hours to close the dock, slow it down or open a night slot." href="/use/dock/" />
+	<LinkCard title="Delivered, unpacked, stored" description="ZIP, RAR and 7z unpacked as soon as every volume is in. Delivered shipments move to the warehouse, a searchable register." href="/use/warehouse/" />
+	<LinkCard title="Built to be automated" description="A REST API described in OpenAPI, a live event stream, API tokens and a command line that drives a running Fret." href="/api/" />
+</div>
 
 ## Where to start
 
-<CardGrid>
+<div class="fret-rows">
 	<LinkCard title="What is Fret?" description="How it works, the vocabulary, what it supports." href="/guide/what-is-fret/" />
 	<LinkCard title="Installation" description="Docker, the binary, systemd." href="/guide/installation/" />
 	<LinkCard title="Your first shipment" description="From pasted links to delivered files, in five minutes." href="/guide/first-shipment/" />
-	<LinkCard title="REST API" description="Every operation, with cURL, JavaScript and Python samples." href="/api/" />
-</CardGrid>
+	<LinkCard title="Contributing" description="Run Fret from source, its architecture, writing a plugin." href="/contribute/development/" />
+</div>
+
+## At a glance
+
+<div class="fret-sheet">
+
+|              |                                                                    |
+| ------------ | ------------------------------------------------------------------ |
+| Language     | Go, one static binary                                              |
+| Interface    | SvelteKit, embedded in the binary                                  |
+| Database     | SQLite, a single file                                              |
+| Packaging    | A Docker image for amd64 and arm64, Linux binaries                 |
+| Family       | SOKTeam, with [S.O.K](https://github.com/SOKTeam/S.O.K)            |
+| License      | AGPL-3.0                                                           |
+
+</div>

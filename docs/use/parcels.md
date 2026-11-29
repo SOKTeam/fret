@@ -7,19 +7,23 @@ Every file is a **parcel** with a number (`FR-0042`) that never changes, and eve
 
 ## The parcel page
 
-- **The label**: name, number and barcode, carrier (and the forwarder that unlocked it, "via
-  AllDebrid"), weight, received amount, then the speed and time left while it travels, or the number of
-  attempts otherwise.
+- **The title** says where the parcel stands: "FR-0042" then "is in transit.", "is delivered.", "went
+  back to the sender."… Above it, its carrier (and the forwarder that unlocked it, "via AllDebrid")
+  and when it was registered; under it, what has been received and the expected time of arrival.
 - **Reason**: when the parcel is held or failed, the message of the service or of Fret that explains
   why.
 - **Segments**: the parts of the file downloaded in parallel, each with its own progress.
 - **Tracking history**: every step with its time, from "Registered at the dock" to "Delivered to the
   warehouse" and "Unpacked".
 - **Original link**: the link the parcel came from.
+- **The label**, on the right: number, door, destination folder, weight, carrier, shipment, barcode,
+  and a tracking stub with a **stamp for each of its last steps**, timed from the history. Under it, a
+  sheet gives the weight, what was received, the speed and time left while it travels (or the number
+  of attempts), and the folder where the file lands.
 
 ### Parcel actions
 
-The buttons depend on the status of the parcel:
+The buttons, at the bottom of the page, depend on the status of the parcel:
 
 | Button | Available when | Effect |
 | --- | --- | --- |
@@ -37,7 +41,7 @@ A shipment left without any parcel disappears.
 When an archive could not be unpacked (missing password, missing volume), the page shows **Unpacking
 pending** with a password field and an **Unpack** button. See [Unpacking](unpacking.md).
 
-## The shipment panel
+## The shipment
 
 The same page shows the shipment the parcel belongs to, with actions on all of its parcels:
 
@@ -50,7 +54,7 @@ The same page shows the shipment the parcel belongs to, with actions on all of i
 | **Release all** | Sends every held parcel back to the dock. |
 | **Delete shipment** | Removes the shipment and its parcels. Partial files are erased; **delivered files stay in the warehouse**. |
 
-Once the shipment is stored, the panel says so and links to it in the warehouse.
+Once the shipment is stored, the page says so and links to it in the warehouse.
 
 ## When something goes wrong
 
@@ -82,4 +86,4 @@ A segment that receives nothing for 60 seconds is cut and restarted.
 
 ## Statuses
 
-Every status, its stamp and its column are listed in [Statuses](../reference/statuses.md).
+Every status, its stamp and its list are listed in [Statuses](../reference/statuses.md).

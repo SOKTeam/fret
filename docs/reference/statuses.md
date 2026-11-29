@@ -5,7 +5,7 @@ use the technical name.
 
 ## Parcel statuses
 
-| API | Label | Stamp | Dock column | Meaning |
+| API | Label | Stamp | Dock list | Meaning |
 | --- | --- | --- | --- | --- |
 | `queued` | At the dock | <span class="stamp idle">At the dock</span> | At the dock | Waiting for a free door |
 | `resolving` | Picked up | <span class="stamp transit">Picked up</span> | In transit | Fret looks for the best route and the direct link |
@@ -21,7 +21,7 @@ use the technical name.
 | `duplicate` | Already in the warehouse | <span class="stamp idle">Already received</span> | Returns | Same link already known, or same file name already in the folder |
 
 A delivered parcel whose archive was unpacked shows **Delivered and unpacked** and moves to the
-**Unpacked** column; its status stays `finished`.
+**Unpacked** list; its status stays `finished`.
 
 ## The journey of a parcel
 

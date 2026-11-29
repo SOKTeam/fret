@@ -4,10 +4,14 @@ Everything that changes how Fret runs day to day is set in **Settings** and appl
 without restarting. The few startup options (addresses, folders, authentication mode) are environment
 variables: see [Configuration](../operate/configuration.md).
 
+Each section has its name on the left and its settings on the right, one per line: a choice in words
+(the chosen one in full ink), a switch, or a field. The right of the screen shows a live preview of
+the [dock hours](dock-hours.md) and your access: the address of Fret, its access mode and its version.
+
 ## Gauge
 
 The **gauge** is the maximum total speed of the dock, shared by every transfer. Pick a preset (20, 40,
-80 or 120 MB/s), **no limit**, or type any other value in **other**. The lowest accepted value is
+80 or 120 MB/s), **No limit**, or click **Other** to type any other value. The lowest accepted value is
 64 kB/s. Changing the gauge slows down or speeds up the running transfers right away.
 
 [Dock hours](dock-hours.md) can lower the gauge during some slots.
@@ -21,7 +25,7 @@ The **gauge** is the maximum total speed of the dock, shared by every transfer. 
   its own maximum),
   and small files use fewer segments (each segment is at least 8 MiB).
 - **Dock open**: when off, no parcel leaves and the parcels in transit go back to the dock with their
-  progress. Same as **Close the dock** on the dock's band.
+  progress. Same as **Close the dock** at the bottom of the dock.
 
 ## Dock hours
 
@@ -50,7 +54,7 @@ the [warehouse](warehouse.md) register: 1 hour, 6 hours, 1 day (default), 3 days
 These choices are kept **in this browser** only:
 
 - **Theme**: **Night dock** (dark), **Day dock** (light), or **Auto** to follow the system.
-- **Language**: English or Français. By default, the language of the browser, otherwise English.
+- **Language**: chosen in a list. By default, the language of the browser, otherwise English.
 
 ## Dock access
 
@@ -68,9 +72,10 @@ Tokens let the [command line](command-line.md) and your scripts use the API with
 2. **Copy** it at once: it is shown **only once**.
 3. Use it in the `Authorization: Bearer <token>` header, or in `FRET_TOKEN` for the command line.
 
-The list shows the start of each token, when it was created and when it was last used. **Revoke**
-removes a token; scripts using it lose access immediately.
+The list shows each token's name, its start and when it was last used. **Revoke** removes a token;
+scripts using it lose access immediately.
 
-## About
+## Your access
 
-The version of Fret, and the access mode: **Password**, or **None (reverse proxy)**.
+On the right of the screen: the address Fret is reached at, its access mode (**Password**, or **None
+(reverse proxy)**) and its version.

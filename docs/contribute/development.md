@@ -82,15 +82,18 @@ See [Architecture](architecture.md) for the inside of `internal/`.
 - SvelteKit 3 and Svelte 5 (runes), TypeScript, built as static files (`adapter-static`) with a
   `200.html` fallback that the Go program serves for every interface route.
 - Imports use the `#lib/…` alias; navigation goes through `resolve()` (an ESLint rule checks it).
-- The design tokens of `docs/brand/tokens.css` are the base of `web/src/app.css`. The visual
-  reference of every screen is `docs/brand/identity.html`; the identity is described in
-  [Brand](../brand/index.md).
+- The interface follows the SOKTeam art direction, shared with S.O.K: its colours, type and keys are
+  CSS variables in `web/src/app.css`, and the identity is described in [Brand](../brand/index.md).
+- Every screen has the same frame: a title in two tones (`ScreenTitle`), then its content, and a scene
+  on the right filled with `useScene()` (`lib/scene.svelte.ts`). The parcel label and its stamps are
+  `ShippingLabel`, `ParcelScene` and `InkStamp`; the settings lines are in `lib/components/settings/`.
 
 ## The documentation
 
 This site is built with [Kiln](https://github.com/Laidwin/kiln) from the Markdown files of `docs/` and
 the settings of `docs.yml`: navigation, header links, the Fret palette and fonts, and
-`docs/assets/fret.css` for the stencil titles, the hazard band and the status stamps. Kiln runs in
+`docs/assets/fret.css` for what the colours cannot say: the 1px keys, the rows and the dotted sheet
+of the home page, the asides and the status stamps (the same rules as `sok.css` in the S.O.K docs). Kiln runs in
 Docker, so the documentation needs no Node in the repository.
 
 ```sh
