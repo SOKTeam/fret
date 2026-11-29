@@ -339,6 +339,59 @@ a {
 	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
+/* ---------- Dotted sheet: label on the left, value in mono on the right, joined by dots ---------- */
+.sheet {
+	margin: 0;
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+.sheet > div {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	font-size: 13px;
+	line-height: 20px;
+}
+.sheet dt {
+	color: var(--text-2);
+	white-space: nowrap;
+}
+.sheet > div::after {
+	content: '';
+	order: 1;
+	flex: 1;
+	min-width: 12px;
+	border-bottom: 1px dotted var(--line-2);
+	transform: translateY(-4px);
+}
+.sheet dd {
+	order: 2;
+	margin: 0;
+	max-width: 62%;
+	font-family: var(--font-mono);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Under the scene's object: where it lands. */
+.landing {
+	width: 100%;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+	font-size: 13px;
+	color: var(--text-2);
+}
+.landing .mono {
+	display: block;
+	margin-top: 6px;
+	color: var(--text);
+	line-height: 20px;
+	word-break: break-all;
+}
+
 /* ---------- Panels ---------- */
 .panel {
 	background: var(--surface);

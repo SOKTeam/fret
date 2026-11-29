@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { api, ApiError, storable, type QueueSettings } from '#lib/api.ts';
-	import { arrival, bytes, clock, NONE, speed } from '#lib/format.ts';
+	import { arrival, bytes, NONE, speed } from '#lib/format.ts';
 	import { queue } from '#lib/queue.svelte.ts';
 	import { useScene } from '#lib/scene.svelte.ts';
 	import {
@@ -10,8 +10,6 @@
 		stageIds,
 		stageLabel,
 		stageOf,
-		statusStamp,
-		toneOf,
 		type Stage
 	} from '#lib/statuses.ts';
 	import { errorMessage } from '#lib/errors.ts';
@@ -20,7 +18,8 @@
 	import Door from '#lib/components/Door.svelte';
 	import ParcelCard from '#lib/components/ParcelCard.svelte';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
-	import ShippingLabel, { type StampMark } from '#lib/components/ShippingLabel.svelte';
+	import ParcelScene from '#lib/components/ParcelScene.svelte';
+	import { stampsOf } from '#lib/stamps.ts';
 	import type { FileView } from '#lib/api.ts';
 
 	const MAX_PER_STAGE = 30;
@@ -102,26 +101,6 @@
 		return out;
 	});
 
-	// Stamps on the stub: registered, then the current step. A parcel at a door gets its door,
-	// not a time: its update time moves with the progress (exact times are on the parcel page).
-	function stampsOf(f: FileView, door: number | null): StampMark[] {
-		const registered = {
-			label: t('stamp.registered'),
-			sub: clock(f.createdAt),
-			tone: 'dock' as const
-		};
-		if (f.status === 'queued') return [{ ...registered, label: statusStamp(f.status) }];
-		const now = clock(f.updatedAt);
-		return [
-			registered,
-			{
-				label: f.status === 'finished' && f.unpacked ? t('stamp.unpacked') : statusStamp(f.status),
-				sub: door ? t('scene.door', { n: String(door).padStart(2, '0') }) : now,
-				tone: f.status === 'finished' && f.unpacked ? 'ok' : toneOf(f.status)
-			}
-		];
-	}
-
 	// Packages received by collection, awaiting confirmation.
 	const held = $derived(queue.packages.filter((p) => p.held));
 
@@ -190,59 +169,51 @@
 
 {#snippet stage()}
 	{#if selected}
-		<div class="zone">
-			<span class="corner tl" aria-hidden="true"></span>
-			<span class="corner tr" aria-hidden="true"></span>
-			<span class="corner bl" aria-hidden="true"></span>
-			<span class="corner br" aria-hidden="true"></span>
-			<ShippingLabel
-				file={selected}
-				pkg={selectedPkg}
-				door={selectedDoor}
-				stamps={stampsOf(selected, selectedDoor)}
-			/>
-		</div>
-		<div class="floor" aria-hidden="true"></div>
-		<div class="caps zone-name">
-			{selectedDoor
+		<ParcelScene
+			file={selected}
+			pkg={selectedPkg}
+			door={selectedDoor}
+			stamps={stampsOf(selected, selectedDoor)}
+			caption={selectedDoor
 				? `${t('scene.door', { n: String(selectedDoor).padStart(2, '0') })} · ${stageLabel(stageOf(selected))}`
 				: stageLabel(stageOf(selected))}
-		</div>
-		<p class="from">
-			{t('scene.from', {
-				carrier: carrierTitle(selected.hoster)
-			})}{#if selected.status === 'downloading'},
-				<span class="mono">{speed(selected.speed)}</span>{/if}
-		</p>
-		<dl class="sheet">
-			<div>
-				<dt>{t('shipment.name')}</dt>
-				<dd class="mono">{selectedPkg?.name ?? NONE}</dd>
-			</div>
-			<div>
-				<dt>{t('label.priority')}</dt>
-				<dd class="mono">{selectedPkg ? priorityLabel(selectedPkg.priority) : NONE}</dd>
-			</div>
-			<div>
-				<dt>{t('parcel.received')}</dt>
-				<dd class="mono">
-					{selected.size > 0
-						? `${bytes(selected.received)} / ${bytes(selected.size)}`
-						: bytes(selected.received)}
-				</dd>
-			</div>
-		</dl>
-		<div class="dest">
-			<div>{selected.status === 'finished' ? t('scene.landed') : t('scene.willLand')}</div>
-			<div class="mono">
-				{t('shipment.warehousePrefix')}{[selectedPkg?.dir, selected.subdir, selected.name]
-					.filter(Boolean)
-					.join('/')}
-			</div>
-		</div>
-		<a class="btn btn-sm" href={resolve('/(app)/parcels/[id]', { id: selected.number })}
-			>{t('dock.openParcel')}</a
 		>
+			<p class="from">
+				{t('scene.from', {
+					carrier: carrierTitle(selected.hoster)
+				})}{#if selected.status === 'downloading'},
+					<span class="mono">{speed(selected.speed)}</span>{/if}
+			</p>
+			<dl class="sheet">
+				<div>
+					<dt>{t('package.title')}</dt>
+					<dd>{selectedPkg?.name ?? NONE}</dd>
+				</div>
+				<div>
+					<dt>{t('label.priority')}</dt>
+					<dd>{selectedPkg ? priorityLabel(selectedPkg.priority) : NONE}</dd>
+				</div>
+				<div>
+					<dt>{t('parcel.received')}</dt>
+					<dd>
+						{selected.size > 0
+							? `${bytes(selected.received)} / ${bytes(selected.size)}`
+							: bytes(selected.received)}
+					</dd>
+				</div>
+			</dl>
+			<div class="landing">
+				{selected.status === 'finished' ? t('scene.landed') : t('scene.willLand')}
+				<span class="mono"
+					>{t('shipment.warehousePrefix')}{[selectedPkg?.dir, selected.subdir, selected.name]
+						.filter(Boolean)
+						.join('/')}</span
+				>
+			</div>
+			<a class="btn btn-sm open" href={resolve('/(app)/parcels/[id]', { id: selected.number })}
+				>{t('dock.openParcel')}</a
+			>
+		</ParcelScene>
 	{/if}
 {/snippet}
 
@@ -511,57 +482,9 @@
 		color: var(--text);
 	}
 
-	/* The scene: the selected parcel's label, laid on its drop zone. */
-	.zone {
-		position: relative;
-		width: 344px;
-		max-width: 100%;
-		padding: 24px 0 22px;
-		display: flex;
-		justify-content: center;
-	}
-	.corner {
-		position: absolute;
-		width: 22px;
-		height: 22px;
-		border: 0 solid var(--paint);
-	}
-	.tl {
-		top: 0;
-		left: 0;
-		border-top-width: 2px;
-		border-left-width: 2px;
-	}
-	.tr {
-		top: 0;
-		right: 0;
-		border-top-width: 2px;
-		border-right-width: 2px;
-	}
-	.bl {
-		bottom: 0;
-		left: 0;
-		border-bottom-width: 2px;
-		border-left-width: 2px;
-	}
-	.br {
-		bottom: 0;
-		right: 0;
-		border-bottom-width: 2px;
-		border-right-width: 2px;
-	}
-	.floor {
-		margin-top: 10px;
-		width: 260px;
-		height: 18px;
-		border-radius: 50%;
-		background: radial-gradient(closest-side, var(--floor), transparent);
-	}
-	.zone-name {
-		margin-top: 6px;
-	}
+	/* The scene: details under the selected parcel's label. */
 	.from {
-		margin: 16px 0 0;
+		margin: 16px 0 20px;
 		font-size: 15px;
 		color: var(--text-2);
 		text-align: center;
@@ -570,52 +493,10 @@
 		font-size: 15px;
 		color: var(--text);
 	}
-	.sheet {
-		margin: 20px 0 0;
-		width: 100%;
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-	}
-	.sheet div {
-		display: flex;
-		align-items: baseline;
-		gap: 10px;
-		font-size: 13px;
-	}
-	.sheet dt {
-		color: var(--text-2);
-	}
-	.sheet div::after {
-		content: '';
-		order: 1;
-		flex: 1;
-		border-bottom: 1px dotted var(--line-2);
-		transform: translateY(-4px);
-	}
-	.sheet dd {
-		order: 2;
-		margin: 0;
-		max-width: 60%;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.dest {
+	.landing {
 		margin-top: 18px;
-		padding-top: 14px;
-		width: 100%;
-		border-top: 1px solid var(--line);
-		font-size: 13px;
-		color: var(--text-2);
 	}
-	.dest .mono {
-		margin-top: 6px;
-		color: var(--text);
-		line-height: 20px;
-		word-break: break-all;
-	}
-	.zone ~ .btn {
+	.open {
 		margin-top: 20px;
 	}
 	@media (max-width: 760px) {
