@@ -3,17 +3,31 @@
 
 	// Screen title: a sentence in large type, then one line that explains it.
 	// `lead` replaces `subtitle` when the line needs markup (figures in mono).
+	// `kicker` is a line of capitals above the title; `muted` ends the title in the muted tone
+	// ("2 shipments" + "in stock.").
 	let {
 		title,
+		muted,
+		kicker,
 		subtitle,
 		lead,
 		aside
-	}: { title: string; subtitle?: string; lead?: Snippet; aside?: Snippet } = $props();
+	}: {
+		title: string;
+		muted?: string;
+		kicker?: string;
+		subtitle?: string;
+		lead?: Snippet;
+		aside?: Snippet;
+	} = $props();
 </script>
 
 <div class="ttl">
 	<div>
-		<h1 class="display">{title}</h1>
+		{#if kicker}<p class="caps kicker">{kicker}</p>{/if}
+		<h1 class="display">
+			{title}{#if muted}<span class="muted">{muted}</span>{/if}
+		</h1>
 		{#if lead}<p>{@render lead()}</p>{:else if subtitle}<p>{subtitle}</p>{/if}
 	</div>
 	{#if aside}<div class="aside">{@render aside()}</div>{/if}
@@ -32,6 +46,16 @@
 		font-size: clamp(36px, 5vw, var(--fs-display));
 		line-height: 1.04;
 		letter-spacing: -0.04em;
+	}
+	.kicker {
+		margin: 0 0 10px;
+		font-size: 11px;
+		color: var(--text-3);
+		letter-spacing: 0.08em;
+	}
+	.muted {
+		margin-left: 0.24em;
+		color: var(--text-2);
 	}
 	p {
 		margin: 10px 0 0;
