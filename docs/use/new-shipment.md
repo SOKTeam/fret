@@ -1,9 +1,9 @@
 # New shipment
 
 A **shipment** groups links that travel together: same folder, same priority, same password. Each link
-becomes a **parcel**. Open the screen with **New shipment**, at the top of every screen.
+becomes a **parcel**. Open the screen with **New shipment**, under the lists of the dock, or press **N** from any screen.
 
-![New shipment](../screenshots/new-shipment.png)
+![New shipment: pasted links are recognised, weighed and checked before departure, with a preview of the label](../screenshots/new-shipment-dark.png)
 
 ## The waybill
 
@@ -19,7 +19,8 @@ A shipment holds up to **1,000 links**.
 ### Checking before departure
 
 Less than a second after you stop typing, the links are checked with their carrier (the first 100 of
-the waybill). Each row shows the detected name, the carrier, the weight and the availability:
+the waybill). Each row shows the detected name, the carrier, the weight and the availability, with
+an icon:
 
 | Availability | Meaning |
 | --- | --- |
@@ -31,14 +32,21 @@ This check is a preview: if it fails, you can still ship.
 
 ## The dispatch
 
+The title counts the parcels to ship ("3 parcels to ship."), and the line above it what the paste gave
+(links detected, fragments ignored). On the right, a **preview of the label** shows the shipment as it
+will leave: its folder, its total weight, its carriers, its priority.
+
 | Field | Use |
 | --- | --- |
-| **Shipment name** | Up to 120 characters. Empty: the file name for a single link, otherwise "Shipment of N parcels". |
+| **Shipment name** | Up to 120 characters. Empty: the file name for a single link, otherwise "Shipment of N parcels", written in the language of whoever looks at it. |
 | **Password** | Password of protected links (1fichier, MediaFire, WeTransfer, or through a forwarder) and of archives to unpack. Up to 200 characters. |
 | **Warehouse** | Subfolder of the warehouse where the files go, such as `series/doc`. Empty: the warehouse root. |
 | **Priority** | **Standard**, **Express** or **Overnight**, see below. |
 
 The warehouse folder is always **inside** your download folder: `..` and absolute paths are refused.
+
+**Ship N parcels** sends the shipment, as does **Cmd + Enter** (**Ctrl + Enter**) in the links field.
+**Cancel** goes back to the dock.
 
 ### Priorities
 
@@ -69,7 +77,7 @@ Fret never downloads the same thing twice:
 - a file whose name already exists in the destination folder, or is being delivered there, is not
   overwritten: the parcel is also marked **Already in the warehouse**.
 
-These parcels go to the **Returns** column. To download the file again, first delete or rename the
+These parcels go to the **Returns** list of the dock. To download the file again, first delete or rename the
 existing file in the warehouse, then open the parcel and use **Send back to the dock**.
 
 ## From the command line or the API

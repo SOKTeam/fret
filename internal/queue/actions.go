@@ -172,14 +172,17 @@ func (m *Manager) createFile(ctx context.Context, q *db.Queries, nf newFile) (db
 	return f, nil
 }
 
+// defaultPackageName names a shipment sent without a name: the file name of its only link. A
+// shipment of several links stays unnamed (""): each client words it in its own language
+// ("Shipment of 3 parcels", "Envoi de 3 colis").
 func defaultPackageName(links []string) string {
-	if len(links) == 1 {
-		if n := SafeName(transfer.FilenameFromURL(links[0])); n != "" {
-			return n
-		}
-		return hostOf(links[0])
+	if len(links) != 1 {
+		return ""
 	}
-	return fmt.Sprintf("Shipment of %d parcels", len(links))
+	if n := SafeName(transfer.FilenameFromURL(links[0])); n != "" {
+		return n
+	}
+	return hostOf(links[0])
 }
 
 // Snapshot returns the full state of the queue.
@@ -242,7 +245,9 @@ func (m *Manager) Detail(ctx context.Context, id int64) (FileDetail, error) {
 	if err != nil {
 		return FileDetail{}, err
 	}
-	p, err := m.st.GetPackage(ctx, f.PackageID)
+	// The shipment with its parcels: the label shows the parcel's place in it ("2/3") and an
+	// unnamed shipment is worded from its number of parcels.
+	pkg, err := m.packageWithFiles(ctx, f.PackageID)
 	if err != nil {
 		return FileDetail{}, err
 	}
@@ -254,7 +259,7 @@ func (m *Manager) Detail(ctx context.Context, id int64) (FileDetail, error) {
 	if err != nil {
 		return FileDetail{}, err
 	}
-	d := FileDetail{File: m.liveFileView(f), Package: packageView(p), Segments: []SegmentView{}, History: []EventView{}}
+	d := FileDetail{File: m.liveFileView(f), Package: pkg, Segments: []SegmentView{}, History: []EventView{}}
 
 	// Segment progress: in memory while the file is in transit, otherwise as saved.
 	var live []*transfer.Segment

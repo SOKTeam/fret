@@ -38,12 +38,13 @@ When several slots apply at the same time, they add up: a closing always wins, a
 
 ## Editing
 
-The week is drawn as a timeline: each slot is a band on its days, coloured by action. Changes are shown
-on the timeline at once but only apply after **Save the hours**; until then, the section says **not
-saved**. A week holds up to 50 slots.
+Each slot is a line: its days (click a letter to add or remove a day), its start and end times, its
+action. The week is drawn on the right of the screen as a **live preview**: each slot is a band on its
+days, coloured by action. Changes are shown there at once but only apply after **Save the hours**;
+until then, the section says **not saved**. A week holds up to 50 slots.
 
-On the dock, the band shows **Dock hours** while a slot is in force, and the gauge and the open or
-closed state it imposes.
+On the dock, the line above the title shows **DOCK HOURS** while a slot is in force, with the gauge and
+the open or closed state it imposes.
 
 ## Examples
 

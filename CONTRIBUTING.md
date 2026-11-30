@@ -44,7 +44,11 @@ The full guide, with every `make` target and the layout of the repository, is
 
 ## Pull requests
 
-One PR = one topic. Describe what changes and how you checked it. Commit messages follow
-[Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`…).
+One PR = one topic, on its own branch from `develop`. Describe what changes and how you checked it (the
+template asks for a **Summary** and a **Testing** list). Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/) with a scope from a closed list
+(`feat(carriers): …`, `fix(queue): …`, `docs: …`): the list and the rules are in
+[docs/contribute/development.md](docs/contribute/development.md#commits), and every pull request is
+checked against them.
 
 By contributing, you agree that your code is published under the AGPL-3.0 license.

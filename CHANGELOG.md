@@ -1,8 +1,9 @@
 # Changelog
 
-Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [SemVer](https://semver.org/).
+## What 1.0.0 brings, in short
 
-## [1.0.0] - unreleased
+From 1.0.0 on, the notes of each version are written from its commits when it is released, above this
+summary. Versions follow [semantic versioning](https://semver.org/).
 
 ### Added
 - **Warehouse** screen: delivered shipments are stored away from the dock after a delay (24 hours by
@@ -11,9 +12,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Sem
   included); stock: disk space, stored shipments, deliveries of the week, heaviest folders.
 - **Dock hours**: weekly windows to close the dock, reduce the gauge or open the night slot for
   "Overnight" shipments; time zone set with `TZ`.
-- **English and French interface** (logistics lexicon in both languages), following the browser
-  language, with a language choice in the settings; tracking history translated from codes sent by the
-  server.
+- **Interface in eight languages**, those of the SOKTeam family: English, French, German, Spanish,
+  Italian, Polish, Portuguese (Portugal) and Russian, with the logistics lexicon and the informal
+  address in each; the browser language by default, otherwise English, with a choice in the settings;
+  plurals, sizes, speeds and dates written the way each language writes them; tracking history
+  translated from codes sent by the server.
 - Code 128 barcode on parcel labels.
 - Seven new carriers: **Rapidgator** (premium account: user name and password), **MEGA** (public files
   and folders, decrypted while downloading), **Google Drive**, **Dropbox**, **MediaFire**, **Pixeldrain**
@@ -33,8 +36,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Sem
 - Secondary text contrast raised to WCAG AA (4.5:1) in both themes.
 - The interface is built with pnpm (`pnpm-lock.yaml`) instead of npm.
 - Carriers are shown by their name (Google Drive) rather than their identifier (googledrive).
-- **Settings** redesigned after the identity: gauge tiles, dock doors, a weekly timeline of the dock
-  hours, switches. Changes apply at once; edited dock hours are previewed, then saved with a button.
+- Fret joins the **SOKTeam** family, next to S.O.K: repository `SOKTeam/fret`, Go module
+  `github.com/sokteam/fret`, image `ghcr.io/sokteam/fret`, documentation `sokteam.github.io/fret`.
+- **New look**, the SOKTeam design shared with S.O.K Server: Geist and Geist Mono, dark by default
+  (light follows the system), the navigation in words with a count on each, screen titles written as a
+  sentence, keys lit from above, dotted sheets, a signal yellow accent and a new logo (the S.O.K cube,
+  sealed with yellow tape). On the right of every screen, the selected item is shown on a scene: a
+  parcel is a real shipping label laid on its drop zone, stamped in ink at each step of its journey.
+- The dock doors are rows of the list, a free door included; the actions follow the list.
+- **Settings** laid out like S.O.K Server: a section per theme, one setting per line (choices in words,
+  switches), a live preview of the dock hours on the right. Changes apply at once; edited dock hours
+  are saved with a button.
 
 ### Fixed
 - An empty file (0 bytes) is delivered instead of failing with "range refused" (HTTP 416 on the probe).

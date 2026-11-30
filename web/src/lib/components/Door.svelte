@@ -1,143 +1,163 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import type { FileView } from '#lib/api.ts';
-	import { bytes, eta, pct, percent, speed } from '#lib/format.ts';
+	import { bytes, eta, pct, percent } from '#lib/format.ts';
 	import { statusLabel } from '#lib/statuses.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
+	import { carrierTitle } from '#lib/carriers.svelte.ts';
 
-	// Dock door: empty (shutter down), or occupied by a file being loaded.
-	let { index, file }: { index: number; file?: FileView } = $props();
+	// A dock door, as a row of the dock list (the row of ParcelCard): its number where a parcel
+	// shows its label, the parcel being carried, how far it is (a yellow hairline under the row).
+	// A free door is a row too, faint, so every door keeps its place. Selecting an occupied door
+	// shows its parcel in the scene.
+	let {
+		index,
+		file,
+		selected = false,
+		onselect
+	}: { index: number; file?: FileView; selected?: boolean; onselect?: () => void } = $props();
 
+	const num = $derived(String(index).padStart(2, '0'));
 	const p = $derived(file ? percent(file.received, file.size) : 0);
-	// The shutter rises as loading progresses.
-	const shutter = $derived(file ? Math.max(8, 70 - p * 0.62) : 100);
-	const line = $derived.by(() => {
-		if (!file) return '';
-		if (file.status !== 'downloading') return statusLabel(file.status);
-		return t('door.left', {
-			speed: speed(file.speed),
-			eta: eta(file.size - file.received, file.speed)
-		});
-	});
+	const sub = $derived(
+		file
+			? [file.number, carrierTitle(file.hoster), file.size > 0 ? bytes(file.size) : '']
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
+	const state = $derived(
+		!file ? '' : file.status === 'downloading' && file.size > 0 ? pct(p) : statusLabel(file.status)
+	);
+	const info = $derived(
+		file?.status === 'downloading' ? eta(file.size - file.received, file.speed) : ''
+	);
 </script>
 
-<div class="door" class:busy={!!file}>
-	<div class="num"><span>{t('door.label')}</span><b>{String(index).padStart(2, '0')}</b></div>
-	<div class="bay">
-		<div class="shutter" style:height="{shutter}%"></div>
-		{#if file}
-			<a class="cargo" href={resolve('/(app)/parcels/[id]', { id: file.number })}>
-				<b>{file.name || file.number}</b>
-				<span>{line}</span>
-				<i style:--p="{p}%"></i>
-			</a>
-		{:else}
-			<span class="free">{t('door.free')}</span>
+{#if file}
+	<button class="row" class:selected type="button" aria-pressed={selected} onclick={onselect}>
+		<span class="num mono" aria-label={t('scene.door', { n: num })}>{num}</span>
+		<span class="main">
+			<span class="name">{file.name || file.number}</span>
+			<span class="mono sub">{sub}</span>
+		</span>
+		<span class="state">
+			<span class="mono now">{state}</span>
+			{#if info}<span class="mono info">{info}</span>{/if}
+		</span>
+		{#if file.size > 0}
+			<span
+				class="hair"
+				role="progressbar"
+				aria-valuenow={Math.round(p)}
+				aria-valuemin={0}
+				aria-valuemax={100}><i style:width="{p}%"></i></span
+			>
 		{/if}
+	</button>
+{:else}
+	<div class="row free">
+		<span class="num mono" aria-label={t('scene.door', { n: num })}>{num}</span>
+		<span class="main">
+			<span class="name">{t('door.free').toLowerCase()}</span>
+			<span class="mono sub">{t('door.waiting')}</span>
+		</span>
 	</div>
-	<div class="ft mono">
-		{file
-			? `${file.number} · ${statusLabel(file.status).toLowerCase()} ${pct(p)}${file.size > 0 ? ` · ${bytes(file.size)}` : ''}`
-			: t('door.waiting')}
-	</div>
-</div>
+{/if}
 
 <style>
-	.door {
-		background: var(--surface-2);
-		border: 1px solid var(--line);
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.num {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 5px 10px;
-		background: var(--surface-3);
-		color: var(--text-2);
-		font-weight: 700;
-		font-size: 12px;
-		font-family: var(--font-mono);
-		letter-spacing: 0.06em;
-	}
-	.busy .num {
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.num b {
-		font-family: var(--font-stencil);
-		font-size: 22px;
-		line-height: 1;
-	}
-	.bay {
-		height: 92px;
+	.row {
 		position: relative;
-		overflow: hidden;
-		background: #0b0b0c;
+		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		text-align: left;
+		border: 0;
+		border-radius: var(--r-key);
+		padding: 10px 14px;
+		background: transparent;
+		font: inherit;
+		color: inherit;
 	}
-	.shutter {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 0;
-		background: repeating-linear-gradient(180deg, #3a3b3f 0 7px, #2b2c2f 7px 9px);
-		border-bottom: 4px solid #4a4b50;
-		transition: height 0.6s;
+	button.row {
+		cursor: pointer;
 	}
-	.cargo {
-		position: absolute;
-		left: 10px;
-		right: 10px;
-		bottom: 8px;
-		font-size: 12px;
-		color: #efeee8;
+	button.row:hover {
+		background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+	}
+	.row.selected {
+		background: var(--surface-2);
+		box-shadow: inset 0 1px 0 var(--line);
+	}
+	/* The door number stands where a parcel row shows its small label (30px). */
+	.num {
+		width: 30px;
+		flex: none;
+		text-align: center;
+		font-size: 17px;
+		line-height: 40px;
+		font-weight: 500;
+		color: var(--text-3);
+	}
+	.selected .num {
+		color: var(--accent-text);
+	}
+	.main {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
-		text-decoration: none;
 	}
-	.cargo b {
+	.name {
+		font-size: 17px;
+		line-height: 22px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.sub {
+		font-size: 12px;
+		line-height: 16px;
+		color: var(--text-3);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.free .name {
+		color: var(--text-3);
+		font-weight: 500;
+	}
+	.state {
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 2px;
+	}
+	.now {
 		font-size: 13px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
-	.cargo span {
-		color: #a3a199;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.info {
+		font-size: 12px;
+		color: var(--text-3);
 	}
-	.cargo i {
+	/* How far the parcel is: a hairline under the text of the row. */
+	.hair {
+		position: absolute;
+		left: 60px;
+		right: 14px;
+		bottom: 4px;
+		height: 2px;
+		border-radius: 2px;
+		background: var(--track);
+	}
+	.hair i {
 		display: block;
-		height: 5px;
-		background: #2b2c2f;
-		position: relative;
-	}
-	.cargo i::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		width: var(--p);
-		background: #ffc400;
-		transition: width 0.25s linear;
-	}
-	.free {
-		position: absolute;
-		inset: 0;
-		display: grid;
-		place-items: center;
-		font-family: var(--font-stencil);
-		font-weight: 800;
-		font-size: 22px;
-		color: #77787c;
-		letter-spacing: 0.06em;
-	}
-	.ft {
-		padding: 6px 10px;
-		font-size: 11px;
-		color: var(--text-2);
+		height: 2px;
+		border-radius: 2px;
+		background: var(--accent);
 	}
 </style>

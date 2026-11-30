@@ -208,8 +208,11 @@ See [Security](../operate/security.md).
   the sign-in and first-run pages.
 - A single store (`queue.svelte.ts`) loads `/queue`, then applies the SSE events; on every reconnection
   it reloads the whole state.
-- i18n: `en.ts` is the reference and the fallback, `fr.ts` has the same keys (checked by TypeScript).
-  The browser language decides, unless chosen in Settings.
+- i18n: eight dictionaries (`en`, `fr`, `de`, `es`, `it`, `pl`, `pt` for Portugal, `ru`). `en.ts` is
+  the reference and the fallback; the others have exactly the same keys (checked by TypeScript with
+  `satisfies`). The first browser language Fret speaks decides, otherwise English, unless chosen in
+  Settings. Agreement with a number is written in the text: `{n|parcel|parcels}`, or three forms for
+  Polish and Russian (`{n|paczka|paczki|paczek}`), picked by `Intl.PluralRules`.
 
 ## Build and release
 

@@ -1,7 +1,7 @@
 # Unpacking
 
 When a delivered parcel is an archive, Fret **unpacks** it into the same folder as soon as every volume
-of the archive has arrived. The parcel then moves to the **Unpacked** column of the dock.
+of the archive has arrived. The parcel then moves to the **Unpacked** list of the dock.
 
 ## Supported archives
 
