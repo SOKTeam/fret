@@ -1,0 +1,29 @@
+# Every commit of a pull request follows Conventional Commits, with a scope from the closed list of
+# .commitlintrc.json (see docs/contribute/development.md#commits).
+name: Lint commits
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    name: Conventional commits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install commitlint
+        run: npm install --no-save --no-package-lock @commitlint/cli@21.3.0 @commitlint/config-conventional@21.3.0
+      - name: Check the commits
+        run: >-
+          npx commitlint --verbose
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}

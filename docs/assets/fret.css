@@ -1,92 +1,439 @@
-/* Fret identity on top of Kiln: hazard band, stencil capitals, status stamps. */
+/* The Fret identity (SOKTeam art direction) on top of the Kiln theme, as in the S.O.K docs
+   (docs/assets/sok.css there): the colors are in docs.yml, the fonts are Geist and Geist Mono.
+   Fret's accent is signal yellow: a fill with dark text, or ochre for text in the light theme. */
 
 :root {
-	--fret-yellow: #ffc400;
-	--fret-asphalt: #111213;
+	--fret-raised: #1a1a19;
+	--fret-faint: #8e8c86;
+	--fret-highlight: rgba(255, 255, 255, 0.08);
+	/* Titles are tight, at a plain semibold. */
+	--th-weight-heading: 600;
+	--th-tracking-display: -0.04em;
+	--th-tracking-heading: -0.035em;
 }
 
-/* Hazard band above the header. */
-.page > .header::before {
-	content: '';
-	position: absolute;
-	inset: 0 0 auto;
-	height: 4px;
-	background: repeating-linear-gradient(-45deg, var(--fret-yellow) 0 14px, var(--fret-asphalt) 14px 28px);
+:root[data-theme='light'] {
+	/* Yellow text cannot be read on a light background: ochre, as in the interface. */
+	--th-accent-text: #7a5d00;
+	--fret-raised: #ecebe6;
+	--fret-faint: #6b6a64;
+	--fret-highlight: rgba(255, 255, 255, 0.7);
 }
 
-/* Stencil capitals for titles and section headings. */
-h1#_top,
-.sl-markdown-content h2:not(:where(.not-content *)),
-.site-title,
-.hero h1 {
+/* Current page: the selected row of the app, a raised surface and the ink
+   color, without the accent bar on the edge. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+	color: var(--th-text);
+	background-color: var(--fret-raised);
+	box-shadow: none;
+}
+
+/* Group titles: the labels in capitals of the app and the site. Only the
+   first level: below it, in the API reference, the groups are packages,
+   whose names are code and keep their case. */
+.sidebar-content .top-level > li > details > summary .large {
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.12em;
 	text-transform: uppercase;
-	letter-spacing: 0.02em;
-	font-weight: 900;
+	color: var(--fret-faint);
 }
 
-.sl-markdown-content h2:not(:where(.not-content *)) {
-	font-weight: 900;
+/* Shell blocks: no window dots, a plain panel lit from above. */
+.expressive-code .frame.is-terminal:not(.has-title) .header {
+	display: none;
 }
 
-/* Status stamps (<span class="stamp ok">Delivered</span>). */
-.stamp {
-	display: inline-block;
-	border: 2px solid currentColor;
-	padding: 0 7px;
-	font-family: var(--th-font-heading);
-	font-weight: 800;
-	font-size: 15px;
+.expressive-code .frame.is-terminal:not(.has-title) pre {
+	border-top: var(--ec-brdWd) solid var(--ec-brdCol);
+	border-top-left-radius: calc(var(--ec-brdRad) + var(--ec-brdWd));
+	border-top-right-radius: calc(var(--ec-brdRad) + var(--ec-brdWd));
+}
+
+.expressive-code .frame {
+	box-shadow: inset 0 1px 0 var(--fret-highlight);
+}
+
+/* Table heads: labels in capitals too. */
+.sl-markdown-content th {
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.12em;
 	text-transform: uppercase;
-	letter-spacing: 0.03em;
-	line-height: 1.3;
-	transform: rotate(-3deg);
+	color: var(--fret-faint);
+}
+
+/* ── Home page, keys, rows, dotted sheet ──────────────────────────────── */
+
+:root {
+	--fret-surface: #121211;
+	--fret-line: rgba(255, 255, 255, 0.07);
+	--fret-line-strong: rgba(255, 255, 255, 0.14);
+	--fret-muted: #a9a7a1;
+	--fret-key: #2e2d2a;
+	--fret-key-hover: #353431;
+	--fret-key-pressed: #252422;
+	--fret-on-accent: #1a1400;
+	--fret-accent-hover: #ffcf33;
+	--fret-accent-pressed: #e6b000;
+}
+
+:root[data-theme='light'] {
+	--fret-surface: #ffffff;
+	--fret-line: rgba(27, 27, 25, 0.08);
+	--fret-line-strong: rgba(27, 27, 25, 0.18);
+	--fret-muted: #5d5c57;
+	--fret-key: #e6e5e0;
+	--fret-key-hover: #deddd7;
+	--fret-key-pressed: #d4d3cd;
+}
+
+/* The title of a screen: a sentence, on the left, then one lead line. */
+.hero:not(:has(> img, > .hero-html)) {
+	text-align: start;
+}
+
+.hero:not(:has(> img, > .hero-html)) > .stack,
+.hero:not(:has(> img, > .hero-html)) .copy,
+.hero:not(:has(> img, > .hero-html)) .actions {
+	align-items: flex-start;
+	justify-content: flex-start;
+	margin-inline: 0;
+}
+
+.hero h1#_top {
+	text-align: start;
+	font-size: clamp(2.5rem, 1.6rem + 2.6vw, 3.25rem);
+	font-weight: 600;
+	letter-spacing: -0.04em;
+	line-height: 1.05;
+}
+
+.hero .tagline {
+	max-width: 36rem;
+	margin-inline: 0;
+	padding: 0;
+	text-align: start;
+	color: var(--fret-muted);
+	font-size: 1.0625rem;
+	line-height: 1.5;
+}
+
+/* The 1px key: a full face, a 1px light on top, a 1px shadow under it; it
+   darkens when pressed, without moving. */
+.sl-link-button {
+	height: 2.5rem;
+	padding-inline: 1.125rem;
+	border: 0;
+	border-radius: 0.5625rem;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	transform: none !important;
+}
+
+.sl-link-button.primary {
+	background: var(--th-accent-source);
+	color: var(--fret-on-accent);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.sl-link-button.primary:hover {
+	background: var(--fret-accent-hover);
+	color: var(--fret-on-accent);
+}
+
+.sl-link-button.primary:active {
+	background: var(--fret-accent-pressed);
+}
+
+.sl-link-button.secondary {
+	background: var(--fret-key);
+	color: var(--th-text);
+	box-shadow: inset 0 1px 0 var(--fret-highlight), 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.sl-link-button.secondary:hover {
+	background: var(--fret-key-hover);
+	color: var(--th-text);
+}
+
+.sl-link-button.secondary:active {
+	background: var(--fret-key-pressed);
+}
+
+/* Where to start: rows in one panel lit from above, not tiles. */
+.fret-rows {
+	display: grid;
+	gap: 0;
+	margin-top: 1.25rem;
+	border-radius: 0.875rem;
+	background: var(--fret-surface);
+	box-shadow: 0 0 0 1px var(--fret-line), inset 0 1px 0 var(--fret-highlight);
+	overflow: hidden;
+}
+
+.fret-rows .sl-link-card {
+	margin: 0;
+	padding: 0.875rem 1.25rem;
+	border: 0;
+	border-top: 1px solid var(--fret-line);
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+.fret-rows .sl-link-card:first-child {
+	border-top: 0;
+}
+
+.fret-rows .sl-link-card:hover {
+	background: var(--fret-raised);
+}
+
+.fret-rows .sl-link-card .title {
+	font-size: 0.96875rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	color: var(--th-text);
+}
+
+.fret-rows .sl-link-card .description {
+	color: var(--fret-muted);
+	font-size: 0.875rem;
+}
+
+.fret-rows .sl-link-card .icon {
+	align-self: center;
+	color: var(--fret-faint);
+}
+
+/* Hovered: the row lights up and its arrow turns yellow, the row stays in
+   place. */
+.fret-rows .sl-link-card:hover {
+	transform: none;
+}
+
+.fret-rows .sl-link-card:hover .icon {
+	color: var(--th-accent-text);
+}
+
+/* The dotted sheet: each name joined to its value by a dotted line, like
+   a library card. */
+.sl-markdown-content .fret-sheet table {
+	display: block;
+	width: 100%;
+	max-width: none;
+	border-radius: 0;
+	font-size: 0.9375rem;
+	border: 0;
+	box-shadow: none;
+	background: transparent;
+}
+
+.sl-markdown-content .fret-sheet thead {
+	display: none;
+}
+
+.sl-markdown-content .fret-sheet tbody {
+	display: grid;
+	gap: 0.5rem;
+}
+
+.sl-markdown-content .fret-sheet tr {
+	display: flex;
+	align-items: baseline;
+	gap: 0.625rem;
+	background: transparent !important;
+}
+
+.sl-markdown-content .fret-sheet td {
+	padding: 0;
+	border: 0;
+	background: transparent;
+}
+
+.sl-markdown-content .fret-sheet td:first-child {
+	display: flex;
+	flex: 1;
+	align-items: baseline;
+	gap: 0.625rem;
+	color: var(--fret-muted);
 	white-space: nowrap;
 }
-.stamp.ok { color: #1f8a4e; }
-.stamp.err { color: #d3341f; }
-.stamp.warn { color: #c46a00; }
-.stamp.info { color: #2b6fd6; }
-.stamp.idle { color: var(--th-text-secondary); }
-.stamp.transit { color: #9a7400; }
-:root[data-theme='dark'] .stamp.ok { color: #3dbe74; }
-:root[data-theme='dark'] .stamp.err { color: #ff5a43; }
-:root[data-theme='dark'] .stamp.warn { color: #ff9a2e; }
-:root[data-theme='dark'] .stamp.info { color: #7db4ff; }
-:root[data-theme='dark'] .stamp.transit { color: var(--fret-yellow); }
 
-/* Signal yellow is a background, always with asphalt text (docs/brand/index.md). */
-.sl-link-button.primary {
-	background: var(--fret-yellow);
-	border-color: var(--fret-yellow);
-	color: var(--fret-asphalt);
-}
-.sl-link-button.primary:hover {
-	background: #ffd23d;
-	border-color: #ffd23d;
-	color: var(--fret-asphalt);
+.sl-markdown-content .fret-sheet td:first-child::after {
+	content: '';
+	flex: 1;
+	min-width: 1.5rem;
+	border-bottom: 1px dotted var(--fret-line-strong);
+	transform: translateY(-0.3em);
 }
 
-/* The hero icon stays a sign, not a poster. */
-.hero > img {
-	max-width: 16rem;
+.sl-markdown-content .fret-sheet td:last-child {
+	text-align: end;
+	color: var(--th-text);
 }
 
-/* Brand page: colour swatches and type samples. */
+/* Starlight spaces every block from the one before it: not inside the
+   sheet, whose rows have their own gap. */
+.sl-markdown-content .fret-sheet :is(tbody, tr, td) {
+	margin-top: 0;
+}
+
+.sl-markdown-content .fret-sheet td:last-child {
+	min-width: 0;
+}
+
+/* ── Asides, pagination, tags ──────────────────────────────────────────── */
+
+:root {
+	--fret-caution: #ffb86c;
+	--fret-danger: #ff6b6b;
+}
+
+:root[data-theme='light'] {
+	--fret-caution: #a3470f;
+	--fret-danger: #c62828;
+}
+
+/* Asides: a plain panel lit from above; only the icon and the word take
+   the color of the state. */
+.starlight-aside,
+:root[data-theme='dark'] .starlight-aside {
+	background-color: var(--fret-surface);
+	box-shadow: 0 0 0 1px var(--fret-line), inset 0 1px 0 var(--fret-highlight);
+}
+
+.starlight-aside--note,
+.starlight-aside--tip {
+	--th-aside-color: var(--fret-muted);
+}
+
+.starlight-aside--caution {
+	--th-aside-color: var(--fret-caution);
+}
+
+.starlight-aside--danger {
+	--th-aside-color: var(--fret-danger);
+}
+
+.starlight-aside__title {
+	color: var(--th-aside-color);
+}
+
+.starlight-aside__content code {
+	background-color: var(--th-inline-code-bg) !important;
+}
+
+/* Previous and next: the rows of the home page, the arrow turning yellow
+   when hovered. */
+.pagination-links > a {
+	border: 0;
+	border-radius: 0.875rem;
+	background: var(--fret-surface);
+	box-shadow: 0 0 0 1px var(--fret-line), inset 0 1px 0 var(--fret-highlight);
+	color: var(--fret-faint);
+}
+
+.pagination-links > a:hover {
+	background: var(--fret-raised);
+}
+
+.pagination-links > a svg {
+	color: var(--fret-faint);
+	transition: color var(--th-duration) var(--th-ease), transform var(--th-duration) var(--th-ease-out);
+}
+
+.pagination-links > a:hover svg {
+	color: var(--th-accent-text);
+}
+
+.pagination-links > a[rel='next']:hover svg {
+	transform: translateX(2px);
+}
+
+.pagination-links > a[rel='prev']:hover svg {
+	transform: translateX(-2px);
+}
+
+.pagination-links .link-title {
+	color: var(--th-text);
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+/* Tags (classmethod, property…): a short code in a thin outline, no fill;
+   yellow stays for the main action. */
+.sl-markdown-content .sl-badge {
+	border: 0;
+	border-radius: 0.25rem;
+	background: transparent;
+	box-shadow: inset 0 0 0 1px var(--fret-line-strong);
+	color: var(--fret-muted);
+	font-family: var(--th-font-mono);
+	font-size: 0.6875rem;
+	font-weight: 400;
+	line-height: 1.125rem;
+	padding: 0 0.375rem;
+}
+
+/* ── Fret: stamps, brand page ──────────────────────────────────────────── */
+
+/* Status stamps (<span class="stamp ok">Delivered</span>): ink on label paper, as on the
+   tracking stub of a parcel label. */
+.stamp {
+	display: inline-block;
+	padding: 0 0.4375rem;
+	border: 2px solid currentColor;
+	border-radius: 0.25rem;
+	background: #f4f3ec;
+	font-family: var(--th-font-mono);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	line-height: 1.35;
+	text-transform: uppercase;
+	white-space: nowrap;
+	transform: rotate(-3deg);
+	color: #3a3a36;
+}
+.stamp.ok {
+	color: #1f7a45;
+}
+.stamp.err {
+	color: #c0341f;
+}
+.stamp.warn {
+	color: #a3470f;
+}
+.stamp.info {
+	color: #2b5bb8;
+}
+.stamp.idle {
+	color: #3a3a36;
+}
+.stamp.transit {
+	color: #7a5d00;
+}
+
+/* Brand page: colour swatches, type samples, logos at icon size. */
 .swatch {
 	display: inline-block;
 	width: 1.25rem;
 	height: 1.25rem;
 	vertical-align: middle;
-	border: 1px solid var(--th-text-tertiary);
-	border-radius: 3px;
+	border-radius: 0.3125rem;
+	box-shadow: inset 0 0 0 1px var(--fret-line-strong);
 	background: var(--c);
 }
 
-.type-sample.heading {
-	font-family: var(--th-font-heading);
-	font-weight: 900;
+.type-sample.display {
+	font-weight: 650;
 	font-size: 1.25rem;
-	text-transform: uppercase;
+	letter-spacing: -0.035em;
 }
 .type-sample.body {
 	font-family: var(--th-font-sans);
@@ -95,21 +442,17 @@ h1#_top,
 	font-family: var(--th-font-mono);
 }
 
-/* Logos in the brand page stay at icon size. */
 .sl-markdown-content img[src*='fret-icon'],
 .sl-markdown-content img[src*='fret-favicon'] {
-	width: 48px;
+	width: 56px;
 	height: auto;
+	padding: 0.5rem;
+	border-radius: 0.75rem;
 }
-.sl-markdown-content img[src*='fret-logotype'] {
-	height: 88px;
-	width: auto;
-	padding: 12px 16px;
-	border-radius: 6px;
-	background: #f4f3ec; /* label paper: the logotype's letters are asphalt */
+.sl-markdown-content img[src*='fret-icon.svg'] {
+	background: #080808;
 }
-.sl-markdown-content img[src*='fret-icon-inverse'] {
-	padding: 6px;
-	border-radius: 6px;
-	background: var(--fret-yellow); /* shown on the background it is made for */
+.sl-markdown-content img[src*='fret-icon-light'],
+.sl-markdown-content img[src*='fret-icon-mono'] {
+	background: #f4f3ef;
 }

@@ -4,18 +4,41 @@ import { api, type CarriersResponse } from '#lib/api.ts';
 
 let titles = $state<Record<string, string>>({});
 let hosters = $state<{ name: string; title: string }[]>([]);
+let ready = $state<number | null>(null);
 let loading: Promise<void> | null = null;
+
+/** Carriers with no free mode Fret can use: an account or a forwarder is needed. */
+export const NO_FREE: readonly string[] = ['rapidgator'];
+
+/**
+ * How many carriers can deliver now: all of them through an approved forwarder, else those with an
+ * approved account or a free mode Fret can use.
+ */
+export function readyCount(r: CarriersResponse): number {
+	const ok = (a: { enabled: boolean; status: string }) => a.enabled && a.status === 'ok';
+	if (r.debrids.some((d) => d.accounts.some(ok))) return r.hosters.length;
+	return r.hosters.filter((h) => !NO_FREE.includes(h.name) || h.accounts.some(ok)).length;
+}
+
+/** Keeps what the header shows in step with a fresh list of the carriers. */
+export function noteCarriers(r: CarriersResponse): void {
+	const out: Record<string, string> = {};
+	for (const c of [...r.hosters, ...r.debrids]) out[c.name] = c.title;
+	titles = out;
+	hosters = r.hosters.map((h) => ({ name: h.name, title: h.title }));
+	ready = readyCount(r);
+}
+
+/** The carriers ready to deliver (the count of the navigation), null until loaded. */
+export function readyCarriers(): number | null {
+	return ready;
+}
 
 /** Loads the names (once; on failure the identifiers are shown). */
 export function loadCarrierTitles(): Promise<void> {
 	loading ??= api
 		.get<CarriersResponse>('/carriers')
-		.then((r) => {
-			const out: Record<string, string> = {};
-			for (const c of [...r.hosters, ...r.debrids]) out[c.name] = c.title;
-			titles = out;
-			hosters = r.hosters.map((h) => ({ name: h.name, title: h.title }));
-		})
+		.then(noteCarriers)
 		.catch(() => {
 			loading = null;
 		});

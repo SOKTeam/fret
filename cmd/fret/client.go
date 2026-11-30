@@ -117,7 +117,7 @@ func cmdAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	fmt.Fprintf(stdout, "Shipment \"%s\": %d parcels\n", pkg.Name, len(pkg.Files))
+	fmt.Fprintf(stdout, "Shipment \"%s\": %d parcels\n", shipmentName(pkg), len(pkg.Files))
 	for _, f := range pkg.Files {
 		note := "at the dock"
 		if f.Status == core.StatusDuplicate {
@@ -188,7 +188,7 @@ func cmdStatus(stdout, stderr io.Writer) int {
 		rows = append(rows, rs)
 	}
 	for i, p := range snap.Packages {
-		fmt.Fprintln(stdout, p.Name)
+		fmt.Fprintln(stdout, shipmentName(p))
 		for _, r := range rows[i] {
 			fmt.Fprintf(stdout, "  %s  %s  %s  %s  %s\n",
 				pad(r.number, w.number), pad(r.status, w.status), padLeft(r.progress, w.progress), padLeft(r.size, w.size), r.name)
@@ -232,4 +232,13 @@ func humanBytes(n int64) string {
 		return fmt.Sprintf("%d %s", n, units[0])
 	}
 	return fmt.Sprintf("%.1f %s", v, units[i])
+}
+
+// shipmentName is the name of a shipment as the command line shows it: an unnamed shipment of
+// several parcels is "Shipment of N parcels".
+func shipmentName(p queue.PackageView) string {
+	if p.Name != "" {
+		return p.Name
+	}
+	return fmt.Sprintf("Shipment of %d parcels", len(p.Files))
 }

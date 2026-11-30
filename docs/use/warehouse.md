@@ -9,6 +9,8 @@ The **warehouse** is two things:
 
 The dock keeps what is moving; the warehouse keeps what has arrived.
 
+![The warehouse: the register of stored shipments and the label of the selected one](../screenshots/warehouse-dark.png)
+
 ## Where files go
 
 Each shipment is delivered into its **warehouse folder**, chosen in [New shipment](new-shipment.md)
@@ -43,8 +45,10 @@ Stored shipments are listed from the most recent, 20 at a time (**Show N more** 
 - **Carrier**: only the shipments that hold a parcel from this carrier.
 - **Stored**: in the last 7 days, 30 days, or all.
 
-Each shipment shows its weight, its number of parcels, its folder and its storing date. **Parcels**
-opens the list of its parcels, with the folder tree of a consignment.
+Each shipment shows its weight, its number of parcels, its folder and its storing date. Click it: the
+right of the screen shows its label (stamped registered, delivered and stored), its name in large type, its weight, carriers
+and priority, its folder, the list of its parcels (with the folder tree of a consignment), and its
+actions.
 
 ### Actions
 
@@ -64,14 +68,13 @@ It never touches a parcel **Already in the warehouse**: that file belongs to ano
 
 ## The stock
 
-The top of the screen sums up the warehouse:
+The title counts the stored shipments; under it, their total weight and the free space of the disk.
+Above it, a line of capitals gives the storing delay and the parcels delivered this week.
 
-| Tile | Shows |
-| --- | --- |
-| **Warehouse disk** | Free space and total size of the disk that holds the download folder |
-| **In stock** | Stored shipments and their total weight |
-| **This week** | Parcels delivered in the last 7 days and their weight |
-| **Heaviest folders** | The 8 warehouse folders holding the most delivered data |
+Under the selected shipment, on the right:
+
+- **Your disk**: the download folder, the space used of the disk's total, and a gauge;
+- **Heaviest folders**: the 8 warehouse folders holding the most delivered data.
 
 ## Files you move yourself
 

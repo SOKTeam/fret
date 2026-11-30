@@ -30,7 +30,8 @@ than downloaded as an HTML page.
 
 ## Adding an account
 
-On the **Carriers** screen, open the service, enter its credentials and click **Add**. Fret checks them
+On the **Carriers** screen, click the service: it shows on the right, on its carrier tag. Enter its
+credentials and click **Add**. Fret checks them
 at once with the service, then every 12 hours.
 
 | Service | Credentials | Where to find them |
@@ -42,15 +43,18 @@ at once with the service, then every 12 hours.
 | Pixeldrain | API key, optional | pixeldrain.com/user/api_keys. Without a key: free mode. |
 
 MEGA, Google Drive, Dropbox, MediaFire and WeTransfer need no account: Fret downloads their **public
-links**, and their card says so.
+links**, and their tag is stamped **Public links**.
 
 Credentials are encrypted on the server, and the API never shows them again: only the last four
 characters of the key. Each service has one account in the interface: **Replace** changes its
 credentials, **Remove** erases them.
 
+Each service is a line of the list with its state; the selected one shows its **carrier tag** on the
+right, stamped with that state, then its facts and its actions.
+
 ### Account states
 
-| Stamp | Meaning | Used for downloads |
+| State | Meaning | Used for downloads |
 | --- | --- | --- |
 | **Approved** | Valid premium account | Yes |
 | **To check** | Saved, not checked yet | Yes |
@@ -94,7 +98,7 @@ until you add an account or a forwarder that supports Rapidgator.
 ## Forwarders
 
 A forwarder is used for every hoster it supports. Fret fetches the list of these hosters from the
-service and refreshes it every 6 hours; the card shows how many carriers it covers. Links of hosters
+service and refreshes it every 6 hours; its sheet shows how many carriers it covers. Links of hosters
 Fret has no carrier for are covered too, as long as the forwarder supports them.
 
 The parcel page shows which forwarder unlocked it: "via AllDebrid".

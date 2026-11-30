@@ -11,7 +11,10 @@
 	import { errorMessage } from '#lib/errors.ts';
 	import { day, NONE } from '#lib/format.ts';
 	import { t, type Key } from '#lib/i18n/index.svelte.ts';
-	import CarrierCard from '#lib/components/CarrierCard.svelte';
+	import CarrierPanel from '#lib/components/CarrierPanel.svelte';
+	import ToneIcon from '#lib/components/ToneIcon.svelte';
+	import { useScene } from '#lib/scene.svelte.ts';
+	import { NO_FREE, noteCarriers, readyCount } from '#lib/carriers.svelte.ts';
 
 	let data = $state<CarriersResponse | null>(null);
 	let error = $state('');
@@ -19,6 +22,7 @@
 	async function load() {
 		try {
 			data = await api.get<CarriersResponse>('/carriers');
+			noteCarriers(data);
 			error = '';
 		} catch (err) {
 			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
@@ -26,27 +30,24 @@
 	}
 	onMount(load);
 
-	// Identity of each service: band colour, initials, where to find the key.
-	// noFree: the carrier has no free mode Fret can use (an account or a forwarder is needed).
+	// What Fret knows of each service: where to find the key.
 	// customs: its free mode imposes a wait between two parcels.
-	type Brand = { color: string; short: string; help: Key; noFree?: boolean; customs?: boolean };
+	type Brand = { help: Key; customs?: boolean };
 	const brand: Record<string, Brand> = {
-		alldebrid: { color: '#ffc400', short: 'AD', help: 'carrier.help.alldebrid' },
-		realdebrid: { color: '#3dbe74', short: 'RD', help: 'carrier.help.realdebrid' },
-		'1fichier': { color: '#ff8a3d', short: '1F', help: 'carrier.help.1fichier', customs: true },
-		rapidgator: { color: '#c77dff', short: 'RG', help: 'carrier.help.rapidgator', noFree: true },
-		mega: { color: '#e5343a', short: 'MG', help: 'carrier.help.mega' },
-		googledrive: { color: '#34a853', short: 'GD', help: 'carrier.help.public' },
-		dropbox: { color: '#3d7eff', short: 'DB', help: 'carrier.help.public' },
-		mediafire: { color: '#7cc4ff', short: 'MF', help: 'carrier.help.public' },
-		pixeldrain: { color: '#2bb4a0', short: 'PD', help: 'carrier.help.pixeldrain' },
-		wetransfer: { color: '#ff6fb5', short: 'WT', help: 'carrier.help.public' }
+		alldebrid: { help: 'carrier.help.alldebrid' },
+		realdebrid: { help: 'carrier.help.realdebrid' },
+		'1fichier': { help: 'carrier.help.1fichier', customs: true },
+		rapidgator: { help: 'carrier.help.rapidgator' },
+		mega: { help: 'carrier.help.mega' },
+		googledrive: { help: 'carrier.help.public' },
+		dropbox: { help: 'carrier.help.public' },
+		mediafire: { help: 'carrier.help.public' },
+		pixeldrain: { help: 'carrier.help.pixeldrain' },
+		wetransfer: { help: 'carrier.help.public' }
 	};
 	const brandOf = (c: CarrierView) => {
 		const b = brand[c.name];
-		return b
-			? { ...b, help: t(b.help) }
-			: { color: '#a3a199', short: c.title.slice(0, 2).toUpperCase(), help: '' };
+		return b ? { ...b, help: t(b.help) } : { help: '' };
 	};
 
 	const date = (iso: string | null) => (iso ? day(iso) : NONE);
@@ -118,7 +119,7 @@
 		} else if (agreedDebrids.length) {
 			facts.push([t('label.forwarder'), agreedDebrids.map((d) => d.title).join(', ')]);
 			facts.push([t('carrier.doors'), t('carrier.unlimited')]);
-		} else if (brand[h.name]?.noFree) {
+		} else if (NO_FREE.includes(h.name)) {
 			facts.push([t('carrier.doors'), t('carrier.accountNeeded')]);
 		} else {
 			facts.push([
@@ -131,143 +132,226 @@
 		facts.push([t('carrier.domains'), String(h.domains?.length ?? 0)]);
 		return facts;
 	}
+
+	// The rows: forwarders, then carriers. The picked one is shown in the scene.
+	type Row = {
+		c: CarrierView;
+		kind: 'debrid' | 'hoster';
+		st: { stamp: string; tone: Tone; sub: string };
+		facts: [string, string][];
+	};
+	const debridRows = $derived<Row[]>(
+		(data?.debrids ?? []).map((c) => ({
+			c,
+			kind: 'debrid',
+			st: accountStamp(c.accounts[0]),
+			facts: debridFacts(c)
+		}))
+	);
+	const hosterRows = $derived<Row[]>(
+		(data?.hosters ?? []).map((c) => ({
+			c,
+			kind: 'hoster',
+			st: hosterView(c),
+			facts: hosterFacts(c)
+		}))
+	);
+	let picked = $state<string | null>(null);
+	const selected = $derived(
+		picked === 'direct'
+			? null
+			: ([...debridRows, ...hosterRows].find((r) => r.c.name === picked) ??
+					debridRows[0] ??
+					hosterRows[0])
+	);
+
+	// Carriers that can deliver now (shared with the count of the navigation).
+	const ready = $derived(data ? readyCount(data) : 0);
+	const kicker = $derived(
+		data ? t('carrier.kicker', { a: agreedDebrids.length, h: data.hosters.length }) : ''
+	);
+
+	// Direct links have no service of their own: the scene shows them with the same tag.
+	const directCarrier = $derived({
+		name: 'direct',
+		title: t('carrier.direct'),
+		credentials: 'none',
+		accounts: [],
+		domains: []
+	} as unknown as CarrierView);
+
+	useScene(() => (data ? stage : null));
 </script>
 
 <svelte:head><title>{t('nav.carriers')} · Fret</title></svelte:head>
 
-<ScreenTitle title={t('nav.carriers')} subtitle={t('carrier.subtitle')} />
+{#snippet stage()}
+	{#if selected}
+		{#key selected.c.name}
+			<CarrierPanel
+				carrier={selected.c}
+				kind={selected.kind}
+				subtitle={selected.st.sub}
+				stamp={selected.st.stamp}
+				tone={selected.st.tone}
+				facts={selected.facts}
+				keyHelp={brandOf(selected.c).help}
+				onchange={load}
+			/>
+		{/key}
+	{:else}
+		<CarrierPanel
+			carrier={directCarrier}
+			kind="hoster"
+			subtitle={t('carrier.publicSub')}
+			stamp={t('carrier.open')}
+			tone="ok"
+			facts={[]}
+			keyHelp={t('carrier.directHint')}
+			onchange={load}
+		/>
+	{/if}
+{/snippet}
+
+<ScreenTitle
+	{kicker}
+	title={t('carrier.titleHead', { n: ready })}
+	muted={t('carrier.titleTail', { n: ready })}
+	subtitle={t('carrier.subtitle')}
+/>
 
 {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
 {#if data}
-	<section class="carriers" aria-labelledby="h-deb">
-		<h2 class="stencil" id="h-deb">
-			{t('carrier.forwarders')} <span>{t('carrier.forwardersHint')}</span>
+	{#snippet list(rows: Row[])}
+		{#each rows as r (r.c.name)}
+			<button
+				class="row"
+				class:selected={selected?.c.name === r.c.name}
+				type="button"
+				aria-pressed={selected?.c.name === r.c.name}
+				onclick={() => (picked = r.c.name)}
+			>
+				<span class="main">
+					<span class="name">{r.c.title}</span>
+					<span class="sub">{r.st.sub}</span>
+				</span>
+				<span class="state tone-{r.st.tone}"><ToneIcon tone={r.st.tone} />{r.st.stamp}</span>
+			</button>
+		{/each}
+	{/snippet}
+
+	<section aria-labelledby="h-deb">
+		<h2 class="caps head" id="h-deb">
+			<span>{t('carrier.forwarders')}</span><span class="hint">{t('carrier.forwardersHint')}</span>
 		</h2>
-		<div class="cgrid two">
-			{#each data.debrids as d (d.name)}
-				{@const st = accountStamp(d.accounts[0])}
-				<CarrierCard
-					carrier={d}
-					color={brandOf(d).color}
-					short={brandOf(d).short}
-					subtitle={st.sub}
-					stamp={st.stamp}
-					tone={st.tone}
-					facts={debridFacts(d)}
-					keyHelp={brandOf(d).help}
-					onchange={load}
-				/>
-			{/each}
-		</div>
+		{@render list(debridRows)}
 	</section>
 
-	<section class="carriers" aria-labelledby="h-car">
-		<h2 class="stencil" id="h-car">
-			{t('nav.carriers')} <span>{t('carrier.hostersHint', { n: data.hosters.length })}</span>
+	<section aria-labelledby="h-car">
+		<h2 class="caps head" id="h-car">
+			<span>{t('nav.carriers')}</span><span class="mono">{data.hosters.length}</span>
 		</h2>
-		<div class="cgrid">
-			{#each data.hosters as h (h.name)}
-				{@const st = hosterView(h)}
-				<CarrierCard
-					carrier={h}
-					color={brandOf(h).color}
-					short={brandOf(h).short}
-					subtitle={st.sub}
-					stamp={st.stamp}
-					tone={st.tone}
-					facts={hosterFacts(h)}
-					keyHelp={brandOf(h).help}
-					onchange={load}
-				/>
-			{/each}
-			<article class="direct">
-				<div class="nm">
-					<i aria-hidden="true">↓</i><b class="stencil">{t('carrier.direct')}</b>
-				</div>
-				<span class="stamp">{t('carrier.open')}</span>
-				<p>{t('carrier.directHint')}</p>
-			</article>
-		</div>
+		{@render list(hosterRows)}
+		<button
+			class="row"
+			class:selected={picked === 'direct'}
+			type="button"
+			aria-pressed={picked === 'direct'}
+			onclick={() => (picked = 'direct')}
+		>
+			<span class="main">
+				<span class="name">{t('carrier.direct')}</span>
+				<span class="sub">{t('carrier.directHint')}</span>
+			</span>
+			<span class="state tone-ok"><ToneIcon tone="ok" />{t('carrier.open')}</span>
+		</button>
 	</section>
 {/if}
 
 <style>
-	.carriers h2 {
-		margin: 0 0 12px;
-		font-size: 28px;
+	.head {
+		margin: 0 0 6px;
 		display: flex;
 		justify-content: space-between;
-		align-items: baseline;
-		gap: 10px;
-		flex-wrap: wrap;
-	}
-	.carriers h2 span {
-		font-family: var(--font-mono);
-		font-size: 12px;
-		font-weight: 400;
-		color: var(--text-2);
-		text-transform: none;
-	}
-	.cgrid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 12px;
-		align-items: start;
+		padding: 0 14px 6px;
 	}
-	.cgrid.two {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+	.head .hint {
+		text-transform: none;
+		letter-spacing: 0;
+		font-weight: 400;
+		font-size: 12px;
 	}
-	.direct {
-		background: var(--surface);
-		border: 1px solid var(--line);
-		border-top: 6px solid var(--text-3);
-		padding: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		position: relative;
+	.head .mono {
+		font-size: 11px;
+		letter-spacing: 0;
 	}
-	.direct .nm {
+	.row {
+		width: 100%;
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 16px;
+		text-align: left;
+		border: 0;
+		border-radius: var(--r-key);
+		padding: 10px 14px;
+		background: transparent;
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
 	}
-	.direct .nm i {
-		width: 34px;
-		height: 34px;
-		display: grid;
-		place-items: center;
-		background: var(--text-3);
-		color: #111213;
-		font-weight: 700;
-		font-style: normal;
+	.row:hover {
+		background: color-mix(in srgb, var(--surface-2) 60%, transparent);
 	}
-	.direct .nm b {
-		font-size: 24px;
-		line-height: 1;
+	.row.selected {
+		background: var(--surface-2);
+		box-shadow: inset 0 1px 0 var(--line);
 	}
-	.direct .stamp {
-		position: absolute;
-		right: 14px;
-		top: 18px;
-		font-size: 15px;
+	.main {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.name {
+		font-size: 17px;
+		line-height: 22px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+	}
+	.sub {
+		font-size: 13px;
+		line-height: 18px;
+		color: var(--text-3);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.state {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 13px;
+		font-weight: 600;
+	}
+	.tone-ok,
+	.state.ok {
 		color: var(--ok);
 	}
-	.direct p {
-		margin: 0;
-		font-size: 13px;
-		color: var(--text-2);
+	.tone-ko {
+		color: var(--err);
 	}
-	@media (max-width: 980px) {
-		.cgrid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
+	.tone-dock {
+		color: var(--text-3);
+		font-weight: 500;
 	}
-	@media (max-width: 640px) {
-		.cgrid,
-		.cgrid.two {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.tone-customs {
+		color: var(--info);
+	}
+	.tone-notice {
+		color: var(--warn);
 	}
 </style>

@@ -1,11 +1,12 @@
 # Documentation site: built with Kiln from docs.yml and docs/, published on GitHub Pages from main.
-# Repository settings › Pages › Source must be "GitHub Actions".
+# main only moves at a release (or for a documentation fix): the published docs match the released
+# version. release.yml runs this workflow again once a version is published, so that the changelog page
+# shows it. Repository settings › Pages › Source must be "GitHub Actions".
 name: Docs
 
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "docs.yml", "CHANGELOG.md", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:

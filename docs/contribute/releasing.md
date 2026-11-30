@@ -1,50 +1,62 @@
 # Releasing
 
-Releases are made from `main` by pushing a `v*` tag. The binaries wait in a **draft** release until a
-maintainer publishes it on GitHub; the Docker image, however, is pushed to the registry as soon as the
-tag's build succeeds. Tag only what is ready.
+Fret releases itself, as S.O.K does: every merge into `main` may publish a version. Nobody chooses the
+number or writes the notes: [semantic-release](https://semantic-release.gitbook.io/) reads the commits
+merged since the last version.
 
-## Checklist
+## Branches
 
-1. `make test lint` passes, and CI is green on `main`.
-2. `CHANGELOG.md`: the section of the version gets its date, `## [x.y.z] - YYYY-MM-DD`.
-3. The documentation describes the release; screenshots in `docs/screenshots/` show the current
-   interface.
-4. Tag and push:
+- **`develop`** receives the work: each change has its own branch, merged into `develop` by a pull
+  request.
+- **`main`** only moves to release: a pull request from `develop` into `main`, merged with a merge
+  commit. A documentation fix that must go online at once can also go straight into `main`.
 
-```sh
-git tag v1.0.0
-git push origin v1.0.0
-```
+## What a merge into `main` triggers
 
-## What the tag triggers
+`.github/workflows/release.yml`:
 
-`.github/workflows/release.yml` runs only on a `v*` tag:
-
-1. **CI** again (Go, interface, Docker build).
-2. **Binaries** with GoReleaser (`.goreleaser.yaml`): Linux only, amd64 and arm64,
-   archived with the license, the changelog and `compose.yaml`, plus `checksums.txt`. The GitHub
-   release is created as a **draft**. macOS and Windows get no binary: Docker serves them, and the code
-   still builds there from source (`make build`).
-3. **Docker image** `ghcr.io/sokteam/fret` for `linux/amd64` and `linux/arm64`, tagged `1.0.0`, `1.0`
-   and `latest` (`latest` is skipped for pre-releases such as `v1.1.0-rc.1`).
-
-Then, on GitHub, review the draft release, paste the changelog section into its notes, and click
-**Publish release**.
+1. **Checks**: the jobs of `ci.yml` (Go, interface, Docker build).
+2. **Release**: semantic-release looks at the commits since the last version tag. Nothing to release
+   (only `docs`, `ci`, `build`, `chore`, `test`, `refactor`, `style` commits): it stops there. Otherwise it
+   writes the notes at the top of `CHANGELOG.md`, commits them as `chore(release): x.y.z [skip ci]`,
+   tags `vx.y.z` and creates a **draft** GitHub release with the same notes.
+3. **Sync develop**: `main` is merged back into `develop`, so that `develop` has the release commit.
+4. **Binaries**: GoReleaser (`.goreleaser.yaml`) builds the archives from the tag, Linux only, amd64
+   and arm64, with the license, the changelog and `compose.yaml`, plus `checksums.txt`; they are
+   attached to the draft. macOS and Windows get no binary: Docker serves them, and the code still builds
+   there from source (`make build`).
+5. **Docker image** `ghcr.io/sokteam/fret` for `linux/amd64` and `linux/arm64`, tagged `x.y.z`, `x.y`
+   and `latest`.
+6. **Publish**: once the archives and the image are there, the draft gets a line about the image and is
+   published as the latest release; the documentation is rebuilt so that its changelog page shows the
+   version. If a build fails, the release stays a draft.
 
 ## Versions
 
-Fret follows [semantic versioning](https://semver.org/):
+The version follows [semantic versioning](https://semver.org/), from the commit types (see
+[Commits](development.md#commits)):
 
-- **patch** (`1.0.1`): fixes only;
-- **minor** (`1.1.0`): new features, compatible with existing setups and scripts;
-- **major** (`2.0.0`): a change that needs action from users (configuration, API), described in the
-  changelog.
+| Commits since the last version | Version |
+| --- | --- |
+| `fix:` or `perf:` | **patch** (`1.0.1`) |
+| `feat:` | **minor** (`1.1.0`) |
+| `!` after the type, or a `BREAKING CHANGE:` footer | **major** (`2.0.0`) |
+| Only other types | No release |
+
+A breaking change is one that needs action from users (configuration, API, data); its footer says
+what to do.
 
 The version is set at build time (`-X main.version=…`); `fret version` prints it.
+
+## Before merging `develop` into `main`
+
+1. CI is green on `develop`.
+2. The documentation describes what changes; screenshots in `docs/screenshots/` show the current
+   interface.
+3. The commit messages say what users get: they become the release notes.
 
 ## The documentation site
 
 `.github/workflows/docs.yml` builds this site with Kiln's reusable workflow and publishes it on GitHub
-Pages at every push to `main` that changes the documentation. The repository must have **Settings ›
+Pages at every push to `main`, and again after each release. The repository must have **Settings ›
 Pages › Source** set to **GitHub Actions**.

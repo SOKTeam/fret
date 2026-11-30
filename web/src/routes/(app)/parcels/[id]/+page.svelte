@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shipmentName } from '#lib/shipments.ts';
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -12,8 +13,11 @@
 		type ProgressEvent
 	} from '#lib/api.ts';
 	import { queue } from '#lib/queue.svelte.ts';
+	import { useScene } from '#lib/scene.svelte.ts';
 	import {
+		arrival,
 		bytes,
+		clock,
 		clockSeconds,
 		dateTime,
 		day,
@@ -28,20 +32,22 @@
 		canPause,
 		canResume,
 		isActive,
+		priorityHint,
 		priorityIds,
 		priorityLabel,
+		stageLabel,
+		stageOf,
 		statusLabel,
 		toneOf,
-		type Priority,
-		type Status
+		type Priority
 	} from '#lib/statuses.ts';
+	import { stampsFromHistory } from '#lib/stamps.ts';
 	import { errorMessage } from '#lib/errors.ts';
-	import { clock } from '#lib/format.ts';
-	import { i18n, t } from '#lib/i18n/index.svelte.ts';
+	import { i18n, t, tParts, type Key, type Part } from '#lib/i18n/index.svelte.ts';
 	import { carrierTitle } from '#lib/carriers.svelte.ts';
 	import type { EventView } from '#lib/api.ts';
-	import Stamp from '#lib/components/Stamp.svelte';
-	import Barcode from '#lib/components/Barcode.svelte';
+	import ParcelScene from '#lib/components/ParcelScene.svelte';
+	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 
 	let detail = $state<FileDetail | null>(null);
 	let notFound = $state(false);
@@ -139,35 +145,64 @@
 	const storePackage = () => act(() => api.post(`/packages/${detail!.package.id}/store`));
 	async function removePackage() {
 		if (!detail) return;
-		if (!confirm(t('package.removeConfirm', { name: detail.package.name }))) return;
+		if (!confirm(t('package.removeConfirm', { name: shipmentName(detail.package) }))) return;
 		await act(() => api.delete(`/packages/${detail!.package.id}`));
 		await goto(resolve('/(app)'));
 	}
 
-	// Tracking: Picked up → In transit → Delivered → Unpacked.
-	const steps = $derived([
-		t('track.taken'),
-		t('track.transit'),
-		t('track.delivered'),
-		t('track.unpacked')
-	]);
-	function stepOf(s: Status, unpacked: boolean): number {
-		if (s === 'finished') return unpacked ? 4 : 2;
-		if (s === 'extracting') return 3;
-		if (s === 'downloading' || s === 'verifying') return 1;
-		if (s === 'resolving' || s === 'waiting') return 0;
-		return -1;
-	}
-	const current = $derived(file ? stepOf(file.status, file.unpacked) : -1);
 	const p = $derived(file ? percent(file.received, file.size) : 0);
 
-	function tone(s: Status): string {
-		const k = toneOf(s);
-		if (k === 'ok') return 'done';
-		if (k === 'ko') return 'ko';
-		if (k === 'notice') return 'warn';
-		return isActive(s) ? 'now' : '';
-	}
+	// The door the parcel occupies, numbered as on the dock.
+	const door = $derived.by(() => {
+		if (!file || !isActive(file.status)) return null;
+		const active = queue.files.filter((f) => isActive(f.status)).sort((a, b) => a.id - b.id);
+		const i = active.findIndex((f) => f.id === file.id);
+		return i >= 0 ? i + 1 : null;
+	});
+
+	// Title: the number, then where the parcel stands in the muted tone.
+	const titleTail = $derived(
+		file
+			? t(
+					(file.status === 'finished' && file.unpacked
+						? 'parcel.state.unpacked'
+						: `parcel.state.${file.status}`) as Key
+				)
+			: ''
+	);
+	const kicker = $derived(
+		file && detail
+			? [
+					carrierTitle(file.hoster),
+					file.debrid ? t('parcel.via', { name: file.debrid }) : '',
+					t('parcel.kicker.registered', { date: dateTime(file.createdAt) })
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
+	const leadParts = $derived.by(() => {
+		if (!file) return [] as Part[];
+		const out: Part[] = [];
+		if (file.size > 0 && file.status === 'finished')
+			out.push(...tParts('parcel.lead.stored', { size: bytes(file.size) }, ['size']));
+		else if (file.size > 0)
+			out.push(
+				...tParts(
+					'parcel.lead.received',
+					{ received: bytes(file.received), size: bytes(file.size) },
+					['received', 'size']
+				)
+			);
+		if (file.status === 'downloading') {
+			const at = arrival(file.size - file.received, file.speed);
+			if (at !== NONE) {
+				if (out.length) out.push({ text: ' ', fig: false });
+				out.push(...tParts('parcel.lead.eta', { time: at }, ['time']));
+			}
+		}
+		return out;
+	});
 
 	// History step in the chosen language; the server's English message as fallback.
 	function eventText(ev: EventView): string {
@@ -177,147 +212,149 @@
 		for (const k of ['until', 'at']) if (args[k]) args[k] = clock(args[k]);
 		return t(key, args);
 	}
+	const history = $derived(detail ? [...detail.history].reverse() : []);
+	const toneClass = (ev: EventView) => toneOf(ev.status);
+
+	useScene(() => (detail && file ? stage : null));
 </script>
 
 <svelte:head
 	><title>{file ? `${file.number} · ${file.name}` : t('parcel.title')} · Fret</title></svelte:head
 >
 
-<a class="crumb mono" href={resolve('/(app)')}>← {t('nav.dock')}</a>
+{#snippet stage()}
+	{#if detail && file}
+		<ParcelScene
+			{file}
+			pkg={detail.package}
+			{door}
+			stamps={stampsFromHistory(file, detail.history, door)}
+			caption={door
+				? `${t('scene.door', { n: String(door).padStart(2, '0') })} · ${stageLabel(stageOf(file))}`
+				: stageLabel(stageOf(file))}
+			title={file.name}
+		>
+			<p class="from">
+				{t('scene.from', { carrier: carrierTitle(file.hoster) })}{#if file.debrid}
+					{t('parcel.via', { name: file.debrid })}{/if}
+			</p>
+			<dl class="sheet">
+				<div>
+					<dt>{t('label.weight')}</dt>
+					<dd>{file.size >= 0 ? bytes(file.size) : t('common.unknown')}</dd>
+				</div>
+				<div>
+					<dt>{t('parcel.received')}</dt>
+					<dd>{bytes(file.received)} · {pct(p)}</dd>
+				</div>
+				{#if file.status === 'downloading'}
+					<div>
+						<dt>{t('parcel.rateLeft')}</dt>
+						<dd>{speed(file.speed)} · {eta(file.size - file.received, file.speed)}</dd>
+					</div>
+				{:else}
+					<div>
+						<dt>{t('parcel.attempts')}</dt>
+						<dd>{file.attempts}</dd>
+					</div>
+				{/if}
+			</dl>
+			<div class="landing">
+				{file.status === 'finished' ? t('scene.landed') : t('scene.willLand')}
+				<span class="mono"
+					>{t('shipment.warehousePrefix')}{[detail.package.dir, file.subdir, file.name]
+						.filter(Boolean)
+						.join('/')}</span
+				>
+			</div>
+		</ParcelScene>
+	{/if}
+{/snippet}
+
+<a class="crumb" href={resolve('/(app)')}>← {t('nav.dock')}</a>
 
 {#if notFound}
 	<section class="empty">
-		<span class="stencil">{t('parcel.notFound')}</span>
+		<h1 class="display">{t('parcel.notFound')}.</h1>
 		<p>{t('parcel.notFoundHint', { number: id })}</p>
+		<a class="btn" href={resolve('/(app)')}>{t('nav.dock')}</a>
 	</section>
 {:else if detail && file}
-	<div class="ttl">
-		<h1 class="stencil">{t('parcel.title')} {file.number}</h1>
-		<p>
-			{t('parcel.inShipment', { name: detail.package.name })} · {file.unpacked
-				? t('status.unpacked')
-				: statusLabel(file.status)}
-		</p>
-	</div>
+	<ScreenTitle {kicker} title={file.number} muted={titleTail}>
+		{#snippet lead()}
+			{#each leadParts as part, i (i)}{#if part.fig}<span class="fig">{part.text}</span
+					>{:else}{part.text}{/if}{/each}
+		{/snippet}
+	</ScreenTitle>
 
 	{#if error}<p class="alert" role="alert">{error}</p>{/if}
+	{#if file.error && file.error !== file.unpackError}
+		<p class="alert"><span><b>{t('parcel.reason')}</b> {file.error}</span></p>
+	{/if}
 
-	<div class="det">
-		<div class="left">
-			<article class="lbl" class:ko={toneOf(file.status) === 'ko'}>
-				<div class="r1">
-					<b>{t('parcel.labelHead', { number: file.number })}</b><span
-						>{carrierTitle(file.hoster)}</span
-					>
-				</div>
-				<div class="fn">{file.name || file.url}</div>
-				<div class="bcw"><Barcode value={file.number} /></div>
-				<Stamp status={file.status} unpacked={file.unpacked} size={19} />
-				<div class="grid">
-					<div>
-						<small>{t('label.carrier')}</small>{file.hoster
-							? carrierTitle(file.hoster)
-							: NONE}{file.debrid ? ` · ${t('parcel.via', { name: file.debrid })}` : ''}
-					</div>
-					<div>
-						<small>{t('label.weight')}</small>{file.size >= 0
-							? bytes(file.size)
-							: t('common.unknown')}
-					</div>
-					<div><small>{t('parcel.received')}</small>{bytes(file.received)} · {pct(p)}</div>
-					<div>
-						<small
-							>{file.status === 'downloading' ? t('parcel.rateLeft') : t('parcel.attempts')}</small
-						>
-						{file.status === 'downloading'
-							? `${speed(file.speed)} · ${eta(file.size - file.received, file.speed)}`
-							: file.attempts}
-					</div>
-					<div class="wide">
-						<small>{t('label.warehouse')}</small>{t('shipment.warehousePrefix')}{detail.package.dir
-							? `${detail.package.dir}/`
-							: ''}{file.subdir ? `${file.subdir}/` : ''}{file.name}
-					</div>
-				</div>
-				<div class="track">
-					{#each steps as step, i (step)}
-						<span class:on={i <= current} class:cur={i === current}>
-							<i
-								style:--p={i < current
-									? '100%'
-									: i === current
-										? i === 1
-											? `${p}%`
-											: '100%'
-										: '0%'}
-							></i>
-							{step}
-						</span>
-					{/each}
-				</div>
-			</article>
-
-			{#if file.error && file.error !== file.unpackError}
-				<p class="alert"><b>{t('parcel.reason')}</b> {file.error}</p>
-			{/if}
-
-			{#if file.unpackError}
-				<form
-					class="panel unpack"
-					onsubmit={(e) => {
-						e.preventDefault();
-						retryUnpack();
-					}}
-				>
-					<b>{t('parcel.unpackPending')}</b>
-					<span>{file.unpackError}</span>
-					<div class="unpack-row">
-						<label class="sr-only" for="unpack-pw">{t('parcel.archivePassword')}</label>
-						<input
-							id="unpack-pw"
-							class="input"
-							type="password"
-							autocomplete="off"
-							placeholder={t('parcel.archivePassword')}
-							bind:value={unpackPassword}
-						/>
-						<button class="btn btn-primary" type="submit" disabled={busy}
-							>{t('parcel.unpack')}</button
-						>
-					</div>
-				</form>
-			{/if}
-
-			<div class="actions">
-				{#if canResume(file.status)}
-					<button class="btn btn-primary" type="button" onclick={resume} disabled={busy}>
-						{file.status === 'paused' ? t('parcel.unblock') : t('parcel.resend')}
-					</button>
-				{/if}
-				{#if canPause(file.status)}
-					<button class="btn btn-secondary" type="button" onclick={pause} disabled={busy}>
-						{t('parcel.block')}
-					</button>
-				{/if}
-				<button class="btn btn-danger" type="button" onclick={remove} disabled={busy}>
-					{file.status === 'finished' ? t('parcel.removeFromDock') : t('common.delete')}
-				</button>
+	{#if file.unpackError}
+		<form
+			class="panel unpack"
+			onsubmit={(e) => {
+				e.preventDefault();
+				retryUnpack();
+			}}
+		>
+			<b>{t('parcel.unpackPending')}</b>
+			<span>{file.unpackError}</span>
+			<div class="unpack-row">
+				<label class="sr-only" for="unpack-pw">{t('parcel.archivePassword')}</label>
+				<input
+					id="unpack-pw"
+					class="input"
+					type="password"
+					autocomplete="off"
+					placeholder={t('parcel.archivePassword')}
+					bind:value={unpackPassword}
+				/>
+				<button class="btn btn-primary" type="submit" disabled={busy}>{t('parcel.unpack')}</button>
 			</div>
+		</form>
+	{/if}
 
-			<section class="panel pkg" aria-labelledby="pkg-title">
-				<h2 class="caps" id="pkg-title">{t('package.title')}</h2>
-				<b>{detail.package.name}</b>
+	<div class="cols">
+		<div class="col">
+			{#if detail.segments.length > 1 || (detail.segments.length && file.status === 'downloading')}
+				<section aria-labelledby="segs-title">
+					<h2 class="caps head" id="segs-title">
+						<span>{t('parcel.segments')}</span><span class="mono">{detail.segments.length}</span>
+					</h2>
+					{#each detail.segments as s (s.index)}
+						{@const len = s.end >= 0 ? s.end - s.start + 1 : -1}
+						{@const sp = len > 0 ? percent(s.received, len) : 0}
+						<div class="seg">
+							<span>{t('parcel.segment', { n: s.index + 1 })}</span>
+							<span class="track"><i style:width="{sp}%"></i></span>
+							<span class="mono">{len > 0 ? pct(sp) : bytes(s.received)}</span>
+						</div>
+					{/each}
+				</section>
+			{/if}
+
+			<section aria-labelledby="pkg-title">
+				<h2 class="caps head" id="pkg-title">
+					<span>{t('package.title')} · {shipmentName(detail.package)}</span>
+				</h2>
 				{#if detail.package.storedAt}
 					<p class="stored">
 						{t('package.storedOn', { date: day(detail.package.storedAt) })}
-						<a href="{resolve('/(app)/warehouse')}?q={encodeURIComponent(detail.package.name)}"
-							>{t('package.seeInWarehouse')}</a
+						<a
+							href="{resolve('/(app)/warehouse')}?q={encodeURIComponent(
+								detail.package.name || file.number
+							)}">{t('package.seeInWarehouse')}</a
 						>
 					</p>
 				{:else}
+					<div class="caps sub">{t('label.priority')}</div>
 					<div class="prio" role="radiogroup" aria-label={t('label.priority')}>
 						{#each priorityIds as pr (pr)}
 							<button
+								class="btn btn-sm"
 								type="button"
 								role="radio"
 								aria-checked={detail.package.priority === pr}
@@ -326,28 +363,29 @@
 							>
 						{/each}
 					</div>
-					<div class="actions">
+					<p class="hint">
+						{t('priority.line', {
+							label: priorityLabel(detail.package.priority),
+							hint: priorityHint(detail.package.priority)
+						})}
+					</p>
+					<div class="pkg-actions">
 						{#if canStore}
-							<button
-								class="btn btn-secondary"
-								type="button"
-								onclick={storePackage}
-								disabled={busy}
-							>
+							<button class="btn btn-sm" type="button" onclick={storePackage} disabled={busy}>
 								{t('package.store')}
 							</button>
 						{/if}
-						<button class="btn btn-secondary" type="button" onclick={toFront} disabled={busy}>
+						<button class="btn btn-sm" type="button" onclick={toFront} disabled={busy}>
 							{t('package.toFront')}
 						</button>
-						<button class="btn btn-ghost" type="button" onclick={pausePackage} disabled={busy}>
+						<button class="btn btn-sm" type="button" onclick={pausePackage} disabled={busy}>
 							{t('package.blockAll')}
 						</button>
-						<button class="btn btn-ghost" type="button" onclick={resumePackage} disabled={busy}>
+						<button class="btn btn-sm" type="button" onclick={resumePackage} disabled={busy}>
 							{t('package.unblockAll')}
 						</button>
 						<button
-							class="btn btn-ghost danger"
+							class="btn btn-sm btn-danger"
 							type="button"
 							onclick={removePackage}
 							disabled={busy}
@@ -359,28 +397,13 @@
 			</section>
 		</div>
 
-		<div class="right">
-			{#if detail.segments.length > 1 || (detail.segments.length && file.status === 'downloading')}
-				<section class="segs" aria-labelledby="segs-title">
-					<h2 id="segs-title">{t('parcel.segments')} · {detail.segments.length}</h2>
-					{#each detail.segments as s (s.index)}
-						{@const len = s.end >= 0 ? s.end - s.start + 1 : -1}
-						<div class="seg">
-							<span>{t('parcel.segment', { n: s.index + 1 })}</span>
-							<i style:--p="{len > 0 ? percent(s.received, len) : 0}%"></i>
-							<span>{len > 0 ? pct(percent(s.received, len)) : bytes(s.received)}</span>
-						</div>
-					{/each}
-				</section>
-			{/if}
-
+		<div class="col">
 			<section aria-labelledby="hist-title">
-				<h2 class="stencil hist" id="hist-title">{t('parcel.history')}</h2>
+				<h2 class="caps head" id="hist-title"><span>{t('parcel.history')}</span></h2>
 				<ol class="timeline">
-					{#each [...detail.history].reverse() as ev, i (i)}
-						<li class="ev {i === 0 ? tone(ev.status) || 'done' : 'done'}">
-							<span class="t" title={dateTime(ev.at)}>{clockSeconds(ev.at)}</span>
-							<span class="d" aria-hidden="true"></span>
+					{#each history as ev, i (i)}
+						<li class="ev tone-{toneClass(ev)}" class:now={i === 0}>
+							<span class="mono t" title={dateTime(ev.at)}>{clockSeconds(ev.at)}</span>
 							<div>
 								<b>{eventText(ev)}</b>
 								{#if eventText(ev) !== statusLabel(ev.status)}<span>{statusLabel(ev.status)}</span
@@ -391,351 +414,241 @@
 				</ol>
 			</section>
 
-			<p class="url mono">
-				{t('parcel.origin')}
+			<section aria-labelledby="origin-title">
+				<h2 class="caps sub" id="origin-title">{t('parcel.origin').replace(/\s*:\s*$/, '')}</h2>
 				<!-- External link to the carrier: resolve() only applies to Fret's routes. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href={file.url} rel="noreferrer noopener" target="_blank">{file.url}</a>
-			</p>
+				<a class="mono url" href={file.url} rel="noreferrer noopener" target="_blank">{file.url}</a>
+			</section>
 		</div>
 	</div>
+
+	<footer class="actions">
+		{#if canResume(file.status)}
+			<button class="btn btn-primary" type="button" onclick={resume} disabled={busy}>
+				{file.status === 'paused' ? t('parcel.unblock') : t('parcel.resend')}
+			</button>
+		{/if}
+		{#if canPause(file.status)}
+			<button class="btn" type="button" onclick={pause} disabled={busy}>
+				<svg
+					width="16"
+					height="16"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					stroke-linecap="round"
+					aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg
+				>
+				{t('parcel.block')}
+			</button>
+		{/if}
+		<button class="btn btn-danger" type="button" onclick={remove} disabled={busy}>
+			<svg
+				width="16"
+				height="16"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.5"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg
+			>
+			{file.status === 'finished' ? t('parcel.removeFromDock') : t('common.delete')}
+		</button>
+	</footer>
 {/if}
 
 <style>
 	.crumb {
-		color: var(--text-2);
+		font-size: 13px;
+		color: var(--text-3);
 		text-decoration: none;
-		margin-bottom: -12px;
+		margin: -24px 0 -16px;
 	}
-	.ttl h1 {
-		margin: 0;
-		font-size: clamp(40px, 5vw, 60px);
-		line-height: 0.9;
-	}
-	.ttl p {
-		margin: 6px 0 0;
+	.crumb:hover {
 		color: var(--text-2);
-		font-size: 14px;
 	}
 	.empty {
-		border: 2px dashed var(--line-2);
-		padding: 32px 22px;
-		text-align: center;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		align-items: flex-start;
+		gap: 12px;
+		padding: 48px 0;
 	}
-	.empty .stencil {
-		font-size: var(--fs-h2);
+	.empty h1 {
+		margin: 0;
+		font-size: var(--fs-display);
+		line-height: 1.04;
+		letter-spacing: -0.04em;
 	}
 	.empty p {
-		margin: 0;
+		margin: 0 0 8px;
 		color: var(--text-2);
-	}
-	.det {
-		display: grid;
-		grid-template-columns: 380px minmax(0, 1fr);
-		gap: 28px;
-		align-items: start;
-	}
-	.left,
-	.right {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-		min-width: 0;
-	}
-	.lbl {
-		background: var(--label);
-		color: var(--label-ink);
-		border: 1px solid var(--label-line);
-		border-radius: var(--r);
-		display: flex;
-		flex-direction: column;
-		position: relative;
-		overflow: hidden;
-		box-shadow: var(--shadow);
-	}
-	.r1 {
-		display: flex;
-		justify-content: space-between;
-		padding: 7px 12px;
-		border-bottom: 2px solid var(--label-ink);
-		font-family: var(--font-mono);
-		font-size: 12px;
-	}
-	.lbl .fn {
-		padding: 10px 110px 18px 12px;
-		font-weight: 700;
 		font-size: 17px;
-		line-height: 1.15;
-		word-break: break-all;
-	}
-	.lbl.ko .fn {
-		opacity: 0.45;
-		text-decoration: line-through;
-	}
-	.lbl :global(.stamp) {
-		position: absolute;
-		right: 10px;
-		top: 44px;
-		background: rgb(244 243 236 / 0.9);
-		transform: rotate(-8deg);
-	}
-	.bcw {
-		padding: 0 12px 2px;
-		margin-top: -10px;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		border-top: 1px solid var(--label-ink);
-	}
-	.grid div {
-		padding: 6px 12px;
-		border-bottom: 1px solid var(--label-line);
-		font-size: 13px;
-		font-weight: 600;
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.grid div:nth-child(odd):not(.wide) {
-		border-right: 1px solid var(--label-line);
-	}
-	.grid .wide {
-		grid-column: 1 / -1;
-		font-family: var(--font-mono);
-		font-size: 12px;
-	}
-	.grid small {
-		display: block;
-		font-family: var(--font-mono);
-		font-size: 10px;
-		font-weight: 500;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--label-2);
-	}
-	.track {
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 4px;
-		padding: 10px 12px 12px;
-	}
-	.track span {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-family: var(--font-mono);
-		font-size: 9.5px;
-		text-transform: uppercase;
-		color: #8a8982;
-	}
-	.track span.on {
-		color: #111213;
-	}
-	.track i {
-		height: 6px;
-		background: #dddbd2;
-		display: block;
-		position: relative;
-		overflow: hidden;
-	}
-	.track i::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		width: var(--p, 0%);
-		background: #111213;
-		transition: width 0.25s linear;
-	}
-	.track span.cur i::after {
-		background: #ffc400;
 	}
 	.unpack {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		padding: 14px;
-		border-left: 4px solid var(--warn);
 	}
 	.unpack span {
-		font-size: 13px;
 		color: var(--text-2);
+		font-size: 14px;
 	}
 	.unpack-row {
 		display: flex;
-		gap: 8px;
+		gap: 10px;
 	}
-	.unpack-row .input {
-		flex: 1;
-		min-width: 0;
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 48px;
+		align-items: start;
 	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-	.pkg {
+	.col {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 16px;
+		gap: 32px;
+		min-width: 0;
 	}
-	.stored {
+	.head {
 		margin: 0;
-		font-size: 14px;
+		display: flex;
+		justify-content: space-between;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--line);
+	}
+	.head .mono {
+		font-size: 11px;
+		letter-spacing: 0;
+	}
+	.sub {
+		margin: 16px 0 10px;
+	}
+	.seg {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--line);
+		font-size: 13px;
 		color: var(--text-2);
 	}
-	.stored a {
-		color: var(--accent-text);
+	.seg > span:first-child {
+		width: 84px;
 	}
-	.pkg h2 {
-		margin: 0;
+	.track {
+		flex: 1;
+		height: 2px;
+		border-radius: 2px;
+		background: var(--track);
+	}
+	.track i {
+		display: block;
+		height: 2px;
+		border-radius: 2px;
+		background: var(--accent);
+	}
+	.seg .mono {
+		width: 44px;
+		text-align: right;
+		font-size: 12px;
+		color: var(--text);
 	}
 	.prio {
 		display: flex;
-		gap: 4px;
-	}
-	.prio button {
-		font: 600 13px var(--font-body);
-		background: transparent;
-		color: var(--text-2);
-		border: 1px solid var(--line-2);
-		border-radius: var(--r);
-		padding: 6px 10px;
-		cursor: pointer;
-	}
-	.prio button[aria-checked='true'] {
-		background: var(--accent);
-		color: var(--accent-ink);
-		border-color: var(--accent);
-	}
-	.danger {
-		color: var(--err);
-	}
-	.segs {
-		display: flex;
-		flex-direction: column;
 		gap: 8px;
-		background: var(--surface);
-		border: 1px solid var(--line);
-		padding: 14px;
+		flex-wrap: wrap;
 	}
-	.segs h2 {
-		margin: 0;
-		font-family: var(--font-mono);
-		font-size: 11px;
-		text-transform: uppercase;
-		letter-spacing: 0.1em;
-		color: var(--text-2);
-		font-weight: 500;
+	.prio [aria-checked='true'] {
+		background: var(--accent-soft);
+		color: var(--accent-text);
+		box-shadow: none;
 	}
-	.seg {
-		display: grid;
-		grid-template-columns: 90px minmax(0, 1fr) 80px;
-		gap: 10px;
-		align-items: center;
-		font-family: var(--font-mono);
-		font-size: 12px;
-	}
-	.seg i {
-		height: 10px;
-		background: var(--surface-3);
-		position: relative;
-		display: block;
-	}
-	.seg i::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		width: var(--p);
-		background: repeating-linear-gradient(90deg, var(--accent) 0 6px, #d9a700 6px 8px);
-		transition: width 0.5s linear;
-	}
-	.seg span:last-child {
-		text-align: right;
+	.hint {
+		margin: 8px 0 0;
+		font-size: 13px;
+		line-height: 18px;
 		color: var(--text-2);
 	}
-	.hist {
-		margin: 0 0 12px;
-		font-size: var(--fs-h2);
+	.pkg-actions {
+		margin-top: 16px;
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.stored {
+		margin: 12px 0 0;
+		font-size: 14px;
+		color: var(--text-2);
 	}
 	.timeline {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
 	}
 	.ev {
-		display: grid;
-		grid-template-columns: 70px 22px minmax(0, 1fr);
-		gap: 10px;
-		padding-bottom: 16px;
-		position: relative;
+		display: flex;
+		gap: 16px;
+		padding: 10px 0;
+		border-bottom: 1px solid var(--line);
 	}
 	.ev .t {
-		font-family: var(--font-mono);
+		width: 64px;
+		flex: none;
 		font-size: 12px;
-		color: var(--text-2);
-		padding-top: 2px;
-	}
-	.ev .d {
-		width: 14px;
-		height: 14px;
-		border: 3px solid var(--text-3);
-		background: var(--bg);
-		margin-top: 3px;
-		position: relative;
-		z-index: 1;
-	}
-	.ev::before {
-		content: '';
-		position: absolute;
-		left: 86px;
-		top: 10px;
-		bottom: -4px;
-		width: 2px;
-		background: var(--line-2);
-	}
-	.ev:last-child::before {
-		display: none;
-	}
-	.ev.done .d {
-		background: var(--text);
-		border-color: var(--text);
-	}
-	.ev.now .d {
-		background: var(--accent);
-		border-color: var(--accent);
-	}
-	.ev.ko .d {
-		background: var(--err);
-		border-color: var(--err);
-	}
-	.ev.warn .d {
-		background: var(--warn);
-		border-color: var(--warn);
+		line-height: 22px;
+		color: var(--text-3);
 	}
 	.ev b {
 		display: block;
-		font-size: 15px;
+		font-weight: 600;
 	}
-	.ev div span {
+	.ev span {
 		font-size: 13px;
+		line-height: 18px;
 		color: var(--text-2);
+	}
+	.ev.now.tone-transit b {
+		color: var(--accent-text);
+	}
+	.ev.now.tone-ok b {
+		color: var(--ok);
+	}
+	.ev.now.tone-ko b {
+		color: var(--err);
+	}
+	.ev.now.tone-notice b,
+	.ev.now.tone-customs b {
+		color: var(--warn);
 	}
 	.url {
-		color: var(--text-3);
-		overflow-wrap: anywhere;
-		margin: 0;
-	}
-	.url a {
+		font-size: 12px;
+		line-height: 18px;
 		color: var(--text-2);
+		word-break: break-all;
+	}
+	/* The actions follow the list, as in S.O.K. */
+	.actions {
+		display: flex;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	/* Scene details */
+	.from {
+		margin: 4px 0 20px;
+		font-size: 15px;
+		color: var(--text-2);
+		text-align: center;
+	}
+	.landing {
+		margin-top: 18px;
 	}
 	@media (max-width: 900px) {
-		.det {
+		.cols {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}

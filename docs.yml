@@ -3,42 +3,37 @@
 #   Build:   make docs       (into site/)
 title: Fret
 description: Documentation of Fret, the self-hosted download manager where every file travels as a parcel.
-logo: docs/assets/fret-icon.svg
-accent: "#ffc400"
+logo:
+  light: docs/assets/logo-light.svg
+  dark: docs/assets/logo-dark.svg
+  alt: Fret
+accent: "#FFC400"
 social:
   github: https://github.com/SOKTeam/fret
 
-# The identity of docs/brand/: asphalt and chalk, Big Shoulders Stencil and IBM Plex.
+# Colors of the SOKTeam art direction, as in the interface (web/src/app.css) and the S.O.K docs:
+# the light theme and the dark theme. The borders are the hairline color ("line") laid over the
+# background.
 theme:
-  dark:
-    background: "#111213"
-    surface: "#18191b"
-    text: "#efeee8"
-    mutedText: "#a3a199"
-    border: "#2f3033"
   light:
-    background: "#ebebe6"
-    surface: "#f4f4f0"
-    text: "#111213"
-    mutedText: "#55544f"
-    border: "#cfcfc8"
+    background: "#F4F3EF"
+    surface: "#FFFFFF"
+    text: "#1B1B19"
+    mutedText: "#5D5C57"
+    border: "#E3E2DE"
+  dark:
+    background: "#080808"
+    surface: "#121211"
+    text: "#F3F2EF"
+    mutedText: "#A9A7A1"
+    border: "#191919"
+# Where the site is published (sokteam.github.io/fret): needed for the sitemap.
+site: https://sokteam.github.io
+# The fonts of the interface (Geist and Geist Mono), and what the colors cannot say:
+# docs/assets/fret.css.
 fonts:
-  heading:
-    - {
-        file: docs/assets/fonts/big-shoulders-stencil-display-800.woff2,
-        weight: 800,
-      }
-    - {
-        file: docs/assets/fonts/big-shoulders-stencil-display-900.woff2,
-        weight: 900,
-      }
-  body:
-    - { file: docs/assets/fonts/ibm-plex-sans-condensed-400.woff2, weight: 400 }
-    - { file: docs/assets/fonts/ibm-plex-sans-condensed-600.woff2, weight: 600 }
-    - { file: docs/assets/fonts/ibm-plex-sans-condensed-700.woff2, weight: 700 }
-  mono:
-    - { file: docs/assets/fonts/ibm-plex-mono-400.woff2, weight: 400 }
-    - { file: docs/assets/fonts/ibm-plex-mono-700.woff2, weight: 700 }
+  body: docs/assets/fonts/Geist-Variable.woff2
+  mono: docs/assets/fonts/GeistMono-Variable.woff2
 css: docs/assets/fret.css
 
 nav:

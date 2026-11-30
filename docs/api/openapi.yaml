@@ -297,7 +297,7 @@ paths:
                   type: array
                   description: http(s) links; an entry may hold several, separated by whitespace.
                   items: { type: string }
-                name: { type: string, maxLength: 120 }
+                name: { type: string, maxLength: 120, description: "Empty: the file name for a single link; a shipment of several links stays unnamed" }
                 dir: { type: string, description: "Warehouse subfolder (without \"..\")" }
                 priority: { $ref: "#/components/schemas/Priority" }
                 password: { type: string, description: "Protected links and archives" }
@@ -773,7 +773,7 @@ components:
       type: object
       properties:
         id: { type: integer }
-        name: { type: string }
+        name: { type: string, description: "Empty for an unnamed shipment of several parcels: the client words it (\"Shipment of 3 parcels\")" }
         dir: { type: string }
         priority: { $ref: "#/components/schemas/Priority" }
         position: { type: integer }
@@ -819,7 +819,7 @@ components:
       type: object
       properties:
         file: { $ref: "#/components/schemas/File" }
-        package: { $ref: "#/components/schemas/Package" }
+        package: { $ref: "#/components/schemas/Package", description: "The shipment, with all its parcels" }
         segments:
           type: array
           items:

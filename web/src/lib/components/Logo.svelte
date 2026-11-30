@@ -1,21 +1,29 @@
 <script lang="ts">
-	// Fret icon (docs/brand/logo/fret-icon.svg): yellow plate, stencil F, barcode.
-	let { size = 30 }: { size?: number } = $props();
+	// Fret logo (docs/brand/logo/fret-icon.svg): the SOKTeam cube, sealed with a yellow tape.
+	// Same drawing as the S.O.K cube; the ink follows the theme, the tape is the accent.
+	let { size = 28 }: { size?: number } = $props();
 </script>
 
-<svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-	<rect width="64" height="64" rx="6" fill="#FFC400" />
-	<g fill="#111213">
-		<rect x="13" y="11" width="8" height="19" />
-		<rect x="13" y="33" width="8" height="20" />
-		<rect x="24" y="11" width="27" height="8" />
-		<rect x="24" y="25" width="18" height="7" />
-		<rect x="27" y="40" width="3" height="13" />
-		<rect x="31.5" y="40" width="1.5" height="13" />
-		<rect x="34.5" y="40" width="1.5" height="13" />
-		<rect x="37.5" y="40" width="3" height="13" />
-		<rect x="42" y="40" width="1.5" height="13" />
-		<rect x="45" y="40" width="2.5" height="13" />
-		<rect x="49" y="40" width="1.5" height="13" />
-	</g>
+<svg
+	viewBox="0 0 512 508"
+	width={size}
+	height={size}
+	fill="none"
+	stroke-width="40"
+	stroke-linejoin="round"
+	stroke-linecap="round"
+	aria-hidden="true"
+>
+	<path d="M124 121 256 62 442 146 256 229 70 146 70 360 256 446 442 360 442 146" class="ink" />
+	<path d="M256 284V446" class="ink" />
+	<path d="M168 106 349 188V356" class="tape" />
 </svg>
+
+<style>
+	.ink {
+		stroke: var(--text);
+	}
+	.tape {
+		stroke: var(--logo-tape);
+	}
+</style>

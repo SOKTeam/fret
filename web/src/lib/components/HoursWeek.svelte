@@ -48,13 +48,15 @@
 		<span></span>
 		<div>
 			{#each [0, 4, 8, 12, 16, 20] as h (h)}
-				<span style:left={pct(h * 60)}>{String(h).padStart(2, '0')} h</span>
+				<span style:left={pct(h * 60)}
+					>{t('settings.storeHours', { n: String(h).padStart(2, '0') })}</span
+				>
 			{/each}
 		</div>
 	</div>
 	{#each week as segs, i (i)}
 		<div class="day">
-			<span class="dn" title={dayName(i + 1)}>{dayName(i + 1).slice(0, 3)}</span>
+			<span class="dn" title={dayName(i + 1)}>{t(`day.abbr.${i + 1}` as Key)}</span>
 			<div class="tr" role="img" aria-label={dayName(i + 1)}>
 				{#each segs as s, j (j)}
 					<i
@@ -77,24 +79,21 @@
 
 <style>
 	.hours {
-		background: var(--surface);
-		border: 1px solid var(--line);
-		padding: 16px;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 7px;
 	}
 	.ax,
 	.day {
 		display: grid;
-		grid-template-columns: 40px minmax(0, 1fr);
+		grid-template-columns: 36px minmax(0, 1fr);
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
 	}
 	.ax {
 		font-family: var(--font-mono);
-		font-size: 11px;
-		color: var(--text-2);
+		font-size: 10px;
+		color: var(--text-3);
 	}
 	.ax div {
 		position: relative;
@@ -106,15 +105,18 @@
 		white-space: nowrap;
 	}
 	.dn {
-		font-family: var(--font-mono);
 		font-size: 11px;
-		color: var(--text-2);
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		color: var(--text-3);
 		text-transform: uppercase;
 	}
+	/* One day: open hours in a quiet grey, the slots drawn on it. */
 	.tr {
-		height: 22px;
+		height: 10px;
 		position: relative;
-		background: var(--accent-soft);
+		border-radius: 3px;
+		background: var(--line-2);
 		overflow: hidden;
 	}
 	.tr i {
@@ -127,31 +129,30 @@
 		background: var(--accent);
 	}
 	.limit {
-		background: repeating-linear-gradient(-45deg, var(--accent) 0 6px, transparent 6px 12px);
+		background: repeating-linear-gradient(-45deg, var(--accent) 0 3px, transparent 3px 6px);
 	}
 	.close {
-		background: var(--surface-3);
+		background: var(--bg);
 		box-shadow: inset 0 0 0 1px var(--line-2);
 	}
 	.open {
-		background: var(--accent-soft);
+		background: var(--line-2);
 	}
 	.leg {
 		display: flex;
-		gap: 18px;
-		font-size: 13px;
-		color: var(--text-2);
 		flex-wrap: wrap;
-		margin-top: 6px;
+		gap: 6px 16px;
+		margin-top: 10px;
+		font-size: 12px;
+		line-height: 16px;
+		color: var(--text-2);
 	}
 	.leg i {
 		display: inline-block;
 		width: 14px;
-		height: 10px;
+		height: 8px;
 		margin-right: 6px;
-		vertical-align: -1px;
-	}
-	.leg .limit {
-		background: repeating-linear-gradient(-45deg, var(--accent) 0 3px, transparent 3px 6px);
+		border-radius: 2px;
+		vertical-align: 0;
 	}
 </style>
