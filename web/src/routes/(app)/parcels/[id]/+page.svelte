@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shipmentName } from '#lib/shipments.ts';
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -144,7 +145,7 @@
 	const storePackage = () => act(() => api.post(`/packages/${detail!.package.id}/store`));
 	async function removePackage() {
 		if (!detail) return;
-		if (!confirm(t('package.removeConfirm', { name: detail.package.name }))) return;
+		if (!confirm(t('package.removeConfirm', { name: shipmentName(detail.package) }))) return;
 		await act(() => api.delete(`/packages/${detail!.package.id}`));
 		await goto(resolve('/(app)'));
 	}
@@ -337,13 +338,15 @@
 
 			<section aria-labelledby="pkg-title">
 				<h2 class="caps head" id="pkg-title">
-					<span>{t('package.title')} · {detail.package.name}</span>
+					<span>{t('package.title')} · {shipmentName(detail.package)}</span>
 				</h2>
 				{#if detail.package.storedAt}
 					<p class="stored">
 						{t('package.storedOn', { date: day(detail.package.storedAt) })}
-						<a href="{resolve('/(app)/warehouse')}?q={encodeURIComponent(detail.package.name)}"
-							>{t('package.seeInWarehouse')}</a
+						<a
+							href="{resolve('/(app)/warehouse')}?q={encodeURIComponent(
+								detail.package.name || file.number
+							)}">{t('package.seeInWarehouse')}</a
 						>
 					</p>
 				{:else}

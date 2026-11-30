@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { shipmentName } from '#lib/shipments.ts';
 	import type { Tone } from '#lib/statuses.ts';
 
 	/** A stamp left on the tracking stub by a step of the parcel's journey. */
@@ -159,7 +160,7 @@
 				</div>
 				<div>
 					<div class="k">{t('tag.shipment')}</div>
-					<div class="v">{pkg?.name ?? NONE}</div>
+					<div class="v">{pkg ? shipmentName(pkg) : NONE}</div>
 				</div>
 				<div>
 					<div class="k">{t('tag.service')}</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shipmentName } from '#lib/shipments.ts';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -182,11 +183,12 @@
 		act(p, () => api.post(`/packages/${p.id}/unpack`, pw ? { password: pw } : undefined), 'reload');
 	}
 	function removeFromRegister(p: PackageView) {
-		if (!confirm(t('warehouse.removeConfirm', { name: p.name }))) return;
+		if (!confirm(t('warehouse.removeConfirm', { name: shipmentName(p) }))) return;
 		act(p, () => api.delete(`/packages/${p.id}`), 'drop');
 	}
 	function deleteFiles(p: PackageView) {
-		if (!confirm(t('warehouse.deleteConfirm', { name: p.name, weight: bytes(weight(p)) }))) return;
+		if (!confirm(t('warehouse.deleteConfirm', { name: shipmentName(p), weight: bytes(weight(p)) })))
+			return;
 		act(p, () => api.delete(`/packages/${p.id}?files=true`), 'drop');
 	}
 
@@ -228,7 +230,7 @@
 			pkg={p}
 			stamps={stampsOf(p)}
 			caption="{t('nav.warehouse')} · {dirLabel(p.dir)}"
-			title={p.name}
+			title={shipmentName(p)}
 		>
 			<p class="from">
 				{t('dock.parcels', { n: p.files.length })}, {t('warehouse.storedOn', {
@@ -434,7 +436,7 @@
 				>
 					<span class="tag" aria-hidden="true"><i></i><i class="bars"></i></span>
 					<span class="main">
-						<span class="name">{p.name}</span>
+						<span class="name">{shipmentName(p)}</span>
 						<span class="mono sub"
 							>{place(p)} · {t('warehouse.storedOn', {
 								date: p.storedAt ? day(p.storedAt) : NONE

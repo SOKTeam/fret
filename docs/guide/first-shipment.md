@@ -34,7 +34,7 @@ carrier, the weight and the availability:
 
 Under the links, everything is optional:
 
-- **Shipment name**: by default, the file name for a single link, otherwise "Shipment of N parcels".
+- **Shipment name**: by default, the file name for a single link, otherwise "Shipment of N parcels", in the language of the interface.
 - **Password**: for links or archives protected by a password.
 - **Warehouse**: a subfolder of your download folder, such as `series/doc`. Empty: the root.
 - **Priority**: **Standard** (next in line), **Express** (takes the next free door) or **Overnight**

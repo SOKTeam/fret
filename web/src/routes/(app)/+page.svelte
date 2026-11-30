@@ -20,6 +20,7 @@
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import ParcelScene from '#lib/components/ParcelScene.svelte';
 	import { stampsOf } from '#lib/stamps.ts';
+	import { shipmentName } from '#lib/shipments.ts';
 	import type { FileView } from '#lib/api.ts';
 
 	const MAX_PER_STAGE = 30;
@@ -207,7 +208,7 @@
 			<dl class="sheet">
 				<div>
 					<dt>{t('package.title')}</dt>
-					<dd>{selectedPkg?.name ?? NONE}</dd>
+					<dd>{selectedPkg ? shipmentName(selectedPkg) : NONE}</dd>
 				</div>
 				<div>
 					<dt>{t('label.priority')}</dt>
@@ -285,7 +286,7 @@
 			{#each held as p (p.id)}
 				<div class="held-row">
 					<div>
-						<b>{p.name}</b>
+						<b>{shipmentName(p)}</b>
 						<span class="mono"
 							>{t('dock.parcels', { n: p.files.length })} · {[
 								...new Set(p.files.map((f) => carrierTitle(f.hoster)))
@@ -302,7 +303,7 @@
 						<button
 							class="btn btn-ghost btn-sm"
 							type="button"
-							onclick={() => refusePackage(p.id, p.name)}>{t('collect.refuse')}</button
+							onclick={() => refusePackage(p.id, shipmentName(p))}>{t('collect.refuse')}</button
 						>
 					</div>
 				</div>

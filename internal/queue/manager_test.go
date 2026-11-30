@@ -193,7 +193,7 @@ func TestDeliverPackage(t *testing.T) {
 	o := newOrigin(t, 300_000)
 	h := newHarness(t, nil, "")
 	p := h.add("series/doc", o.url("a.mkv")+"\n"+o.url("b.mkv")+"  not-a-link")
-	if len(p.Files) != 2 || p.Dir != "series/doc" || p.Name != "Shipment of 2 parcels" {
+	if len(p.Files) != 2 || p.Dir != "series/doc" || p.Name != "" {
 		t.Fatalf("package created: %+v", p)
 	}
 	for _, f := range p.Files {
