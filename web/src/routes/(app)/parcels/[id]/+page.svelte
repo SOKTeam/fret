@@ -360,7 +360,10 @@
 						{/each}
 					</div>
 					<p class="hint">
-						{priorityLabel(detail.package.priority)} : {priorityHint(detail.package.priority)}.
+						{t('priority.line', {
+							label: priorityLabel(detail.package.priority),
+							hint: priorityHint(detail.package.priority)
+						})}
 					</p>
 					<div class="pkg-actions">
 						{#if canStore}

@@ -1,15 +1,24 @@
-// Display formats by language: decimal sizes ("1,4 Go" / "1.4 GB"), speeds, durations, times.
+// Display formats by language: decimal sizes ("1,4 Go" / "1.4 GB" / "1,4 ГБ"), speeds, durations, times.
 
-import { i18n } from './i18n/index.svelte.ts';
+import { i18n, type Lang } from './i18n/index.svelte.ts';
 
 /** Shown in place of an unknown or absent value. */
 export const NONE = '-';
 
-const units = { fr: ['o', 'Ko', 'Mo', 'Go', 'To'], en: ['B', 'kB', 'MB', 'GB', 'TB'] };
+const SI = ['B', 'kB', 'MB', 'GB', 'TB'];
+const units: Partial<Record<Lang, string[]>> = {
+	fr: ['o', 'Ko', 'Mo', 'Go', 'To'],
+	ru: ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ']
+};
+const sizeUnits = (): string[] => units[i18n.lang] ?? SI;
+
+/** Short time units (second, minute, hour); Russian writes them in Cyrillic. */
+const timeUnits: Partial<Record<Lang, [string, string, string]>> = { ru: ['с', 'мин', 'ч'] };
+const timeUnit = (): [string, string, string] => timeUnits[i18n.lang] ?? ['s', 'min', 'h'];
 
 export function bytes(n: number): string {
 	if (n < 0 || !Number.isFinite(n)) return NONE;
-	const u = units[i18n.lang];
+	const u = sizeUnits();
 	let v = n;
 	let i = 0;
 	while (v >= 1000 && i < u.length - 1) {
@@ -22,18 +31,19 @@ export function bytes(n: number): string {
 }
 
 export function speed(n: number): string {
-	return n > 0 ? `${bytes(n)}/s` : NONE;
+	return n > 0 ? `${bytes(n)}/${timeUnit()[0]}` : NONE;
 }
 
 /** Readable remaining time: "45 s", "4 min", "1 h 05". */
 export function eta(remaining: number, bps: number): string {
 	if (bps <= 0 || remaining <= 0) return NONE;
+	const [sec, min, hour] = timeUnit();
 	const s = Math.round(remaining / bps);
-	if (s < 60) return `${s} s`;
-	if (s < 3600) return `${Math.round(s / 60)} min`;
+	if (s < 60) return `${s} ${sec}`;
+	if (s < 3600) return `${Math.round(s / 60)} ${min}`;
 	const h = Math.floor(s / 3600);
 	const m = Math.round((s % 3600) / 60);
-	return `${h} h ${String(m).padStart(2, '0')}`;
+	return `${h} ${hour} ${String(m).padStart(2, '0')}`;
 }
 
 /** Estimated arrival time: "14:38". */
@@ -68,10 +78,11 @@ export function day(d: Date | string): string {
 	});
 }
 
-/** Percentage as text: "42%" in English, "42 %" (narrow no-break space) in French. */
+/** Percentage as text, spaced the way the language writes it: "42%", "42 %" (French, German…). */
 export function pct(n: number): string {
-	const v = Math.floor(n);
-	return i18n.lang === 'fr' ? `${v}\u202f%` : `${v}%`;
+	return new Intl.NumberFormat(i18n.locale, { style: 'percent', maximumFractionDigits: 0 }).format(
+		Math.floor(n) / 100
+	);
 }
 
 export function percent(received: number, size: number): number {
@@ -79,9 +90,9 @@ export function percent(received: number, size: number): number {
 	return Math.min(100, Math.max(0, (received / size) * 100));
 }
 
-/** Unit of the gauge typed in settings: "Mo/s" or "MB/s". */
+/** Unit of the gauge typed in settings: "Mo/s", "MB/s" or "МБ/с". */
 export function rateUnit(): string {
-	return `${units[i18n.lang][2]}/s`;
+	return `${sizeUnits()[2]}/${timeUnit()[0]}`;
 }
 
 /**

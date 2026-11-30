@@ -11,7 +11,7 @@ where Fret goes next. It is a direction, not a promise of dates; ideas and votes
   Dropbox, MediaFire, Pixeldrain, WeTransfer), with folder links for four of them.
 - Collection (Click'n'Load) and unpacking (ZIP, RAR, 7z).
 - The warehouse: storing delivered shipments, a searchable register, the stock of the disk.
-- English and French interface, REST API with OpenAPI, command line, Docker image and binaries.
+- Interface in eight languages, REST API with OpenAPI, command line, Docker image and binaries.
 
 The details are in the [changelog](changelog.md).
 

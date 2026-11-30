@@ -162,7 +162,7 @@
 	const gauge = $derived(
 		effective
 			? t('band.gauge', {
-					value: effective.speedLimit > 0 ? `${bytes(effective.speedLimit)}/s` : t('band.unlimited')
+					value: effective.speedLimit > 0 ? speed(effective.speedLimit) : t('band.unlimited')
 				})
 			: ''
 	);

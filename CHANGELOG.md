@@ -11,9 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [Sem
   included); stock: disk space, stored shipments, deliveries of the week, heaviest folders.
 - **Dock hours**: weekly windows to close the dock, reduce the gauge or open the night slot for
   "Overnight" shipments; time zone set with `TZ`.
-- **English and French interface** (logistics lexicon in both languages), following the browser
-  language, with a language choice in the settings; tracking history translated from codes sent by the
-  server.
+- **Interface in eight languages**, those of the SOKTeam family: English, French, German, Spanish,
+  Italian, Polish, Portuguese (Portugal) and Russian, with the logistics lexicon and the informal
+  address in each; the browser language by default, otherwise English, with a choice in the settings;
+  plurals, sizes, speeds and dates written the way each language writes them; tracking history
+  translated from codes sent by the server.
 - Code 128 barcode on parcel labels.
 - Seven new carriers: **Rapidgator** (premium account: user name and password), **MEGA** (public files
   and folders, decrypted while downloading), **Google Drive**, **Dropbox**, **MediaFire**, **Pixeldrain**

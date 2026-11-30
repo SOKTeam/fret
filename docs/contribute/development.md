@@ -60,12 +60,12 @@ See [Architecture](architecture.md) for the inside of `internal/`.
 
 ## Rules
 
-- **Everything in English**: code, comments, logs, API errors, documentation, tests. The only exception
-  is the French dictionary of the interface, `web/src/lib/i18n/fr.ts`.
+- **Everything in English**: code, comments, logs, API errors, documentation, tests. The only exceptions
+  are the dictionaries of the other interface languages, `web/src/lib/i18n/*.ts` except `en.ts`.
 - **Technical words in the code and the API** (`Package`, `File`, `Hoster`, `Debrid`, `Queue`); the
   **Fret lexicon** (shipment, parcel, carrier, dock…) only in displayed text, through
-  `web/src/lib/i18n/en.ts` (the reference) and `fr.ts`. A new key goes into both files: TypeScript
-  refuses a missing one.
+  `web/src/lib/i18n/en.ts` (the reference) and the seven other dictionaries. A new key goes into all
+  eight files: TypeScript refuses a missing one.
 - **English URLs**, for the interface and for the API.
 - **SQL** lives in `internal/store/queries/*.sql`, in ASCII only (sqlc miscounts multi-byte
   characters), then `make sqlc`. Every schema change is a new numbered migration in

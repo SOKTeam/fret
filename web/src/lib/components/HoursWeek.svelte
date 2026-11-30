@@ -48,13 +48,15 @@
 		<span></span>
 		<div>
 			{#each [0, 4, 8, 12, 16, 20] as h (h)}
-				<span style:left={pct(h * 60)}>{String(h).padStart(2, '0')} h</span>
+				<span style:left={pct(h * 60)}
+					>{t('settings.storeHours', { n: String(h).padStart(2, '0') })}</span
+				>
 			{/each}
 		</div>
 	</div>
 	{#each week as segs, i (i)}
 		<div class="day">
-			<span class="dn" title={dayName(i + 1)}>{dayName(i + 1).slice(0, 3)}</span>
+			<span class="dn" title={dayName(i + 1)}>{t(`day.abbr.${i + 1}` as Key)}</span>
 			<div class="tr" role="img" aria-label={dayName(i + 1)}>
 				{#each segs as s, j (j)}
 					<i

@@ -51,7 +51,7 @@ database, a REST API and a command line. No PHP, no Python runtime, no plugin zo
   your disk.
 - **Built to be automated**: REST API described in OpenAPI, live event stream, API tokens, command line.
 - **Secure by default**: argon2id password, cross-site protection, encrypted accounts, rootless
-  distroless image. Interface in English and French, dark and light, accessible.
+  distroless image. Interface in eight languages, dark and light, accessible.
 
 <table>
   <tr>

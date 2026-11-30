@@ -16,7 +16,7 @@
 	import { setAuthState } from '#lib/auth.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { dateTime, NONE, rateUnit } from '#lib/format.ts';
-	import { i18n, t, type Key, type Lang } from '#lib/i18n/index.svelte.ts';
+	import { i18n, languages, t, type Key, type Lang } from '#lib/i18n/index.svelte.ts';
 	import { theme, type ThemeChoice } from '#lib/theme.svelte.ts';
 	import ScreenTitle from '#lib/components/ScreenTitle.svelte';
 	import Line from '#lib/components/settings/Line.svelte';
@@ -32,10 +32,6 @@
 		err instanceof ApiError ? errorMessage(err) : t('error.generic');
 
 	const themes: ThemeChoice[] = ['dark', 'light', 'auto'];
-	const langs: { value: Lang; label: string }[] = [
-		{ value: 'fr', label: 'Français' },
-		{ value: 'en', label: 'English' }
-	];
 
 	let version = $state('');
 	onMount(async () => {
@@ -625,7 +621,7 @@
 					onchange={(e) => i18n.set(e.currentTarget.value as Lang)}
 					aria-label={t('settings.language')}
 				>
-					{#each langs as l (l.value)}
+					{#each languages as l (l.value)}
 						<option value={l.value} lang={l.value}>{l.label}</option>
 					{/each}
 				</select>

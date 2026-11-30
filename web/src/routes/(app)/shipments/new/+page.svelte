@@ -338,7 +338,12 @@
 					>
 				{/each}
 			</div>
-			<span class="hint">{priorityLabel(priority)} : {priorityHint(priority)}.</span>
+			<span class="hint"
+				>{t('priority.line', {
+					label: priorityLabel(priority),
+					hint: priorityHint(priority)
+				})}</span
+			>
 		</div>
 	</section>
 
