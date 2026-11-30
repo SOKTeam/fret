@@ -1,5 +1,45 @@
 # Changelog
 
+# 1.0.0 (2026-11-30)
+
+* feat!: finish the 1.0 core in English with dock hours and consignments ([043ec9b](https://github.com/SOKTeam/fret/commit/043ec9b794ce30cd0258cb3ae89bfc8b36ed51be))
+
+### Bug Fixes
+
+* **queue:** let each client word an unnamed shipment ([afad17e](https://github.com/SOKTeam/fret/commit/afad17e5f085b1832f8b78d04a872180f4d75eb8))
+* **transfer:** deliver empty files instead of failing on HTTP 416 ([72d3dbc](https://github.com/SOKTeam/fret/commit/72d3dbc3459b49a9624a21c9b0c678f48591515c))
+* **ui:** keep the #fragment of links typed in New shipment ([0889876](https://github.com/SOKTeam/fret/commit/0889876f8574ea9dcc7aa0ed6747ef70a834d251))
+* **ui:** list every heaviest folder of the warehouse ([cea56c9](https://github.com/SOKTeam/fret/commit/cea56c90ab33fa75dad73caa4b8aadfab1159ebf))
+* **ui:** shrink long steps to fit the ink stamp ([d187788](https://github.com/SOKTeam/fret/commit/d187788ca565e426276063823e262287f77e2e08))
+
+### Features
+
+* add Click'n'Load collection and archive unpacking ([644e593](https://github.com/SOKTeam/fret/commit/644e5936b71b4ac2455b3b3df0f8fb4da5405e78))
+* add the server foundation, authentication and embedded UI ([5e778c3](https://github.com/SOKTeam/fret/commit/5e778c357d63e0ec6efac8915d6b3884815987f0))
+* **carriers:** add 1fichier, AllDebrid and Real-Debrid ([acb9f67](https://github.com/SOKTeam/fret/commit/acb9f671c5c64c352823e7fcd8ddc6e88a56fe2c))
+* **carriers:** add seven carriers, from MEGA to WeTransfer ([7a4aba8](https://github.com/SOKTeam/fret/commit/7a4aba844aaad02c7f7eec2367554de452da2039))
+* **dock:** download links with resume, segments and live tracking ([715dcd2](https://github.com/SOKTeam/fret/commit/715dcd27721dfa94108fbc233d368042651fca1c))
+* **i18n:** speak the eight languages of the SOKTeam family ([bfbdaf0](https://github.com/SOKTeam/fret/commit/bfbdaf0d41d498b49e5f2293f6cd197e5ffb845a))
+* **ui:** add the warehouse screen ([f7608b8](https://github.com/SOKTeam/fret/commit/f7608b8de352d97b8c01e3d548e355f172932c37))
+* **ui:** align the frame and the dock doors with S.O.K Server ([aa1bb47](https://github.com/SOKTeam/fret/commit/aa1bb47ea557a310da5f9a07eb9f3a7facaa0743))
+* **ui:** give the dock and parcel titles the S.O.K line and two tones ([c2d3d19](https://github.com/SOKTeam/fret/commit/c2d3d19568e6e30e8434f020ba36be34fbb09000))
+* **ui:** give the sign-in and first run the lit cube of S.O.K's login ([f755d66](https://github.com/SOKTeam/fret/commit/f755d665cfafb5cc066bc787c376ccb6e064f73e))
+* **ui:** lay out the settings like S.O.K, with a live preview of the hours ([3c71bcc](https://github.com/SOKTeam/fret/commit/3c71bccc4332e9a600c12313abac033de44a2cb4))
+* **ui:** list the carriers and show the picked one on a carrier tag ([e82e889](https://github.com/SOKTeam/fret/commit/e82e88954e785e8db364b083f9e57a8267bcfbae))
+* **ui:** move the interface to the SOKTeam design system ([81ee17c](https://github.com/SOKTeam/fret/commit/81ee17c6cb190130198beb27433f1a35f052af81))
+* **ui:** redesign the dock with the parcel label scene ([c1e2e17](https://github.com/SOKTeam/fret/commit/c1e2e177e7ed09f3b74fdc3abadfa72139c4f930))
+* **ui:** redesign the new shipment screen with a label preview ([6fd2a7e](https://github.com/SOKTeam/fret/commit/6fd2a7eaa9855d01f24223db9a1a936784393ff8))
+* **ui:** redesign the parcel page with its stamped label ([fbc46b3](https://github.com/SOKTeam/fret/commit/fbc46b37ba41348d36adc4c315b040c502546158))
+* **ui:** redesign the warehouse around the selected shipment ([7cb04f5](https://github.com/SOKTeam/fret/commit/7cb04f5a62c94a348f462660c1e5f16a2fa93a1f))
+* **ui:** translate the interface and finish the screens ([8ba8dee](https://github.com/SOKTeam/fret/commit/8ba8dee2b2bf44e34fc75389904cfaa186ce8caf))
+* **warehouse:** store delivered shipments away from the dock ([7fe15d5](https://github.com/SOKTeam/fret/commit/7fe15d58cceb5075fd0470a605b1d88cd1cb54b9))
+
+### BREAKING CHANGES
+
+* FRET_COLLECTE_ADDR and -collecte-addr are renamed to
+  FRET_COLLECT_ADDR and -collect-addr; saved collection settings are migrated
+  (migration 0005).
+
 ## What 1.0.0 brings, in short
 
 From 1.0.0 on, the notes of each version are written from its commits when it is released, above this
