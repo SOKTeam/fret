@@ -21,6 +21,9 @@ The details are in the [changelog](changelog.md).
   chosen in New shipment.
 - **Register cleanup**: forget old entries automatically after a chosen delay.
 - **Statistics**: deliveries over time, by carrier and by forwarder.
+- **With S.O.K Server**: Fret tells [S.O.K Server](https://github.com/SOKTeam/S.O.K) when a shipment is
+  delivered, so that it sorts the files into your media library at once. Today S.O.K Server can already
+  watch the warehouse folder: it skips files still being carried or unpacked.
 
 ## Later
 
