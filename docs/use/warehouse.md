@@ -9,6 +9,8 @@ The **warehouse** is two things:
 
 The dock keeps what is moving; the warehouse keeps what has arrived.
 
+![The warehouse: the register of stored shipments and the label of the selected one](../screenshots/warehouse-dark.png)
+
 ## Where files go
 
 Each shipment is delivered into its **warehouse folder**, chosen in [New shipment](new-shipment.md)

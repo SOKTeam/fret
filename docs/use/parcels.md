@@ -3,7 +3,7 @@
 Every file is a **parcel** with a number (`FR-0042`) that never changes, and every parcel belongs to a
 **shipment**. Click a parcel on the dock to open its page.
 
-![Parcel detail: label with barcode, live segments and tracking history](../screenshots/parcel.png)
+![Parcel detail: four live segments, the tracking history and the stamped label](../screenshots/parcel-dark.png)
 
 ## The parcel page
 

@@ -3,7 +3,7 @@
 **The dock** is Fret's main screen: everything that is waiting, moving or just arrived. It updates
 live; there is nothing to refresh.
 
-![The dock](../screenshots/dock.png)
+![The dock: three doors busy and one free, the parcels listed by step, and the label of the selected parcel on the right](../screenshots/dock-dark.png)
 
 ## The title and its line
 

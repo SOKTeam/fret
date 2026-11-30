@@ -8,7 +8,7 @@ It ships as **a single program** that holds the web interface, a REST API, the d
 command line, with its state in one SQLite file. There is no PHP or Python runtime to install and no
 plugin to download: support for the services is compiled in.
 
-![The dock: four doors busy, the parcels listed by step, and the label of the selected parcel on the right](../screenshots/dock.png)
+![The dock: three doors busy and one free, the parcels listed by step, and the label of the selected parcel on the right](../screenshots/dock-dark.png)
 
 ## How it works
 

@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/dock.png" alt="The dock: four doors busy, parcels sorted into At the dock, In transit, Delivered, Unpacked and Returns" width="900">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dock-dark.png"><img src="docs/screenshots/dock-light.png" alt="The dock: three doors busy and one free, the parcels listed by step, and the label of the selected parcel on the right" width="900"></picture>
 </p>
 
 ---
@@ -55,8 +55,8 @@ database, a REST API and a command line. No PHP, no Python runtime, no plugin zo
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/new-shipment.png" alt="New shipment: pasted links are recognised, weighed and checked before departure"></td>
-    <td width="50%"><img src="docs/screenshots/parcel.png" alt="Parcel detail: label with barcode, live segments and tracking history"></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-shipment-dark.png"><img src="docs/screenshots/new-shipment-light.png" alt="New shipment: pasted links are recognised, weighed and checked before departure, with a preview of the label"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/parcel-dark.png"><img src="docs/screenshots/parcel-light.png" alt="Parcel detail: four live segments, the tracking history and the stamped label"></picture></td>
   </tr>
   <tr>
     <td align="center"><sub><b>New shipment</b>: links are recognised, weighed and checked before departure</sub></td>
