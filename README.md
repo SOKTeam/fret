@@ -1,70 +1,153 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <img src="docs/assets/logo-light.svg" alt="Fret" height="72">
-  </picture>
-</p>
+<div align="center">
 
-<p align="center">
-  <b>The self-hosted download manager where every file travels as a parcel.</b><br>
-  A modern, single-binary alternative to pyLoad, with debrid services, Click'n'Load and unpacking included.
-</p>
+# Fret
 
-<p align="center">
-  <a href="https://github.com/SOKTeam/fret/actions/workflows/ci.yml"><img src="https://github.com/SOKTeam/fret/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/SOKTeam/fret/releases"><img src="https://img.shields.io/github/v/release/SOKTeam/fret?include_prereleases&label=release" alt="Latest release"></a>
-  <a href="https://github.com/SOKTeam/fret/pkgs/container/fret"><img src="https://img.shields.io/badge/image-ghcr.io%2Fsokteam%2Ffret-2496ED?logo=docker&logoColor=white" alt="Docker image"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
-  <a href="https://sokteam.github.io/fret/"><img src="https://img.shields.io/badge/docs-sokteam.github.io%2Ffret-ffc400" alt="Documentation"></a>
-  <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white" alt="Go 1.27">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo-light.svg" alt="Fret logo" height="72">
+</picture>
 
-<p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dock-dark.png"><img src="docs/screenshots/dock-light.png" alt="The dock: three doors busy and one free, the parcels listed by step, and the label of the selected parcel on the right" width="900"></picture>
-</p>
+**The self-hosted download manager where every file travels as a parcel.**
+
+[![CI](https://img.shields.io/github/actions/workflow/status/SOKTeam/fret/ci.yml?branch=main&label=CI&logo=github)](https://github.com/SOKTeam/fret/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/SOKTeam/fret)](https://github.com/SOKTeam/fret/releases/latest)
+[![Docker image](https://img.shields.io/badge/image-ghcr.io%2Fsokteam%2Ffret-2496ED?logo=docker&logoColor=white)](https://github.com/SOKTeam/fret/pkgs/container/fret)
+![Go](https://img.shields.io/badge/go-1.27+-00ADD8?logo=go&logoColor=white)
+![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
+
+[Features](#-features) • [Install](#-install) •
+[Vocabulary](#-the-fret-vocabulary) •
+[Documentation](https://sokteam.github.io/fret/) •
+[Contribute](#-contribution)
+
+</div>
 
 ---
 
-Paste links into a **shipment**. Each file becomes a **parcel** with its own label and tracking number,
-goes through a **dock door**, travels **in transit**, is **delivered** to the **warehouse** (your download
-folder) and, if it is an archive, **unpacked**. Fret picks the best route for every parcel (your debrid
-service, your premium account, the free mode or the direct link) and keeps going on its own when one fails.
+## 👋 Why Fret?
 
-It ships as **one Go binary** (or a Docker image under 20 MB) with the web interface built in, a SQLite
-database, a REST API and a command line. No PHP, no Python runtime, no plugin zoo to babysit.
+Are you tired of a download queue that forgets everything after a restart,
+of links that fail because a premium key expired, or of a stack of PHP, Python
+and plugins to keep alive just to fetch a few files?
 
-**[Read the documentation](https://sokteam.github.io/fret/)**
+**Fret** was born to make downloading boring again, in the good sense. Paste
+links into a **shipment**: each file becomes a **parcel** with its own label
+and tracking number, goes through a **dock door**, travels **in transit**, is
+**delivered** to the **warehouse** (your download folder) and, if it is an
+archive, **unpacked**. Fret picks the best route for every parcel (your debrid
+service, your premium account, the free mode or the direct link) and keeps
+going on its own when one fails.
 
-## Features
+It is a modern, single-binary alternative to pyLoad: **one Go binary** (or a
+Docker image under 20 MB) with the web interface built in, a SQLite database,
+a REST API and a command line. No PHP, no Python runtime, no plugin zoo to
+babysit.
 
-- **Downloads that survive anything**: up to 16 parallel segments per file, exact resume after a network
-  cut, a restart or a crash, a size check on arrival, never an overwritten file.
-- **The best route, every time**: AllDebrid and Real-Debrid first, then your premium account, the free
-  mode, the direct link, with automatic fallbacks when a key is refused or a quota is spent.
-- **Eight carriers**: 1fichier, Rapidgator, MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain and
-  WeTransfer, folder links included.
-- **A dock you control**: dock doors, priorities, a speed gauge, and weekly dock hours to close the dock,
-  slow it down or open a night slot.
-- **Collection and unpacking**: Click'n'Load from websites and browser extensions; ZIP, RAR and 7z
-  unpacked as soon as every volume is in.
-- **The warehouse**: delivered shipments leave the dock for a searchable register, with the stock of
-  your disk.
-- **Built to be automated**: REST API described in OpenAPI, live event stream, API tokens, command line.
-- **Secure by default**: argon2id password, cross-site protection, encrypted accounts, rootless
-  distroless image. Interface in eight languages, dark and light, accessible.
+---
 
+## 📸 Screenshots
+
+<!-- markdownlint-disable MD013 -->
 <table>
+  <tr>
+    <td colspan="2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dock-dark.png"><img src="docs/screenshots/dock-light.png" alt="The dock: three doors busy and one free, the parcels listed by step, and the label of the selected parcel on the right"></picture></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>The dock: the doors, the parcels by step, and the label of the selected parcel</sub></td>
+  </tr>
   <tr>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-shipment-dark.png"><img src="docs/screenshots/new-shipment-light.png" alt="New shipment: pasted links are recognised, weighed and checked before departure, with a preview of the label"></picture></td>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/parcel-dark.png"><img src="docs/screenshots/parcel-light.png" alt="Parcel detail: four live segments, the tracking history and the stamped label"></picture></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>New shipment</b>: links are recognised, weighed and checked before departure</sub></td>
-    <td align="center"><sub><b>Parcel detail</b>: label, live segments and tracking history</sub></td>
+    <td align="center"><sub>New shipment: links recognised, weighed and checked before departure</sub></td>
+    <td align="center"><sub>Parcel detail: label, live segments and tracking history</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/warehouse-dark.png"><img src="docs/screenshots/warehouse-light.png" alt="The warehouse: two shipments in stock in the register, with the free space on the disk and the stamped label of the selected shipment"></picture></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>The warehouse: delivered shipments in a searchable register, with the stock of your disk</sub></td>
   </tr>
 </table>
+<!-- markdownlint-enable MD013 -->
 
-## Quick start
+---
+
+## ✨ Features
+
+### 🚚 Downloads that survive anything
+
+- **Segmented**: up to 16 parallel segments per file.
+- **Exact resume** after a network cut, a restart or a crash.
+- **Checked on arrival**: the size is verified, and a file is never
+  overwritten.
+
+### 🛣️ The best route, every time
+
+- **Debrid first**: AllDebrid and Real-Debrid, then your premium account, the
+  free mode and the direct link.
+- **Automatic fallbacks**: when a key is refused or a quota is spent, the
+  parcel takes the next route on its own.
+
+### 📦 Eight carriers
+
+- 1fichier, Rapidgator, MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain and
+  WeTransfer, **folder links** included.
+- Any other link goes by the **direct route**.
+
+### 🎛️ A dock you control
+
+- **Dock doors** and **priorities** (Express, Standard, Overnight).
+- A **speed gauge**, and weekly **dock hours** to close the dock, slow it down
+  or open a night slot.
+
+### 🗜️ Collection and unpacking
+
+- **Click'n'Load** from websites and browser extensions.
+- **ZIP, RAR and 7z** unpacked as soon as every volume is in.
+
+### 🏬 The warehouse
+
+- Delivered shipments leave the dock for a **searchable register**, with the
+  stock of your disk.
+
+### 🎨 And everywhere
+
+- **Built to be automated**: REST API described in OpenAPI, live event
+  stream, API tokens, command line.
+- **Secure by default**: argon2id password, cross-site protection, encrypted
+  accounts, rootless distroless image.
+- **8 languages**: English, French, German, Spanish, Italian, Portuguese,
+  Russian and Polish.
+- **Feels at home**: light and dark themes, accessible, and it works on
+  phones too.
+
+---
+
+## 🏷️ The Fret vocabulary
+
+The interface speaks logistics. The essentials:
+
+| You know it as | In Fret |
+| --- | --- |
+| Download queue | **The dock** |
+| Package / link group | **Shipment** |
+| File | **Parcel** (`FR-0042`) |
+| File hoster | **Carrier** |
+| Debrid service | **Forwarder** |
+| Download folder | **Warehouse** |
+
+Every term is in the [glossary](https://sokteam.github.io/fret/reference/glossary).
+
+---
+
+## 📥 Install
+
+| System | Package | Notes |
+| --- | --- | --- |
+| 🐳 Docker | `ghcr.io/sokteam/fret` | Recommended; also the way to run Fret on macOS and Windows |
+| 🐧 Linux | Archive (`amd64`, `arm64`) | A single binary, see the [releases](https://github.com/SOKTeam/fret/releases/latest) |
 
 ```yaml
 # compose.yaml
@@ -91,14 +174,75 @@ volumes:
 docker compose up -d
 ```
 
-Open <http://localhost:8080>, choose your password, and send your first shipment. Linux binaries (amd64,
-arm64) are on the [releases](https://github.com/SOKTeam/fret/releases) page.
+Open `http://localhost:8080`, choose your password, and send your first
+shipment.
 
-Next: [installation options](https://sokteam.github.io/fret/guide/installation) (host folders, systemd),
-[your first shipment](https://sokteam.github.io/fret/guide/first-shipment), and
-[reverse proxy](https://sokteam.github.io/fret/operate/reverse-proxy) setups.
+> [!TIP]
+> No debrid service or premium account is needed to start: Fret uses the free
+> mode or the direct link when it has nothing better. Add your keys later in
+> **Carriers**.
 
-## Documentation
+Next: the [installation options](https://sokteam.github.io/fret/guide/installation)
+(host folders, systemd), [your first shipment](https://sokteam.github.io/fret/guide/first-shipment)
+and [reverse proxy](https://sokteam.github.io/fret/operate/reverse-proxy) setups.
+
+---
+
+## 💻 For Developers
+
+Fret is made to be driven by scripts. The same binary is a command line for a
+running Fret, through its API (`FRET_URL`, and `FRET_TOKEN` created in the
+settings):
+
+```txt
+fret serve [options]   opens the dock (web UI and API)
+fret add <link>…       creates a shipment on a running Fret
+fret status            shows the state of the dock
+fret healthcheck       checks that a local Fret answers (for Docker)
+fret version           shows the version
+```
+
+```sh
+$ fret add https://example.com/ubuntu.iso https://example.com/debian.iso
+Shipment "Shipment of 2 parcels": 2 parcels
+  FR-0012  ubuntu.iso  (at the dock)
+  FR-0013  debian.iso  (at the dock)
+```
+
+The REST API is described in OpenAPI ([`docs/api/openapi.yaml`](docs/api/openapi.yaml)),
+with a live event stream for everything that moves on the dock.
+
+To run Fret from source, you need Go 1.27, Node 24 with pnpm, sqlc and
+golangci-lint:
+
+```sh
+# 1. Clone the project
+git clone https://github.com/SOKTeam/fret.git
+cd fret
+
+# 2. Run the API and the interface with hot reload
+make dev-api   # terminal 1
+make dev-web   # terminal 2: http://localhost:5173
+
+# Or build the full binary into bin/fret
+make build
+```
+
+The code is organised in layers:
+
+- `internal/queue`: the dock (doors, priorities, dock hours).
+- `internal/carriers`: picks the route of each parcel, with its fallbacks.
+- `internal/plugin`: one plugin per carrier and forwarder.
+- `internal/transfer`: segmented downloads with exact resume.
+- `internal/unpack` and `internal/clicknload`: unpacking and collection.
+- `internal/api` and `web/`: the REST API and its SvelteKit interface.
+
+The [developer documentation](https://sokteam.github.io/fret/contribute/development)
+covers the architecture, every `make` target, writing a plugin and releasing.
+
+---
+
+## 📚 Documentation
 
 | | |
 | --- | --- |
@@ -108,41 +252,75 @@ Next: [installation options](https://sokteam.github.io/fret/guide/installation) 
 | [Reference](https://sokteam.github.io/fret/reference/cli) | CLI, REST API, statuses, supported services, glossary |
 | [Contributing](https://sokteam.github.io/fret/contribute/development) | Development, architecture, writing a plugin, releasing |
 
-The sources of the documentation are in [`docs/`](docs/), readable on GitHub too.
+The sources of the documentation are in [`docs/`](docs/), readable on GitHub
+too.
 
-## The Fret vocabulary
+---
 
-The interface speaks logistics. The essentials:
+## 🛠️ Roadmap
 
-| You know it as | In Fret |
-| --- | --- |
-| Download queue | **The dock** |
-| Package / link group | **Shipment** |
-| File | **Parcel** (`FR-0042`) |
-| File hoster | **Carrier** |
-| Debrid service | **Forwarder** |
-| Download folder | **Warehouse** |
+**✅ Available**
 
-Every term is in the [glossary](https://sokteam.github.io/fret/reference/glossary).
+- The dock: doors, priorities, gauge, dock hours, segmented downloads with
+  exact resume
+- Two forwarders (AllDebrid, Real-Debrid) and eight carriers, with folder
+  links for four of them
+- Collection (Click'n'Load) and unpacking (ZIP, RAR, 7z)
+- The warehouse: delivered shipments in a searchable register, with the stock
+  of the disk
+- Interface in eight languages, REST API with OpenAPI, command line, Docker
+  image and binaries
 
-## Status
+**➡️ Next: the warehouse**
 
-Fret 1.0 is the first public version. Next on the list: aisles in the warehouse, notifications and an
-import from pyLoad; torrents, captchas and multiple users are out of scope. See the
-[roadmap](https://sokteam.github.io/fret/project/roadmap) and the [changelog](CHANGELOG.md).
+- Aisles: named destinations with sorting rules
+- Register cleanup after a chosen delay
+- Statistics: deliveries over time, by carrier and by forwarder
+- With [S.O.K Server](https://github.com/SOKTeam/S.O.K): Fret tells it when a
+  shipment is delivered, so that it sorts the files into your media library at
+  once
 
-## Contributing
+**🔭 Later**
 
-Bug reports, ideas and pull requests are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first. New
-hosters are the most useful contributions: see
-[writing a plugin](https://sokteam.github.io/fret/contribute/plugins).
+- More carriers and forwarders
+- Notifications when a shipment is delivered or fails: ntfy, webhooks
+- Import from pyLoad: the queue and the accounts
 
-Please report vulnerabilities privately, never in a public issue: see [SECURITY.md](SECURITY.md).
+**🚫 Not planned**
 
-## License
+- Torrents, captchas, several users, plugins loaded at runtime
 
-Fret is free software under the [GNU Affero General Public License v3.0](LICENSE). You may use, modify
-and redistribute it; a modified version offered as an online service must publish its source code.
+The details are in the [roadmap](https://sokteam.github.io/fret/project/roadmap)
+and the [changelog](CHANGELOG.md).
 
-<sub>Thanks to pyLoad, JDownloader and rclone, whose work documented the protocols and services Fret
-talks to.</sub>
+---
+
+## 🤝 Contribution
+
+Open Source is at the heart of this project. Have an idea? Found a bug?
+
+1. Take a look at the [Issues](https://github.com/SOKTeam/fret/issues).
+2. Fork the project.
+3. Create your branch from `develop` (`git checkout -b feat/super-feature`).
+4. Submit your Pull Request!
+
+Check out our [Contribution Guide](CONTRIBUTING.md) for the commit
+conventions and the checks to run. New carriers are the most useful
+contributions: see [writing a plugin](https://sokteam.github.io/fret/contribute/plugins).
+
+> [!IMPORTANT]
+> Please report vulnerabilities privately, never in a public issue: see
+> [SECURITY.md](SECURITY.md).
+
+---
+
+<div align="center">
+
+**Made with ❤️ by SOKTeam**, the team behind [S.O.K](https://github.com/SOKTeam/S.O.K)
+
+AGPL-3.0 License © 2026
+
+<sub>Thanks to pyLoad, JDownloader and rclone, whose work documented the
+protocols and services Fret talks to.</sub>
+
+</div>
