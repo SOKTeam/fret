@@ -231,6 +231,7 @@
 			caption={door
 				? `${t('scene.door', { n: String(door).padStart(2, '0') })} · ${stageLabel(stageOf(file))}`
 				: stageLabel(stageOf(file))}
+			title={file.name}
 		>
 			<p class="from">
 				{t('scene.from', { carrier: carrierTitle(file.hoster) })}{#if file.debrid}
@@ -627,16 +628,15 @@
 		color: var(--text-2);
 		word-break: break-all;
 	}
+	/* The actions follow the list, as in S.O.K. */
 	.actions {
-		margin-top: auto;
-		padding-top: 8px;
 		display: flex;
 		gap: 12px;
 		flex-wrap: wrap;
 	}
 	/* Scene details */
 	.from {
-		margin: 16px 0 20px;
+		margin: 4px 0 20px;
 		font-size: 15px;
 		color: var(--text-2);
 		text-align: center;

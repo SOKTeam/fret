@@ -132,6 +132,7 @@ export const ru = {
 	'stage.unpacked': 'Распакованы',
 	'stage.returns': 'Возвраты',
 	'stage.none': 'Нет посылок',
+	'stage.doors': 'У ворот',
 	'card.number': 'ПОСЫЛКА {number}',
 	'priority.standard': 'Обычная',
 	'priority.standard.hint': 'следующая в очереди',

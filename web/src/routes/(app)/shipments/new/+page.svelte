@@ -495,8 +495,8 @@
 		color: var(--accent-text);
 		box-shadow: none;
 	}
+	/* The actions follow the form, as in S.O.K. */
 	.actions {
-		margin-top: auto;
 		display: flex;
 		align-items: center;
 		gap: 12px;

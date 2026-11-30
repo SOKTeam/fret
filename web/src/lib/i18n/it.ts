@@ -129,6 +129,7 @@ export const it = {
 	'stage.unpacked': 'Spacchettati',
 	'stage.returns': 'Resi',
 	'stage.none': 'Nessun pacco',
+	'stage.doors': 'Alle porte',
 	'card.number': 'PACCO {number}',
 	'priority.standard': 'Standard',
 	'priority.standard.hint': 'il prossimo in fila',

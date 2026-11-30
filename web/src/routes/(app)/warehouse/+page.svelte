@@ -228,8 +228,8 @@
 			pkg={p}
 			stamps={stampsOf(p)}
 			caption="{t('nav.warehouse')} · {dirLabel(p.dir)}"
+			title={p.name}
 		>
-			<h2 class="display scene-title">{p.name}</h2>
 			<p class="from">
 				{t('dock.parcels', { n: p.files.length })}, {t('warehouse.storedOn', {
 					date: p.storedAt ? day(p.storedAt) : NONE
@@ -646,12 +646,6 @@
 	}
 
 	/* Scene: the selected shipment */
-	.scene-title {
-		margin: 18px 0 0;
-		font-size: 30px;
-		line-height: 34px;
-		text-align: center;
-	}
 	.from {
 		margin: 4px 0 20px;
 		font-size: 15px;

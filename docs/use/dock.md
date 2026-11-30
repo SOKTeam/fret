@@ -19,13 +19,19 @@ Above the title, a line of capitals sums up the state of the dock:
 
 When the dock is closed, a warning says so under the title: no parcel leaves, and the parcels in
 transit go back to the dock **keeping what they already received**. They resume when the dock opens
-again. **Close the dock** and **Open the dock** are at the bottom of the screen, next to
-**New shipment** (or press **N** from any screen).
+again. **Close the dock** and **Open the dock** come after the lists, next to **New shipment** (or
+press **N** from any screen).
+
+At the top of every screen, each word of the navigation carries a small count: the parcels on the
+dock, the shipments in the [warehouse](warehouse.md), the carriers ready to deliver. The gear on the
+right opens the [settings](settings.md).
 
 ## Dock doors
 
-Each **door** is a download slot, shown as a card under the title. A busy door shows its parcel, its
-progress, the speed and the time left; a free door says **waiting for a parcel**. The number of doors is set in [Settings](settings.md#dock-doors)
+Each **door** is a download slot. The doors are the first section of the list, **At the doors**,
+with how many are busy ("3 / 4"). Each door is a row, its number in front: a busy door shows its
+parcel, the progress and the time left, with a yellow line under the row; a free door stays in the
+list, faint, **waiting for a parcel**. The number of doors is set in [Settings](settings.md#dock-doors)
 (3 by default, up to 20).
 
 Some carriers also limit how many parcels they accept at once **without a subscription**: one at a

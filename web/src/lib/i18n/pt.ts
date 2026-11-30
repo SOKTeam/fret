@@ -130,6 +130,7 @@ export const pt = {
 	'stage.unpacked': 'Desembaladas',
 	'stage.returns': 'Devoluções',
 	'stage.none': 'Nenhuma encomenda',
+	'stage.doors': 'Nas portas',
 	'card.number': 'ENCOMENDA {number}',
 	'priority.standard': 'Normal',
 	'priority.standard.hint': 'a próxima da fila',

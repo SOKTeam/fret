@@ -52,6 +52,8 @@
 	--warn: #ffb86c;
 	--info: #7aa7ff;
 	--track: rgb(255 255 255 / 0.1);
+	/* The strength of the light of the scene (yellow, painted on the window from the top right). */
+	--halo: 0.16;
 
 	--r-sm: 5px;
 	--r: 8px;
@@ -108,6 +110,7 @@
 	--warn: #a3470f;
 	--info: #2556c4;
 	--track: rgb(27 27 25 / 0.1);
+	--halo: 0.26;
 	--shadow: inset 0 1px 0 var(--highlight), 0 12px 40px rgb(27 27 25 / 0.08);
 	--shadow-key: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 0 rgb(0 0 0 / 0.18);
 	--shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 1px 0 rgb(0 0 0 / 0.25);
@@ -209,9 +212,15 @@ a {
 	background: var(--key-pressed);
 	transform: scale(0.985);
 }
+/* A button that cannot be used: a neutral face and faint text, as in S.O.K (a disabled yellow
+   looks muddy). A borderless button keeps no face. */
 .btn:disabled {
-	cursor: not-allowed;
-	opacity: 0.45;
+	cursor: default;
+	color: var(--text-3);
+}
+.btn-primary:disabled {
+	background: var(--key);
+	box-shadow: var(--shadow-key);
 }
 .btn-primary {
 	background: var(--accent);

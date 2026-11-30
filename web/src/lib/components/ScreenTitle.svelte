@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 
 	// Screen title: a sentence in large type, then one line that explains it.
-	// `lead` replaces `subtitle` when the line needs markup (figures in mono).
+	// `lead` replaces `subtitle` when the line needs markup (figures in the ink of the text).
 	// `kicker` is a line of capitals above the title; `muted` ends the title in the muted tone
 	// ("2 shipments" + "in stock.").
 	let {
@@ -61,15 +61,14 @@
 	.muted.joined {
 		margin-left: 0;
 	}
+	/* The line under the title, as in S.O.K: 15px, muted, its figures in the ink of the text. */
 	p {
-		margin: 10px 0 0;
+		margin: 12px 0 0;
 		color: var(--text-2);
-		font-size: 17px;
-		line-height: 24px;
-		letter-spacing: -0.01em;
+		font-size: 15px;
+		line-height: 1.45;
 	}
 	p :global(.fig) {
-		font-family: var(--font-mono);
 		color: var(--text);
 	}
 	.aside {

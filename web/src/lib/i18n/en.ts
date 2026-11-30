@@ -128,6 +128,7 @@ export const en = {
 	'stage.unpacked': 'Unpacked',
 	'stage.returns': 'Returns',
 	'stage.none': 'No parcel',
+	'stage.doors': 'At the doors',
 	'card.number': 'PARCEL {number}',
 	'priority.standard': 'Standard',
 	'priority.standard.hint': 'next in line',

@@ -133,6 +133,7 @@ export const fr = {
 	'stage.unpacked': 'Déballé',
 	'stage.returns': 'Retours',
 	'stage.none': 'Aucun colis',
+	'stage.doors': 'Aux portes',
 	'card.number': 'COLIS {number}',
 	'priority.standard': 'Standard',
 	'priority.standard.hint': 'à la suite du quai',

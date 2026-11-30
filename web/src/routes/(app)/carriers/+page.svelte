@@ -14,6 +14,7 @@
 	import CarrierPanel from '#lib/components/CarrierPanel.svelte';
 	import ToneIcon from '#lib/components/ToneIcon.svelte';
 	import { useScene } from '#lib/scene.svelte.ts';
+	import { NO_FREE, noteCarriers, readyCount } from '#lib/carriers.svelte.ts';
 
 	let data = $state<CarriersResponse | null>(null);
 	let error = $state('');
@@ -21,6 +22,7 @@
 	async function load() {
 		try {
 			data = await api.get<CarriersResponse>('/carriers');
+			noteCarriers(data);
 			error = '';
 		} catch (err) {
 			error = err instanceof ApiError ? errorMessage(err) : t('error.generic');
@@ -29,14 +31,13 @@
 	onMount(load);
 
 	// What Fret knows of each service: where to find the key.
-	// noFree: the carrier has no free mode Fret can use (an account or a forwarder is needed).
 	// customs: its free mode imposes a wait between two parcels.
-	type Brand = { help: Key; noFree?: boolean; customs?: boolean };
+	type Brand = { help: Key; customs?: boolean };
 	const brand: Record<string, Brand> = {
 		alldebrid: { help: 'carrier.help.alldebrid' },
 		realdebrid: { help: 'carrier.help.realdebrid' },
 		'1fichier': { help: 'carrier.help.1fichier', customs: true },
-		rapidgator: { help: 'carrier.help.rapidgator', noFree: true },
+		rapidgator: { help: 'carrier.help.rapidgator' },
 		mega: { help: 'carrier.help.mega' },
 		googledrive: { help: 'carrier.help.public' },
 		dropbox: { help: 'carrier.help.public' },
@@ -118,7 +119,7 @@
 		} else if (agreedDebrids.length) {
 			facts.push([t('label.forwarder'), agreedDebrids.map((d) => d.title).join(', ')]);
 			facts.push([t('carrier.doors'), t('carrier.unlimited')]);
-		} else if (brand[h.name]?.noFree) {
+		} else if (NO_FREE.includes(h.name)) {
 			facts.push([t('carrier.doors'), t('carrier.accountNeeded')]);
 		} else {
 			facts.push([
@@ -164,13 +165,8 @@
 					hosterRows[0])
 	);
 
-	// Carriers that can deliver now: with an approved account or forwarder, or in their free mode
-	// (all but those with no free mode Fret can use).
-	const ready = $derived(
-		hosterRows.filter(
-			(r) => r.st.tone === 'ok' || r.st.tone === 'customs' || !brand[r.c.name]?.noFree
-		).length
-	);
+	// Carriers that can deliver now (shared with the count of the navigation).
+	const ready = $derived(data ? readyCount(data) : 0);
 	const kicker = $derived(
 		data ? t('carrier.kicker', { a: agreedDebrids.length, h: data.hosters.length }) : ''
 	);

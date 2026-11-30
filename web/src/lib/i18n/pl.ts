@@ -131,6 +131,7 @@ export const pl = {
 	'stage.unpacked': 'Rozpakowane',
 	'stage.returns': 'Zwroty',
 	'stage.none': 'Brak paczek',
+	'stage.doors': 'Przy bramach',
 	'card.number': 'PACZKA {number}',
 	'priority.standard': 'Standard',
 	'priority.standard.hint': 'następna w kolejce',

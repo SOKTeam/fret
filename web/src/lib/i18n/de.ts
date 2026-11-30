@@ -130,6 +130,7 @@ export const de = {
 	'stage.unpacked': 'Ausgepackt',
 	'stage.returns': 'Retouren',
 	'stage.none': 'Kein Paket',
+	'stage.doors': 'An den Toren',
 	'card.number': 'PAKET {number}',
 	'priority.standard': 'Standard',
 	'priority.standard.hint': 'der Reihe nach',

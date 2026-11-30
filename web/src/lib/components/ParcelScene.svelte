@@ -4,13 +4,15 @@
 	import ShippingLabel, { type StampMark } from './ShippingLabel.svelte';
 
 	// What the scene shows for a parcel: its label laid on a drop zone (four floor-marking
-	// corners), its shadow on the floor, the zone's name, then the details passed as children.
+	// corners), its shadow on the floor, the zone's name, the name of what is shown in large type
+	// (as in S.O.K's scene), then the details passed as children.
 	let {
 		file,
 		pkg,
 		door = null,
 		stamps,
 		caption,
+		title,
 		children
 	}: {
 		file: FileView;
@@ -18,6 +20,7 @@
 		door?: number | null;
 		stamps: StampMark[];
 		caption: string;
+		title?: string;
 		children?: Snippet;
 	} = $props();
 </script>
@@ -31,6 +34,7 @@
 </div>
 <div class="floor" aria-hidden="true"></div>
 <div class="caps">{caption}</div>
+{#if title}<h2 class="display title">{title}</h2>{/if}
 {@render children?.()}
 
 <style>
@@ -82,5 +86,13 @@
 	.caps {
 		margin-top: 6px;
 		text-align: center;
+	}
+	.title {
+		margin: 6px 0 0;
+		max-width: 100%;
+		font-size: 30px;
+		line-height: 1.1;
+		text-align: center;
+		overflow-wrap: anywhere;
 	}
 </style>

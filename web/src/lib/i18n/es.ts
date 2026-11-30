@@ -129,6 +129,7 @@ export const es = {
 	'stage.unpacked': 'Desempaquetados',
 	'stage.returns': 'Devoluciones',
 	'stage.none': 'Ningún paquete',
+	'stage.doors': 'En las puertas',
 	'card.number': 'PAQUETE {number}',
 	'priority.standard': 'Estándar',
 	'priority.standard.hint': 'por orden de llegada',

@@ -196,6 +196,7 @@
 			caption={selectedDoor
 				? `${t('scene.door', { n: String(selectedDoor).padStart(2, '0') })} · ${stageLabel(stageOf(selected))}`
 				: stageLabel(stageOf(selected))}
+			title={selected.name}
 		>
 			<p class="from">
 				{t('scene.from', {
@@ -310,7 +311,12 @@
 	{/if}
 
 	{#if queue.loaded && doors.length}
-		<section aria-label={t('settings.doors')} class="doors">
+		<!-- The doors, as the first section of the list: every door is a row, free ones too. -->
+		<section class="stage" aria-labelledby="stage-doors">
+			<h2 class="caps" id="stage-doors">
+				<span>{t('stage.doors')}</span>
+				<span class="mono">{active.length} / {doors.length}</span>
+			</h2>
 			{#each doors as file, i (file?.id ?? `free-${i}`)}
 				<Door
 					index={i + 1}
@@ -442,11 +448,6 @@
 		display: flex;
 		gap: 8px;
 	}
-	.doors {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 12px;
-	}
 	.stages {
 		display: flex;
 		flex-direction: column;
@@ -482,9 +483,8 @@
 		font-size: 13px;
 		color: var(--text-3);
 	}
+	/* The actions follow the list, as in S.O.K. */
 	.actions {
-		margin-top: auto;
-		padding-top: 8px;
 		display: flex;
 		align-items: center;
 		gap: 12px;
@@ -502,7 +502,7 @@
 
 	/* The scene: details under the selected parcel's label. */
 	.from {
-		margin: 16px 0 20px;
+		margin: 4px 0 20px;
 		font-size: 15px;
 		color: var(--text-2);
 		text-align: center;
@@ -518,9 +518,6 @@
 		margin-top: 20px;
 	}
 	@media (max-width: 760px) {
-		.doors {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
 		.foot {
 			margin-left: 0;
 		}
