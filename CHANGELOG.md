@@ -1,8 +1,9 @@
 # Changelog
 
-Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [SemVer](https://semver.org/).
+## What 1.0.0 brings, in short
 
-## [1.0.0] - unreleased
+From 1.0.0 on, the notes of each version are written from its commits when it is released, above this
+summary. Versions follow [semantic versioning](https://semver.org/).
 
 ### Added
 - **Warehouse** screen: delivered shipments are stored away from the dock after a delay (24 hours by

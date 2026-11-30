@@ -1,6 +1,9 @@
-## What changes
+## Summary
 
-## How it was checked
+<!-- What changes and why, in a few lines. -->
 
-- [ ] `make test lint` passe
-- [ ] Displayed texts added to `en.ts` and `fr.ts`
+## Testing
+
+- [ ] `make test lint` passes
+- [ ] Displayed texts added to `en.ts` and the seven other dictionaries
+- [ ] A visible change updates its page in `docs/` and `CHANGELOG.md`; an API change updates `docs/api/openapi.yaml`

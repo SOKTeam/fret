@@ -1,26 +1,95 @@
-# Release: ONLY triggered by a v* tag pushed by hand (e.g. git tag v1.0.0 && git push --tags).
-# The GitHub release is created as a draft (see .goreleaser.yaml); the Docker image is pushed to ghcr.io.
+# Release, as in S.O.K: every merge into main may publish a version. semantic-release reads the commits
+# since the last version (feat: minor, fix and perf: patch, `!` or BREAKING CHANGE: major; nothing for
+# docs, ci, build, chore…), writes CHANGELOG.md, tags vX.Y.Z and creates a DRAFT GitHub release. The
+# binaries and the Docker image are then built from that tag; the draft is published only when both
+# are there (if one fails, it stays a draft). See docs/contribute/releasing.md.
 name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   checks:
+    name: Checks
     uses: ./.github/workflows/ci.yml
 
-  binaries:
-    name: Binaries (draft release)
+  release:
+    name: Create the release
     needs: checks
     runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, 'skip ci')"
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      # Set by the successCmd of .releaserc.json when a version is published.
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26 # semantic-release 26 needs Node 26.13 or later
+      - name: Install semantic-release
+        run: >-
+          npm install --no-save --no-package-lock
+          semantic-release@26.0.1
+          @semantic-release/changelog@7.0.0
+          @semantic-release/git@11.0.1
+          @semantic-release/exec@7.1.0
+          @semantic-release/github@12.0.11
+      - name: Release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
+
+  sync-develop:
+    # semantic-release pushes its chore(release) commit (CHANGELOG) straight to main: merge main
+    # back so develop stays level with it.
+    name: Sync develop with main
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+      - name: Merge main into develop
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge --no-edit -m "chore(merge): merge branch 'main' into develop" origin/main
+          git push origin develop
+
+  binaries:
+    # GoReleaser builds the archives from the tag (.goreleaser.yaml); they are attached to the draft.
+    name: Binaries
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: v${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.version }}
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
@@ -37,16 +106,24 @@ jobs:
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
-          args: release --clean
+          args: release --clean --skip=publish,announce
+      - name: Attach the archives to the draft release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" dist/*.tar.gz dist/checksums.txt --clobber --repo "${{ github.repository }}"
 
   image:
-    name: Multi-architecture Docker image
-    needs: checks
+    name: Docker image
+    needs: release
+    if: needs.release.outputs.version != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.version }}
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -59,9 +136,9 @@ jobs:
         with:
           images: ghcr.io/sokteam/fret
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+            type=semver,pattern={{version}},value=v${{ needs.release.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.release.outputs.version }}
+            type=raw,value=latest
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -69,6 +146,32 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: VERSION=v${{ needs.release.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  publish:
+    # The release is a draft until the archives and the image are there; then it is published, and
+    # the documentation is rebuilt from main so that its changelog page shows the new version (the
+    # chore(release) commit carries [skip ci] and triggers nothing by itself).
+    name: Publish the release
+    needs: [release, binaries, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: v${{ needs.release.outputs.version }}
+      VERSION: ${{ needs.release.outputs.version }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Add the Docker image to the notes
+        run: |
+          gh release view "$TAG" --repo "$REPO" --json body --jq .body > notes.md
+          printf '\n---\nDocker image: `ghcr.io/sokteam/fret:%s` (linux/amd64, linux/arm64).\n' "$VERSION" >> notes.md
+          gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
+      - name: Publish the draft release
+        run: gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+      - name: Rebuild the documentation
+        run: gh workflow run docs.yml --ref main --repo "$REPO"

@@ -109,6 +109,24 @@ introduction included (`info.description`).
 
 ## Commits
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`,
-`docs:`, `refactor:`, `test:`, `build:`, `ci:`, with a scope when useful (`feat(carriers): …`). One pull
-request covers one topic.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): a type, an
+optional scope, then what the commit does (`fix(queue): resume a parcel after a restart`). The
+**Lint commits** check rejects any other form on every pull request (rules in `.commitlintrc.json`).
+
+| | Accepted values |
+| --- | --- |
+| **Type** | `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `revert`, `ci`, `build` |
+| **Scope** | `ui`, `api`, `queue`, `transfer`, `carriers`, `plugin`, `collect`, `unpack`, `warehouse`, `store`, `cli`, `config`, `i18n`, `brand`, `deps`, `docker`, `release`, `merge` |
+
+No scope is fine when none fits (`docs: …`). Lines stay under 100 characters. The type decides the
+next version (`feat` a minor one, `fix` a patch), and the subject becomes a line of the release notes:
+write what users get.
+
+## Branches and pull requests
+
+- **`develop`** receives the work. Each change has its own branch from `develop`
+  (`fix/resume-after-restart`), merged by a pull request with a merge commit titled
+  `chore(merge): merge branch '<branch>' into develop`.
+- **`main`** only moves to release: merging `develop` into it publishes a version when its commits call
+  for one. See [Releasing](releasing.md).
+- One pull request covers one topic; its description follows the template (**Summary**, **Testing**).
