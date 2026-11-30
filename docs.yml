@@ -27,6 +27,8 @@ theme:
     text: "#F3F2EF"
     mutedText: "#A9A7A1"
     border: "#191919"
+# Where the site is published (sokteam.github.io/fret): needed for the sitemap.
+site: https://sokteam.github.io
 # The fonts of the interface (Geist and Geist Mono), and what the colors cannot say:
 # docs/assets/fret.css.
 fonts:

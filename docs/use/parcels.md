@@ -17,13 +17,13 @@ Every file is a **parcel** with a number (`FR-0042`) that never changes, and eve
   warehouse" and "Unpacked".
 - **Original link**: the link the parcel came from.
 - **The label**, on the right: number, door, destination folder, weight, carrier, shipment, barcode,
-  and a tracking stub with a **stamp for each of its last steps**, timed from the history. Under it, a
-  sheet gives the weight, what was received, the speed and time left while it travels (or the number
+  and a tracking stub with a **stamp for each of its last steps**, timed from the history. Under it,
+  the file name in large type, then a sheet gives the weight, what was received, the speed and time left while it travels (or the number
   of attempts), and the folder where the file lands.
 
 ### Parcel actions
 
-The buttons, at the bottom of the page, depend on the status of the parcel:
+The buttons, under the shipment, depend on the status of the parcel:
 
 | Button | Available when | Effect |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 # New shipment
 
 A **shipment** groups links that travel together: same folder, same priority, same password. Each link
-becomes a **parcel**. Open the screen with **New shipment**, at the bottom of the dock, or press **N** from any screen.
+becomes a **parcel**. Open the screen with **New shipment**, under the lists of the dock, or press **N** from any screen.
 
 ![New shipment](../screenshots/new-shipment.png)
 

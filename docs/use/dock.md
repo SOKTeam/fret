@@ -60,9 +60,9 @@ Each list shows up to 30 parcels, then "… and N more". Every parcel's status i
 Click a door or a parcel: the column on the right shows its **label**, laid on its drop zone. The
 label carries the parcel number, its door, where it will be delivered, its weight, its carrier, its
 shipment and its priority, a barcode, and a **tracking stub** stamped with its last steps. Under the
-label, a sheet gives the shipment, the priority and what has been received, then the folder where the
-file lands. **Open the parcel** opens its page, with its actions and its full tracking history: see
-[Parcels and shipments](parcels.md).
+label come the file name in large type and a sheet with the shipment, the priority and what has
+been received, then the folder where the file lands. **Open the parcel** opens its page, with its
+actions and its full tracking history: see [Parcels and shipments](parcels.md).
 
 ## In what order parcels leave
 

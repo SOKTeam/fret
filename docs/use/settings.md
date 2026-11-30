@@ -25,7 +25,7 @@ The **gauge** is the maximum total speed of the dock, shared by every transfer. 
   its own maximum),
   and small files use fewer segments (each segment is at least 8 MiB).
 - **Dock open**: when off, no parcel leaves and the parcels in transit go back to the dock with their
-  progress. Same as **Close the dock** at the bottom of the dock.
+  progress. Same as **Close the dock** under the lists of the dock.
 
 ## Dock hours
 

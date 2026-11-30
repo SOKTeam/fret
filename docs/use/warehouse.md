@@ -44,7 +44,7 @@ Stored shipments are listed from the most recent, 20 at a time (**Show N more** 
 - **Stored**: in the last 7 days, 30 days, or all.
 
 Each shipment shows its weight, its number of parcels, its folder and its storing date. Click it: the
-right of the screen shows its label (stamped registered, delivered and stored), its weight, carriers
+right of the screen shows its label (stamped registered, delivered and stored), its name in large type, its weight, carriers
 and priority, its folder, the list of its parcels (with the folder tree of a consignment), and its
 actions.
 

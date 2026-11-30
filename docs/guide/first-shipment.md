@@ -15,7 +15,7 @@ See [Carriers and forwarders](../use/carriers.md).
 
 ## 2. Paste your links
 
-Click **New shipment** (at the bottom of the dock, or press **N**) and paste your links into **Links
+Click **New shipment** (under the lists of the dock, or press **N**) and paste your links into **Links
 to ship**. You can
 paste a whole block of text: Fret keeps the `http` and `https` links, one parcel per link, and ignores
 the rest.
