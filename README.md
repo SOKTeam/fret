@@ -15,8 +15,8 @@
 ![Go](https://img.shields.io/badge/go-1.27+-00ADD8?logo=go&logoColor=white)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
-[Features](#-features) • [Install](#-install) •
-[Vocabulary](#-the-fret-vocabulary) •
+[Website](https://fretfromsokteam.vercel.app) • [Features](#-features) • [Install](#-install) •
+[User guide](https://fretfromsokteam.vercel.app/guide) •
 [Documentation](https://sokteam.github.io/fret/) •
 [Contribute](#-contribution)
 
@@ -149,6 +149,9 @@ Every term is in the [glossary](https://sokteam.github.io/fret/reference/glossar
 | 🐳 Docker | `ghcr.io/sokteam/fret` | Recommended; also the way to run Fret on macOS and Windows |
 | 🐧 Linux | Archive (`amd64`, `arm64`) | A single binary, see the [releases](https://github.com/SOKTeam/fret/releases/latest) |
 
+Grab the latest version from the [download page](https://fretfromsokteam.vercel.app/download) or the
+[GitHub releases](https://github.com/SOKTeam/fret/releases/latest).
+
 ```yaml
 # compose.yaml
 services:
@@ -175,7 +178,8 @@ docker compose up -d
 ```
 
 Open `http://localhost:8080`, choose your password, and send your first
-shipment.
+shipment. New to Fret? The [user guide](https://fretfromsokteam.vercel.app/guide) walks you through it, in
+eight languages.
 
 > [!TIP]
 > No debrid service or premium account is needed to start: Fret uses the free
