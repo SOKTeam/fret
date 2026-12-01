@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/sokteam/fret/internal/store"
-	"github.com/sokteam/fret/internal/store/db"
+	"github.com/opalehq/fret/internal/store"
+	"github.com/opalehq/fret/internal/store/db"
 )
 
 const (

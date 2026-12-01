@@ -5,7 +5,7 @@ type. Use it when you change the interface, write documentation or make anything
 
 ## The family
 
-Fret is part of **SOKTeam**, with [S.O.K](https://github.com/SOKTeam/S.O.K). Both follow the same art
+Fret is part of **Opale**, with [S.O.K](https://github.com/opalehq/S.O.K). Both follow the same art
 direction, so that they look like one family: the same colours and type, the same calm. A product
 chooses only its accent, and its signature.
 
@@ -56,7 +56,7 @@ is unpacked. *Fret* is French for freight.
 | ![Fret icon in one colour](logo/fret-icon-mono.svg) | `fret-icon-mono.svg` | One colour (`currentColor`), for print |
 | ![Fret favicon](logo/fret-favicon.svg) | `fret-favicon.svg` | Browser tab, follows the system theme |
 
-The logo is the **SOKTeam cube**, the same drawing as S.O.K's, sealed with a **yellow tape** that
+The logo is the **Opale cube**, the same drawing as S.O.K's, sealed with a **yellow tape** that
 crosses the lid and runs down the right face. S.O.K is the open box where things are sorted, Fret
 the sealed box that arrives. Drawn on a 512 grid with a 40 stroke, round caps and joins. Next to it,
 the name is written "Fret" in Geist, semibold. Do not recolour, stretch or outline it.
@@ -83,7 +83,7 @@ The dark theme is the default; the light theme follows the system, or the choice
   <span class="stamp info">Customs</span> <span class="stamp err">Return to sender</span>
 
 Text keeps a contrast of at least 4.5:1 (WCAG AA) on its background in both themes. The values live in
-[`web/src/app.css`](https://github.com/SOKTeam/fret/blob/main/web/src/app.css), as CSS variables.
+[`web/src/app.css`](https://github.com/opalehq/fret/blob/main/web/src/app.css), as CSS variables.
 
 ## Type
 
@@ -109,4 +109,4 @@ All three are under the SIL Open Font License.
 
 `docs/brand/explorations/` keeps the other universes considered before Fret was chosen (Pli, Terminus,
 Brigade, Downlink, Paddock), in French. Fret's first look (asphalt, stencil capitals, IBM Plex) gave way
-to the SOKTeam art direction before 1.0.
+to the Opale art direction before 1.0.

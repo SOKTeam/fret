@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sokteam/fret/internal/queue"
-	"github.com/sokteam/fret/internal/store"
+	"github.com/opalehq/fret/internal/queue"
+	"github.com/opalehq/fret/internal/store"
 )
 
 // encrypt produces "addcrypted2" data the way a website would.

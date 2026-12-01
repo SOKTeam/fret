@@ -20,11 +20,11 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/sokteam/fret/internal/core"
-	"github.com/sokteam/fret/internal/events"
-	"github.com/sokteam/fret/internal/store"
-	"github.com/sokteam/fret/internal/store/db"
-	"github.com/sokteam/fret/internal/transfer"
+	"github.com/opalehq/fret/internal/core"
+	"github.com/opalehq/fret/internal/events"
+	"github.com/opalehq/fret/internal/store"
+	"github.com/opalehq/fret/internal/store/db"
+	"github.com/opalehq/fret/internal/transfer"
 )
 
 // Event types published on the bus.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sokteam/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin"
 )
 
 // DefaultBaseURL is the API address.

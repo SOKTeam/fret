@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sokteam/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin"
 )
 
 const (

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/sokteam/fret/internal/store/db"
+	"github.com/opalehq/fret/internal/store/db"
 )
 
 func TestOpenMigratesAndReopens(t *testing.T) {

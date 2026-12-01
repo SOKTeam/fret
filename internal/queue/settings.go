@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/sokteam/fret/internal/store/db"
+	"github.com/opalehq/fret/internal/store/db"
 )
 
 const settingsKey = "queue.settings"

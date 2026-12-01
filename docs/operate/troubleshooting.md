@@ -122,6 +122,6 @@ More in [Supported services](../reference/services.md).
 
 ## Reporting a bug
 
-Open an issue on [GitHub](https://github.com/SOKTeam/fret/issues) with the version (`fret version`),
+Open an issue on [GitHub](https://github.com/opalehq/fret/issues) with the version (`fret version`),
 how you run Fret, and the relevant logs at the `debug` level. **Remove your keys, tokens and private
 links** first.

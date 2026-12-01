@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sokteam/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin"
 )
 
 const DefaultBaseURL = "https://www.mediafire.com"

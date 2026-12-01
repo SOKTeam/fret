@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sokteam/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin"
 )
 
 // fake mimics the API: each path returns the associated JSON body.

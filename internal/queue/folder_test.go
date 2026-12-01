@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sokteam/fret/internal/core"
+	"github.com/opalehq/fret/internal/core"
 )
 
 func TestFolderIsSplitIntoParcels(t *testing.T) {

@@ -9,15 +9,15 @@
 
 **The self-hosted download manager where every file travels as a parcel.**
 
-[![CI](https://img.shields.io/github/actions/workflow/status/SOKTeam/fret/ci.yml?branch=main&label=CI&logo=github)](https://github.com/SOKTeam/fret/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/SOKTeam/fret)](https://github.com/SOKTeam/fret/releases/latest)
-[![Docker image](https://img.shields.io/badge/image-ghcr.io%2Fsokteam%2Ffret-2496ED?logo=docker&logoColor=white)](https://github.com/SOKTeam/fret/pkgs/container/fret)
+[![CI](https://img.shields.io/github/actions/workflow/status/opalehq/fret/ci.yml?branch=main&label=CI&logo=github)](https://github.com/opalehq/fret/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/opalehq/fret)](https://github.com/opalehq/fret/releases/latest)
+[![Docker image](https://img.shields.io/badge/image-ghcr.io%2Fopalehq%2Ffret-2496ED?logo=docker&logoColor=white)](https://github.com/opalehq/fret/pkgs/container/fret)
 ![Go](https://img.shields.io/badge/go-1.27+-00ADD8?logo=go&logoColor=white)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
 [Website](https://fretfromsokteam.vercel.app) • [Features](#-features) • [Install](#-install) •
 [User guide](https://fretfromsokteam.vercel.app/guide) •
-[Documentation](https://sokteam.github.io/fret/) •
+[Documentation](https://opalehq.github.io/fret/) •
 [Contribute](#-contribution)
 
 </div>
@@ -138,7 +138,7 @@ The interface speaks logistics. The essentials:
 | Debrid service | **Forwarder** |
 | Download folder | **Warehouse** |
 
-Every term is in the [glossary](https://sokteam.github.io/fret/reference/glossary).
+Every term is in the [glossary](https://opalehq.github.io/fret/reference/glossary).
 
 ---
 
@@ -146,17 +146,17 @@ Every term is in the [glossary](https://sokteam.github.io/fret/reference/glossar
 
 | System | Package | Notes |
 | --- | --- | --- |
-| 🐳 Docker | `ghcr.io/sokteam/fret` | Recommended; also the way to run Fret on macOS and Windows |
-| 🐧 Linux | Archive (`amd64`, `arm64`) | A single binary, see the [releases](https://github.com/SOKTeam/fret/releases/latest) |
+| 🐳 Docker | `ghcr.io/opalehq/fret` | Recommended; also the way to run Fret on macOS and Windows |
+| 🐧 Linux | Archive (`amd64`, `arm64`) | A single binary, see the [releases](https://github.com/opalehq/fret/releases/latest) |
 
 Grab the latest version from the [download page](https://fretfromsokteam.vercel.app/download) or the
-[GitHub releases](https://github.com/SOKTeam/fret/releases/latest).
+[GitHub releases](https://github.com/opalehq/fret/releases/latest).
 
 ```yaml
 # compose.yaml
 services:
   fret:
-    image: ghcr.io/sokteam/fret:latest
+    image: ghcr.io/opalehq/fret:latest
     container_name: fret
     restart: unless-stopped
     ports:
@@ -186,9 +186,9 @@ eight languages.
 > mode or the direct link when it has nothing better. Add your keys later in
 > **Carriers**.
 
-Next: the [installation options](https://sokteam.github.io/fret/guide/installation)
-(host folders, systemd), [your first shipment](https://sokteam.github.io/fret/guide/first-shipment)
-and [reverse proxy](https://sokteam.github.io/fret/operate/reverse-proxy) setups.
+Next: the [installation options](https://opalehq.github.io/fret/guide/installation)
+(host folders, systemd), [your first shipment](https://opalehq.github.io/fret/guide/first-shipment)
+and [reverse proxy](https://opalehq.github.io/fret/operate/reverse-proxy) setups.
 
 ---
 
@@ -221,7 +221,7 @@ golangci-lint:
 
 ```sh
 # 1. Clone the project
-git clone https://github.com/SOKTeam/fret.git
+git clone https://github.com/opalehq/fret.git
 cd fret
 
 # 2. Run the API and the interface with hot reload
@@ -241,7 +241,7 @@ The code is organised in layers:
 - `internal/unpack` and `internal/clicknload`: unpacking and collection.
 - `internal/api` and `web/`: the REST API and its SvelteKit interface.
 
-The [developer documentation](https://sokteam.github.io/fret/contribute/development)
+The [developer documentation](https://opalehq.github.io/fret/contribute/development)
 covers the architecture, every `make` target, writing a plugin and releasing.
 
 ---
@@ -250,11 +250,11 @@ covers the architecture, every `make` target, writing a plugin and releasing.
 
 | | |
 | --- | --- |
-| [Getting started](https://sokteam.github.io/fret/guide/what-is-fret) | What Fret is, installation, your first shipment |
-| [Using Fret](https://sokteam.github.io/fret/use/dock) | The dock, shipments, carriers, warehouse, unpacking, collection, settings |
-| [Operating Fret](https://sokteam.github.io/fret/operate/configuration) | Configuration, reverse proxy, security, backups, upgrades, troubleshooting |
-| [Reference](https://sokteam.github.io/fret/reference/cli) | CLI, REST API, statuses, supported services, glossary |
-| [Contributing](https://sokteam.github.io/fret/contribute/development) | Development, architecture, writing a plugin, releasing |
+| [Getting started](https://opalehq.github.io/fret/guide/what-is-fret) | What Fret is, installation, your first shipment |
+| [Using Fret](https://opalehq.github.io/fret/use/dock) | The dock, shipments, carriers, warehouse, unpacking, collection, settings |
+| [Operating Fret](https://opalehq.github.io/fret/operate/configuration) | Configuration, reverse proxy, security, backups, upgrades, troubleshooting |
+| [Reference](https://opalehq.github.io/fret/reference/cli) | CLI, REST API, statuses, supported services, glossary |
+| [Contributing](https://opalehq.github.io/fret/contribute/development) | Development, architecture, writing a plugin, releasing |
 
 The sources of the documentation are in [`docs/`](docs/), readable on GitHub
 too.
@@ -280,7 +280,7 @@ too.
 - Aisles: named destinations with sorting rules
 - Register cleanup after a chosen delay
 - Statistics: deliveries over time, by carrier and by forwarder
-- With [S.O.K Server](https://github.com/SOKTeam/S.O.K): Fret tells it when a
+- With [S.O.K Server](https://github.com/opalehq/S.O.K): Fret tells it when a
   shipment is delivered, so that it sorts the files into your media library at
   once
 
@@ -294,7 +294,7 @@ too.
 
 - Torrents, captchas, several users, plugins loaded at runtime
 
-The details are in the [roadmap](https://sokteam.github.io/fret/project/roadmap)
+The details are in the [roadmap](https://opalehq.github.io/fret/project/roadmap)
 and the [changelog](CHANGELOG.md).
 
 ---
@@ -303,14 +303,14 @@ and the [changelog](CHANGELOG.md).
 
 Open Source is at the heart of this project. Have an idea? Found a bug?
 
-1. Take a look at the [Issues](https://github.com/SOKTeam/fret/issues).
+1. Take a look at the [Issues](https://github.com/opalehq/fret/issues).
 2. Fork the project.
 3. Create your branch from `develop` (`git checkout -b feat/super-feature`).
 4. Submit your Pull Request!
 
 Check out our [Contribution Guide](CONTRIBUTING.md) for the commit
 conventions and the checks to run. New carriers are the most useful
-contributions: see [writing a plugin](https://sokteam.github.io/fret/contribute/plugins).
+contributions: see [writing a plugin](https://opalehq.github.io/fret/contribute/plugins).
 
 > [!IMPORTANT]
 > Please report vulnerabilities privately, never in a public issue: see
@@ -320,7 +320,7 @@ contributions: see [writing a plugin](https://sokteam.github.io/fret/contribute/
 
 <div align="center">
 
-**Made with ❤️ by SOKTeam**, the team behind [S.O.K](https://github.com/SOKTeam/S.O.K)
+**Made with ❤️ by Opale**, the team behind [S.O.K](https://github.com/opalehq/S.O.K)
 
 AGPL-3.0 License © 2026
 

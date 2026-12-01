@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sokteam/fret/internal/accounts"
-	"github.com/sokteam/fret/internal/plugin"
-	"github.com/sokteam/fret/internal/secret"
-	"github.com/sokteam/fret/internal/store"
-	"github.com/sokteam/fret/internal/transfer"
+	"github.com/opalehq/fret/internal/accounts"
+	"github.com/opalehq/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/secret"
+	"github.com/opalehq/fret/internal/store"
+	"github.com/opalehq/fret/internal/transfer"
 )
 
 // fakeDebrid answers according to the account key.

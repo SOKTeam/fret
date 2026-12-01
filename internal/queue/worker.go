@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sokteam/fret/internal/core"
-	"github.com/sokteam/fret/internal/plugin"
-	"github.com/sokteam/fret/internal/store/db"
-	"github.com/sokteam/fret/internal/transfer"
+	"github.com/opalehq/fret/internal/core"
+	"github.com/opalehq/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/store/db"
+	"github.com/opalehq/fret/internal/transfer"
 )
 
 const workSuffix = ".fret" // file being carried, renamed on delivery

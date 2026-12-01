@@ -1,4 +1,4 @@
-// UI translation, in the 8 languages of the SOKTeam family. English is the reference and the
+// UI translation, in the 8 languages of the Opale family. English is the reference and the
 // fallback; every other dictionary must have exactly the same keys (checked by TypeScript with
 // `satisfies`). The logistics metaphor is kept in every language, with the informal address.
 //
