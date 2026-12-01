@@ -134,7 +134,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/sokteam/fret
+          images: ghcr.io/opalehq/fret
           tags: |
             type=semver,pattern={{version}},value=v${{ needs.release.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=v${{ needs.release.outputs.version }}
@@ -169,7 +169,7 @@ jobs:
       - name: Add the Docker image to the notes
         run: |
           gh release view "$TAG" --repo "$REPO" --json body --jq .body > notes.md
-          printf '\n---\nDocker image: `ghcr.io/sokteam/fret:%s` (linux/amd64, linux/arm64).\n' "$VERSION" >> notes.md
+          printf '\n---\nDocker image: `ghcr.io/opalehq/fret:%s` (linux/amd64, linux/arm64).\n' "$VERSION" >> notes.md
           gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
       - name: Publish the draft release
         run: gh release edit "$TAG" --repo "$REPO" --draft=false --latest

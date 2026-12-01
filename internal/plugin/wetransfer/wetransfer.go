@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sokteam/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin"
 )
 
 const DefaultBaseURL = "https://wetransfer.com"

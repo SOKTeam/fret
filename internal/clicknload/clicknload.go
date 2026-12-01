@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sokteam/fret/internal/queue"
-	"github.com/sokteam/fret/internal/store"
+	"github.com/opalehq/fret/internal/queue"
+	"github.com/opalehq/fret/internal/store"
 )
 
 const settingsKey = "collect.settings"

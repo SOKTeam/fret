@@ -68,5 +68,5 @@ runs as an unprivileged user (`65532`).
 ## Reporting a vulnerability
 
 Do not open a public issue. Use GitHub's private reporting: **Security › Report a vulnerability** on the
-[repository](https://github.com/SOKTeam/fret/security). The policy is in
-[SECURITY.md](https://github.com/SOKTeam/fret/blob/main/SECURITY.md).
+[repository](https://github.com/opalehq/fret/security). The policy is in
+[SECURITY.md](https://github.com/opalehq/fret/blob/main/SECURITY.md).

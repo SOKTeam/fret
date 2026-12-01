@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/sokteam/fret/internal/core"
-	"github.com/sokteam/fret/internal/queue"
+	"github.com/opalehq/fret/internal/core"
+	"github.com/opalehq/fret/internal/queue"
 )
 
 func (s *Server) queueRoutes(private func(string, http.HandlerFunc)) {

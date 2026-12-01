@@ -8,7 +8,7 @@ Thanks for your interest! Issues and pull requests are welcome.
   (`FRET_LOG_LEVEL=debug`). Remove your API keys and private links.
 - **A new feature**: open an issue first to discuss it, especially if it touches the dock, storage or
   the API.
-- **A file hoster or a debrid service**: follow [Writing a plugin](https://sokteam.github.io/fret/contribute/plugins)
+- **A file hoster or a debrid service**: follow [Writing a plugin](https://opalehq.github.io/fret/contribute/plugins)
   ([source](docs/contribute/plugins.md)).
 - **A security flaw**: never in a public issue, see [SECURITY.md](SECURITY.md).
 
@@ -23,7 +23,7 @@ make dev-web   # terminal 2: http://localhost:5173
 ```
 
 The full guide, with every `make` target and the layout of the repository, is
-[Development](https://sokteam.github.io/fret/contribute/development) in the documentation.
+[Development](https://opalehq.github.io/fret/contribute/development) in the documentation.
 
 ## Project rules
 

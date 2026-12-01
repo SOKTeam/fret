@@ -26,7 +26,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/sokteam/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin"
 )
 
 const DefaultAPIURL = "https://g.api.mega.co.nz/cs"

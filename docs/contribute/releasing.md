@@ -25,7 +25,7 @@ merged since the last version.
    and arm64, with the license, the changelog and `compose.yaml`, plus `checksums.txt`; they are
    attached to the draft. macOS and Windows get no binary: Docker serves them, and the code still builds
    there from source (`make build`).
-5. **Docker image** `ghcr.io/sokteam/fret` for `linux/amd64` and `linux/arm64`, tagged `x.y.z`, `x.y`
+5. **Docker image** `ghcr.io/opalehq/fret` for `linux/amd64` and `linux/arm64`, tagged `x.y.z`, `x.y`
    and `latest`.
 6. **Publish**: once the archives and the image are there, the draft gets a line about the image and is
    published as the latest release; the documentation is rebuilt so that its changelog page shows the

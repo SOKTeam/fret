@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Fret logo (docs/brand/logo/fret-icon.svg): the SOKTeam cube, sealed with a yellow tape.
+	// Fret logo (docs/brand/logo/fret-icon.svg): the Opale cube, sealed with a yellow tape.
 	// Same drawing as the S.O.K cube; the ink follows the theme, the tape is the accent.
 	let { size = 28 }: { size?: number } = $props();
 </script>

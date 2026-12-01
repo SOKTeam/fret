@@ -9,13 +9,13 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/sokteam/fret/internal/accounts"
-	"github.com/sokteam/fret/internal/auth"
-	"github.com/sokteam/fret/internal/carriers"
-	"github.com/sokteam/fret/internal/clicknload"
-	"github.com/sokteam/fret/internal/config"
-	"github.com/sokteam/fret/internal/events"
-	"github.com/sokteam/fret/internal/queue"
+	"github.com/opalehq/fret/internal/accounts"
+	"github.com/opalehq/fret/internal/auth"
+	"github.com/opalehq/fret/internal/carriers"
+	"github.com/opalehq/fret/internal/clicknload"
+	"github.com/opalehq/fret/internal/config"
+	"github.com/opalehq/fret/internal/events"
+	"github.com/opalehq/fret/internal/queue"
 )
 
 // Deps groups what the API needs.

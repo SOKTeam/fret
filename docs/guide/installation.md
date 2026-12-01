@@ -24,7 +24,7 @@ Create a `compose.yaml` file:
 ```yaml
 services:
   fret:
-    image: ghcr.io/sokteam/fret:latest
+    image: ghcr.io/opalehq/fret:latest
     container_name: fret
     restart: unless-stopped
     ports:
@@ -91,13 +91,13 @@ docker run -d --name fret --restart unless-stopped \
   -p 8080:8080 -p 9666:9666 \
   -v fret-data:/data -v fret-downloads:/downloads \
   -e TZ=Europe/Paris \
-  ghcr.io/sokteam/fret:latest
+  ghcr.io/opalehq/fret:latest
 ```
 
 ## Binary
 
 Download the archive for your processor from the
-[releases](https://github.com/SOKTeam/fret/releases): `fret_<version>_linux_amd64.tar.gz` (Intel or AMD)
+[releases](https://github.com/opalehq/fret/releases): `fret_<version>_linux_amd64.tar.gz` (Intel or AMD)
 or `fret_<version>_linux_arm64.tar.gz` (Raspberry Pi, ARM servers). The archive holds the `fret`
 program, the license, the changelog and an example `compose.yaml`. `checksums.txt` lists the SHA-256 of
 every archive.

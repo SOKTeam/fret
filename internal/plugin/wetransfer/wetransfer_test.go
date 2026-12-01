@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/sokteam/fret/internal/plugin"
-	"github.com/sokteam/fret/internal/plugin/plugintest"
+	"github.com/opalehq/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin/plugintest"
 )
 
 const id = "0123456789abcdef0123456789abcdef01234567"

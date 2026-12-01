@@ -9,9 +9,9 @@ logo:
   alt: Fret
 accent: "#FFC400"
 social:
-  github: https://github.com/SOKTeam/fret
+  github: https://github.com/opalehq/fret
 
-# Colors of the SOKTeam art direction, as in the interface (web/src/app.css) and the S.O.K docs:
+# Colors of the Opale art direction, as in the interface (web/src/app.css) and the S.O.K docs:
 # the light theme and the dark theme. The borders are the hairline color ("line") laid over the
 # background.
 theme:
@@ -27,8 +27,8 @@ theme:
     text: "#F3F2EF"
     mutedText: "#A9A7A1"
     border: "#191919"
-# Where the site is published (sokteam.github.io/fret): needed for the sitemap.
-site: https://sokteam.github.io
+# Where the site is published (opalehq.github.io/fret): needed for the sitemap.
+site: https://opalehq.github.io
 # The fonts of the interface (Geist and Geist Mono), and what the colors cannot say:
 # docs/assets/fret.css.
 fonts:
@@ -46,7 +46,7 @@ nav:
     items:
       - { label: Changelog, link: /project/changelog/ }
       - { label: Roadmap, link: /project/roadmap/ }
-      - { label: Releases, link: https://github.com/SOKTeam/fret/releases }
+      - { label: Releases, link: https://github.com/opalehq/fret/releases }
 
 include:
   - { file: CHANGELOG.md, slug: project/changelog }

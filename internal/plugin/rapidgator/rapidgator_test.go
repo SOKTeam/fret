@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/sokteam/fret/internal/plugin"
-	"github.com/sokteam/fret/internal/plugin/plugintest"
+	"github.com/opalehq/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin/plugintest"
 )
 
 func TestMatch(t *testing.T) {

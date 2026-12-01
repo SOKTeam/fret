@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sokteam/fret/internal/core"
-	"github.com/sokteam/fret/internal/store/db"
+	"github.com/opalehq/fret/internal/core"
+	"github.com/opalehq/fret/internal/store/db"
 )
 
 // unfold breaks up a consignment: the files of a folder link take its place in the shipment,

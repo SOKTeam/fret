@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sokteam/fret/internal/plugin"
+	"github.com/opalehq/fret/internal/plugin"
 )
 
 var domains = []string{"dropbox.com", "db.tt"}

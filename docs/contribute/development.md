@@ -1,7 +1,7 @@
 # Development
 
 Fret is a Go program with a SvelteKit interface embedded in it. This page sets up a working copy and
-lists the rules of the repository. Read [CONTRIBUTING.md](https://github.com/SOKTeam/fret/blob/main/CONTRIBUTING.md)
+lists the rules of the repository. Read [CONTRIBUTING.md](https://github.com/opalehq/fret/blob/main/CONTRIBUTING.md)
 before opening a pull request.
 
 ## Requirements
@@ -18,7 +18,7 @@ before opening a pull request.
 ## Running Fret from the sources
 
 ```sh
-git clone https://github.com/SOKTeam/fret.git
+git clone https://github.com/opalehq/fret.git
 cd fret
 make dev-api   # terminal 1: the API on http://localhost:8080 (data in ./data, warehouse ./downloads)
 make dev-web   # terminal 2: the interface on http://localhost:5173, with hot reload
@@ -82,7 +82,7 @@ See [Architecture](architecture.md) for the inside of `internal/`.
 - SvelteKit 3 and Svelte 5 (runes), TypeScript, built as static files (`adapter-static`) with a
   `200.html` fallback that the Go program serves for every interface route.
 - Imports use the `#lib/…` alias; navigation goes through `resolve()` (an ESLint rule checks it).
-- The interface follows the SOKTeam art direction, shared with S.O.K: its colours, type and keys are
+- The interface follows the Opale art direction, shared with S.O.K: its colours, type and keys are
   CSS variables in `web/src/app.css`, and the identity is described in [Brand](../brand/index.md).
 - Every screen has the same frame: a title in two tones (`ScreenTitle`), then its content, and a scene
   on the right filled with `useScene()` (`lib/scene.svelte.ts`). The parcel label and its stamps are
