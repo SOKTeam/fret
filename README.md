@@ -15,8 +15,8 @@
 ![Go](https://img.shields.io/badge/go-1.27+-00ADD8?logo=go&logoColor=white)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
-[Website](https://fretfromsokteam.vercel.app) • [Features](#-features) • [Install](#-install) •
-[User guide](https://fretfromsokteam.vercel.app/guide) •
+[Website](https://fret.opalehq.dev) • [Features](#-features) • [Install](#-install) •
+[User guide](https://fret.opalehq.dev/guide) •
 [Documentation](https://opalehq.github.io/fret/) •
 [Contribute](#-contribution)
 
@@ -149,7 +149,7 @@ Every term is in the [glossary](https://opalehq.github.io/fret/reference/glossar
 | 🐳 Docker | `ghcr.io/opalehq/fret` | Recommended; also the way to run Fret on macOS and Windows |
 | 🐧 Linux | Archive (`amd64`, `arm64`) | A single binary, see the [releases](https://github.com/opalehq/fret/releases/latest) |
 
-Grab the latest version from the [download page](https://fretfromsokteam.vercel.app/download) or the
+Grab the latest version from the [download page](https://fret.opalehq.dev/download) or the
 [GitHub releases](https://github.com/opalehq/fret/releases/latest).
 
 ```yaml
@@ -178,7 +178,7 @@ docker compose up -d
 ```
 
 Open `http://localhost:8080`, choose your password, and send your first
-shipment. New to Fret? The [user guide](https://fretfromsokteam.vercel.app/guide) walks you through it, in
+shipment. New to Fret? The [user guide](https://fret.opalehq.dev/guide) walks you through it, in
 eight languages.
 
 > [!TIP]
