@@ -30,6 +30,10 @@ merged since the last version.
 6. **Publish**: once the archives and the image are there, the draft gets a line about the image and is
    published as the latest release; the documentation is rebuilt so that its changelog page shows the
    version. If a build fails, the release stays a draft.
+7. **Opale website**: the journal of [opalehq.dev](https://opalehq.dev) lists the releases of the
+   family as GitHub gives them when it is built. `publish` calls its Vercel deploy hook, kept in the
+   `OPALE_SITE_DEPLOY_HOOK` secret; without it, or if the call fails, the release goes on and the
+   journal shows the version at its next build.
 
 ## Versions
 
